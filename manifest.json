@@ -1,0 +1,10 @@
+{
+  "display_name": "瑟瑟灵感状态栏 · 精简重构版",
+  "loading_order": 200,
+  "js": "index.js",
+  "author": "Original author / MistHarbor / IharaMiu (sese-statusbar-lite)",
+  "version": "0.2.0-alpha.4",
+  "homePage": "https://github.com/IharaMiu/sese-statusbar-lite",
+  "auto_update": true,
+  "minimum_client_version": "1.13.0"
+}
