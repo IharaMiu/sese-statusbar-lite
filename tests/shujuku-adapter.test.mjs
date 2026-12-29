@@ -374,16 +374,23 @@ test('V4.3 标准版与分组版同步强化地点禁括号规则与独立店铺
 
   for (const tpl of [v41Tpl, groupedTpl]) {
     const gs = tpl.sheet_global_state.sourceData;
-    assert.ok(gs.note.includes('合生汇-B1层商业区-牛New寿喜烧'));
-    assert.ok(gs.note.includes('靠窗卡座'));
-    assert.ok(gs.updateNode.includes('严禁包含任何括号'));
+    const gsLocSection = gs.note.split('【位置更新规则】')[1]?.split('【聚焦镜头说明】')[0] || '';
+    assert.ok(gsLocSection.includes('合生汇-B1层商业区-牛New寿喜烧'));
+    assert.ok(gsLocSection.includes('复旦大学附属中学-校门口'));
+    assert.doesNotMatch(gsLocSection, /禁止|严禁|勿用|不要/);
+    assert.ok(gs.updateNode.includes('复旦大学附属中学-校门口'));
+    assert.doesNotMatch(gs.updateNode, /禁止|严禁/);
     assert.ok(gs.ddl.includes(noParensCheck));
 
     const wmp = tpl.sheet_world_map_points.sourceData;
     assert.ok(wmp.note.includes('【详细地点命名规则】'));
     assert.ok(wmp.note.includes('合生汇-B1层商业区-牛New寿喜烧'));
-    assert.ok(wmp.updateNode.includes('严禁包含括号'));
-    assert.ok(wmp.insertNode.includes('严禁包含括号'));
+    assert.ok(wmp.note.includes('复旦大学附属中学-校门口'));
+    assert.doesNotMatch(wmp.note.split('【详细地点命名规则】')[1] || '', /禁止|严禁|勿用|不要/);
+    assert.ok(wmp.updateNode.includes('复旦大学附属中学-校门口'));
+    assert.doesNotMatch(wmp.updateNode, /禁止|严禁/);
+    assert.ok(wmp.insertNode.includes('复旦大学附属中学-校门口'));
+    assert.doesNotMatch(wmp.insertNode, /禁止|严禁/);
     assert.ok(wmp.ddl.includes(wmpNoParensCheck));
   }
   assert.deepEqual(v41Tpl.sheet_global_state.sourceData, groupedTpl.sheet_global_state.sourceData);

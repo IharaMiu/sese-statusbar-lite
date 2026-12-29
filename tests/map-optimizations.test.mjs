@@ -118,33 +118,37 @@ test('map prompts include multi-genre auto style, safe margin, shared-wall doors
   assert.match(sceneSrc, /lighting_atmosphere 与 prompt 必须优先忠实还原该光影色温/);
 });
 
-test('location prompts discourage parenthetical micro-positions and guide merging', () => {
+test('location prompts use positive hierarchy guidance without prohibition entries', () => {
   for (const tplName of ['色色灵感数据库模板V4.3.json', '色色灵感数据库模板V4.3-分组版.json']) {
     const tpl = JSON.parse(
       fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
     );
     const note = String(tpl.sheet_global_state?.sourceData?.note || '');
-    assert.match(note, /粒度原则/);
-    assert.match(note, /禁止在地点名中用括号/);
-    assert.match(note, /合生汇-B1层商业区/);
-    assert.match(note, /真正跨入不同房间、楼层、独立店铺或明显不同的室外区域时应如实更新/);
-    assert.match(note, /望月家-主卧-卫生间/);
-    assert.match(note, /写全「父级-子级」/);
+    const locSection = note.split('【位置更新规则】')[1]?.split('【聚焦镜头说明】')[0] || '';
+    assert.ok(locSection, '应包含【位置更新规则】');
+    assert.match(locSection, /粒度原则/);
+    assert.match(locSection, /合生汇-B1层商业区-牛New寿喜烧/);
+    assert.match(locSection, /复旦大学附属中学-校门口/);
+    assert.match(locSection, /望月家-主卧-卫生间/);
+    assert.match(locSection, /写全「父级-子级」/);
+    assert.doesNotMatch(locSection, /禁止|严禁|勿用|不要/);
   }
 
   const wbSrc = fs.readFileSync(
     path.join(rootDir, 'src/unified-statusbar/core/map-worldbook-inject.ts'),
     'utf8',
   );
-  assert.match(wbSrc, /禁止用括号或后缀细分同一空间内的具体站位/);
+  assert.match(wbSrc, /写全“父级-子级”链条/);
   assert.match(wbSrc, /附属小间/);
+  assert.doesNotMatch(wbSrc, /禁止|勿用/);
 
   const overviewSrc = fs.readFileSync(
     path.join(rootDir, 'src/unified-statusbar/core/map-overview-sync.ts'),
     'utf8',
   );
-  assert.match(overviewSrc, /禁写卡座\/括号备注细分同一空间/);
   assert.match(overviewSrc, /合生汇-B1层商业区-牛New寿喜烧/);
+  assert.match(overviewSrc, /以半角“-”拼出完整链条/);
+  assert.doesNotMatch(overviewSrc, /禁写|勿用/);
 
   const organizeSrc = fs.readFileSync(
     path.join(rootDir, 'src/unified-statusbar/core/map-organize.ts'),
@@ -257,11 +261,16 @@ test('resolveMapLocation matches parenthetical micro-position siblings without c
   assert.equal(parkRes.kind, 'new');
 });
 
-test('map-tree-store 统一归一化斜杠/箭头层级分隔符', async () => {
+test('map-tree-store 统一归一化斜杠/箭头层级分隔符并安全兼容中点', async () => {
   const storeMod = await loadTsModule('src/unified-statusbar/core/map-tree-store.ts');
   const parsed = storeMod.parseLocationHierarchy('合生汇/B1层商业区→牛New寿喜烧');
   assert.deepEqual(parsed.segments, ['合生汇', 'B1层商业区', '牛New寿喜烧']);
   assert.equal(parsed.fullPath, '合生汇-B1层商业区-牛New寿喜烧');
+
+  assert.deepEqual(storeMod.parseLocationHierarchy('复旦大学附属中学·校门口').segments, ['复旦大学附属中学', '校门口']);
+  assert.deepEqual(storeMod.parseLocationHierarchy('合生汇·B1层商业区·牛New寿喜烧').segments, ['合生汇', 'B1层商业区', '牛New寿喜烧']);
+  assert.deepEqual(storeMod.parseLocationHierarchy('圣·米歇尔山').segments, ['圣·米歇尔山']);
+  assert.deepEqual(storeMod.parseLocationHierarchy('圣·彼得堡·冬宫').segments, ['圣·彼得堡', '冬宫']);
 });
 
 test('map-system 过滤离场角色并精确匹配地图元素，map-panel 解析别名节点，归属弹窗按候选显示按钮', () => {

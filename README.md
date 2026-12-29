@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.3-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.2.4-blue" alt="Version">
   <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-green" alt="License">
   <img src="https://img.shields.io/badge/SillyTavern-%3E%3D1.13.0-orange" alt="SillyTavern">
   <img src="https://img.shields.io/badge/TauriTavern-%3E%3D2.4.0-purple" alt="TauriTavern">

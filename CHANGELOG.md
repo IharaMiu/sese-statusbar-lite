@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## 0.2.4 — 2026-12-30
+- 优化：`map-tree-store.ts` 的 `normalizeLocationPath` 安全兼容中点 `·`/`・` 分隔层级（自动保护“圣·米歇尔山”“圣·彼得堡”等单字前/后缀专名）。
+- 优化：V4.3 模板（标准版与分组版）及地图层级树注入文案中的地点规则全面改为正向引导与示例，移除负面“禁止/严禁/勿用/不要”条目；底层 DDL 禁括号 `CHECK` 约束继续保留兜底。
+- 联动：已同步 `core/map-tree-store.ts`、`docs/色色灵感数据库模板V4.3.json`、`docs/色色灵感数据库模板V4.3-分组版.json`、`core/map-worldbook-inject.ts`、`core/map-overview-sync.ts`、`tests/shujuku-adapter.test.mjs`、`tests/map-optimizations.test.mjs`、版本号 4 处、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无结构变更；旧对话执行一次「数据库模板修复」即可同步新提示词。
+
 ## 0.2.3 — 2026-12-30
 - 修复：`map-system.ts` `gatherCharacters` 显式跳过「离场」重要角色，避免已离场但地点未改的角色被画进当前地图。
 - 修复：`map-system.ts` `gatherMapElementsContext` 改为规范化完整路径或单段叶节点精确匹配，避免子店铺元素串入父级地图。

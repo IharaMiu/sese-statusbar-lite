@@ -125,13 +125,38 @@ export interface MapNode {
 /** 层级分隔符：半角 - 全角 － 破折号 — – 以及斜杠/箭头（空白另行删除，见 normalizeLocationPath） */
 const SEP_RE = /[-－—–／/＞>→]+/g;
 
-/** 归一化地点为 fullPath：删空白 + 横杠类→半角 - + 合并连续 - + 去首尾 - */
+/** 安全切分中点 `·`/`・`：保护单字前/后缀专名（如「圣·米歇尔山」「圣·彼得堡」），其余长度 ≥2 的段拆为独立层级。 */
+function splitMiddleDotSegments(segment: string): string[] {
+  if (!/[·・]/.test(segment)) return [segment];
+  const parts = segment.split(/[·・]+/).filter(Boolean);
+  if (parts.length <= 1) return parts.length ? parts : [segment];
+  const merged: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part.length <= 1) {
+      if (i + 1 < parts.length) {
+        parts[i + 1] = `${part}·${parts[i + 1]}`;
+      } else if (merged.length > 0) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]}·${part}`;
+      } else {
+        merged.push(part);
+      }
+      continue;
+    }
+    merged.push(part);
+  }
+  return merged;
+}
+
+/** 归一化地点为 fullPath：删空白 + 横杠/斜杠/箭头类→半角 - + 安全兼容中点 ·/・ + 合并连续 - + 去首尾 - */
 export function normalizeLocationPath(location: string): string {
-  return String(location || '')
+  const base = String(location || '')
     .replace(/\s+/g, '')    // 方案B：删所有空白，空白不作层级分隔符也不残留
-    .replace(SEP_RE, '-')   // 横杠类 → 半角 -
+    .replace(SEP_RE, '-')   // 横杠/斜杠/箭头类 → 半角 -
     .replace(/-+/g, '-')    // 合并连续 -
     .replace(/^-|-$/g, ''); // 去首尾 -
+  if (!base) return '';
+  return base.split('-').filter(Boolean).flatMap(splitMiddleDotSegments).join('-');
 }
 
 /** djb2 哈希（spec §3.4），返回 base36 字符串 */

@@ -110,7 +110,7 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-overview-sync.ts": {
-      "sha256": "165c927a8212215607f0dadc825e7b9a4b19b536dac104e5769a79fe1050ce57",
+      "sha256": "15055624155f3aaef3e177c81a25f47114777a5017fd4318df0ddf9b6e8869bd",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-prompts.ts": {
@@ -130,11 +130,11 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-tree-store.ts": {
-      "sha256": "a0333e1a0fb99d443edc7c5aac9ae503292df4b2d2f3a7c0ab714ff805bd65e9",
+      "sha256": "51bf627ee8e3438f53804e096fc1c3fd7ff24a9eac695c7c76bcf370a87037b8",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-worldbook-inject.ts": {
-      "sha256": "e53a5b2e6b70858a905c5136ca164b97c5fcfe8abd3a35099df1cbf78ec5a7cf",
+      "sha256": "10846b7f9db79ed427914b24a9c5e0910f18073183c9439ec71b66a2638d6b51",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/memo-goals.ts": {
