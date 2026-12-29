@@ -366,3 +366,62 @@ test('备忘录/瑟瑟任务表/旧列名别名与 memo-goals V4.2 写入约束�
   assert.ok(rec['记录日期'] && rec['记录日期'].length > 0);
   assert.ok(rec['记录内容'].length <= 600);
 });
+
+test('V4.3 标准版与分组版同步强化地点禁括号规则与独立店铺“-”子级约束', async () => {
+  const groupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.3-分组版.json', import.meta.url), 'utf8'));
+  const noParensCheck = "CHECK(instr(current_location, '(') = 0 AND instr(current_location, ')') = 0 AND instr(current_location, '（') = 0 AND instr(current_location, '）') = 0)";
+  const wmpNoParensCheck = "CHECK(instr(location_name, '(') = 0 AND instr(location_name, ')') = 0 AND instr(location_name, '（') = 0 AND instr(location_name, '）') = 0)";
+
+  for (const tpl of [v41Tpl, groupedTpl]) {
+    const gs = tpl.sheet_global_state.sourceData;
+    assert.ok(gs.note.includes('合生汇-B1层商业区-牛New寿喜烧'));
+    assert.ok(gs.note.includes('靠窗卡座'));
+    assert.ok(gs.updateNode.includes('严禁包含任何括号'));
+    assert.ok(gs.ddl.includes(noParensCheck));
+
+    const wmp = tpl.sheet_world_map_points.sourceData;
+    assert.ok(wmp.note.includes('【详细地点命名规则】'));
+    assert.ok(wmp.note.includes('合生汇-B1层商业区-牛New寿喜烧'));
+    assert.ok(wmp.updateNode.includes('严禁包含括号'));
+    assert.ok(wmp.insertNode.includes('严禁包含括号'));
+    assert.ok(wmp.ddl.includes(wmpNoParensCheck));
+  }
+  assert.deepEqual(v41Tpl.sheet_global_state.sourceData, groupedTpl.sheet_global_state.sourceData);
+  assert.deepEqual(v41Tpl.sheet_world_map_points.sourceData, groupedTpl.sheet_world_map_points.sourceData);
+});
+
+test('db-ddl-check-parser 与 migrateContent 识别禁括号 CHECK、清洗旧括号地点并按 UNIQUE 去重', async () => {
+  const parser = await loadTs('src/unified-statusbar/core/db-ddl-check-parser.ts');
+  const repair = await loadTs('src/unified-statusbar/core/db-template-repair.ts');
+
+  const gsSheet = v41Tpl.sheet_global_state;
+  const gsChecks = parser.parseDdlCheckRules(gsSheet.sourceData.ddl, gsSheet.content[0]);
+  assert.ok(gsChecks.noParens.includes('当前详细地点'));
+
+  const wmpSheet = v41Tpl.sheet_world_map_points;
+  const wmpChecks = parser.parseDdlCheckRules(wmpSheet.sourceData.ddl, wmpSheet.content[0]);
+  assert.ok(wmpChecks.noParens.includes('详细地点'));
+
+  const oldGlobalSheet = {
+    name: '全局数据表',
+    content: [
+      gsSheet.content[0].slice(),
+      ['1', '合生汇-B1层商业区（牛New寿喜烧靠窗卡座）', '2026-04-30 18:48', '1', '2026-04-30 18:43', '5分钟', '否', '脸部', '腿部=0,足部=0,性器=0,臀部=0,胸部=0,脸部=1,反差=0', '杨浦区', '上海市'],
+    ],
+  };
+  const gsRes = repair.migrateContent(oldGlobalSheet, gsSheet);
+  assert.equal(gsRes.content[1][1], '合生汇-B1层商业区');
+  assert.equal(gsRes.checkFixes.parensStripped, 1);
+
+  const oldWmpSheet = {
+    name: '地点表',
+    content: [
+      wmpSheet.content[0].slice(),
+      ['1', '合生汇-B1层商业区', '杨浦区', '商业区', '营业中', '杨浦区', '上海市'],
+      ['2', '合生汇-B1层商业区（牛New寿喜烧靠窗卡座）', '杨浦区', '寿喜烧店', '营业中', '杨浦区', '上海市'],
+    ],
+  };
+  const wmpRes = repair.migrateContent(oldWmpSheet, wmpSheet);
+  assert.equal(wmpRes.content.length, 2, '清洗括号后重复的 UNIQUE 地点行应被跳过');
+  assert.equal(wmpRes.content[1][1], '合生汇-B1层商业区');
+});

@@ -442,7 +442,40 @@ export function ddlColumnDefault(ddl: string, chineseColName: string): string {
 export interface MigrationResult {
   content: string[][];
   truncation: LengthOverflowSummary;
-  checkFixes: { enumFixed: number; rangeClamped: number; minLengthPadded: number };
+  checkFixes: { enumFixed: number; rangeClamped: number; minLengthPadded: number; parensStripped: number };
+}
+
+/** 剥离地点字段中的括号备注与微站位（例如「合生汇-B1层商业区（牛New寿喜烧靠窗卡座）」→「合生汇-B1层商业区」）。
+ *  循环剥离成对括号后再清除残留孤立括号并 trim；若剥离后变空则退回仅移除括号字符，避免破坏 NOT NULL。 */
+export function stripLocationParentheticalRemarks(value: string): string {
+  const original = String(value ?? '');
+  if (!/[()（）]/.test(original)) return original;
+  let cleaned = original;
+  let prev: string;
+  do {
+    prev = cleaned;
+    cleaned = cleaned.replace(/[（(][^（）()]*[）)]/g, '');
+  } while (cleaned !== prev);
+  cleaned = cleaned.replace(/[()（）]/g, '').trim();
+  if (!cleaned) {
+    cleaned = original.replace(/[()（）]/g, '').trim();
+  }
+  return cleaned;
+}
+
+/** 从 DDL 提取非 row_id 的 UNIQUE 列中文名集合，用于清洗后去重防 SQLite UNIQUE constraint failed。 */
+function parseDdlUniqueColumns(ddl: string, headers: string[]): Set<string> {
+  const uniqueCols = new Set<string>();
+  if (!ddl || !headers || headers.length === 0) return uniqueCols;
+  const headerSet = new Set(headers);
+  for (const line of String(ddl).split('\n')) {
+    const commentMatch = /--\s*(.*?)\s*$/.exec(line);
+    const columnName = commentMatch?.[1]?.trim() || '';
+    if (!columnName || columnName === 'row_id' || !headerSet.has(columnName)) continue;
+    const def = line.replace(/--[^]*$/, '').trim().replace(/,\s*$/, '').trim();
+    if (/\bUNIQUE\b/i.test(def)) uniqueCols.add(columnName);
+  }
+  return uniqueCols;
 }
 
 /** 按列名迁移当前表数据行到标准列结构，并按标准 DDL 修正 CHECK 约束违规 + 截断超限字段（Case1/2 共用）。 */
@@ -455,25 +488,37 @@ export function migrateContent(currentSheet: any, stdSheet: any): MigrationResul
   const minLengthByColumn = new Map(checks.minLength.map((r) => [r.columnName, r.minLength]));
   const enumByColumn = new Map(checks.enums.map((r) => [r.columnName, r.values]));
   const rangeByColumn = new Map(checks.ranges.map((r) => [r.columnName, r]));
+  const noParensSet = new Set(checks.noParens);
+  const uniqueCols = parseDdlUniqueColumns(ddl, stdHeaders);
+  const seenUniqueValues = new Map<string, Set<string>>();
+  for (const col of uniqueCols) seenUniqueValues.set(col, new Set<string>());
   const itemCounts = new Map<string, number>();
   let truncatedRowCount = 0;
-  let enumFixed = 0, rangeClamped = 0, minLengthPadded = 0;
+  let enumFixed = 0, rangeClamped = 0, minLengthPadded = 0, parensStripped = 0;
   const newContent: string[][] = [stdHeaders.slice()];
   const curRows = Array.isArray(currentSheet?.content) ? currentSheet.content.slice(1) : [];
   for (const row of curRows) {
     const newRow: string[] = [];
     let rowTruncated = false;
+    let rowEnumFixed = 0, rowRangeClamped = 0, rowMinLengthPadded = 0, rowParensStripped = 0;
+    const rowTruncatedCols: string[] = [];
     for (let j = 0; j < stdHeaders.length; j++) {
       const h = stdHeaders[j];
       const currentIndex = currentIndexes[h];
       let value = currentIndex != null ? String(row?.[currentIndex] ?? '') : (h === 'row_id' ? '' : ddlColumnDefault(ddl, h));
+
+      // 禁括号 CHECK：剥离括号备注与微站位（避免旧库修复后无法入库）
+      if (noParensSet.has(h) && /[()（）]/.test(value)) {
+        const stripped = stripLocationParentheticalRemarks(value);
+        if (stripped !== value) { value = stripped; rowParensStripped++; }
+      }
 
       // 枚举 CHECK：违规值填 DDL DEFAULT 或枚举首项
       const allowed = enumByColumn.get(h);
       if (allowed && !allowed.includes(value)) {
         const def = ddlColumnDefault(ddl, h);
         value = (def && allowed.includes(def)) ? def : (allowed[0] ?? value);
-        enumFixed++;
+        rowEnumFixed++;
       }
 
       // 范围 CHECK：数值越界 clamp 到边界
@@ -486,7 +531,7 @@ export function migrateContent(currentSheet: any, stdSheet: any): MigrationResul
           if (range.max != null && clamped > range.max) clamped = range.max;
           if (range.minExclusive != null && clamped <= range.minExclusive) clamped = range.minExclusive + 1;
           if (range.maxExclusive != null && clamped >= range.maxExclusive) clamped = range.maxExclusive - 1;
-          if (clamped !== num) { value = String(clamped); rangeClamped++; }
+          if (clamped !== num) { value = String(clamped); rowRangeClamped++; }
         }
       }
 
@@ -495,7 +540,7 @@ export function migrateContent(currentSheet: any, stdSheet: any): MigrationResul
       if (minLen != null && unicodeLength(value) < minLen) {
         const pad = ddlColumnDefault(ddl, h) || '　';
         while (unicodeLength(value) < minLen) value += pad;
-        minLengthPadded++;
+        rowMinLengthPadded++;
       }
 
       // 最大长度截断
@@ -505,12 +550,34 @@ export function migrateContent(currentSheet: any, stdSheet: any): MigrationResul
         value = truncated.value;
         if (truncated.truncated) {
           rowTruncated = true;
-          itemCounts.set(h, (itemCounts.get(h) || 0) + 1);
+          rowTruncatedCols.push(h);
         }
       }
       newRow[j] = value;
     }
+
+    // UNIQUE 去重：剥离括号等规范化后若与已写入行重复，跳过该重复行
+    let isDuplicate = false;
+    for (const [col, seen] of seenUniqueValues) {
+      const idx = stdHeaders.indexOf(col);
+      if (idx < 0) continue;
+      const val = newRow[idx];
+      if (val !== '' && seen.has(val)) { isDuplicate = true; break; }
+    }
+    if (isDuplicate) continue;
+    for (const [col, seen] of seenUniqueValues) {
+      const idx = stdHeaders.indexOf(col);
+      if (idx < 0) continue;
+      const val = newRow[idx];
+      if (val !== '') seen.add(val);
+    }
+
     if (rowTruncated) truncatedRowCount++;
+    for (const col of rowTruncatedCols) itemCounts.set(col, (itemCounts.get(col) || 0) + 1);
+    enumFixed += rowEnumFixed;
+    rangeClamped += rowRangeClamped;
+    minLengthPadded += rowMinLengthPadded;
+    parensStripped += rowParensStripped;
     newContent.push(newRow);
   }
   const sheetName = String(stdSheet?.name || '');
@@ -522,7 +589,7 @@ export function migrateContent(currentSheet: any, stdSheet: any): MigrationResul
         .filter((rule) => (itemCounts.get(rule.columnName) || 0) > 0)
         .map((rule) => ({ sheetName, columnName: rule.columnName, rowCount: itemCounts.get(rule.columnName) || 0 })),
     },
-    checkFixes: { enumFixed, rangeClamped, minLengthPadded },
+    checkFixes: { enumFixed, rangeClamped, minLengthPadded, parensStripped },
   };
 }
 
@@ -677,7 +744,7 @@ export async function applyRepairPlan(
     if (sp.case === 1 || sp.case === 2) curSheet = findCurrentSheetByName(current, sp.currentName || sp.standardName || '');
     const migration = curSheet
       ? migrateContent(curSheet, stdSheet)
-      : { content: [headersOf(stdSheet).slice()], truncation: { rowCount: 0, items: [] }, checkFixes: { enumFixed: 0, rangeClamped: 0, minLengthPadded: 0 } };
+      : { content: [headersOf(stdSheet).slice()], truncation: { rowCount: 0, items: [] }, checkFixes: { enumFixed: 0, rangeClamped: 0, minLengthPadded: 0, parensStripped: 0 } };
     truncation.rowCount += migration.truncation.rowCount;
     truncation.items.push(...migration.truncation.items);
     newData[sp.sheetKey] = {

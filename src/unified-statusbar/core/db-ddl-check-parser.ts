@@ -16,6 +16,7 @@ export interface DdlCheckRules {
   minLength: MinLengthRule[];
   enums: EnumRule[];
   ranges: RangeRule[];
+  noParens: string[];
 }
 
 /** 解析 DDL 的 CHECK 约束并按行尾 `-- 中文列名` 注释映射到中文表头列名。
@@ -24,7 +25,7 @@ export interface DdlCheckRules {
  *  每行 DDL 对应一个列（靠行尾 `-- 中文列名` 定位），故行内所有范围子句均归该列。
  *  无法映射中文列名时跳过该规则（不抛）。 */
 export function parseDdlCheckRules(ddl: string, headers: string[]): DdlCheckRules {
-  const rules: DdlCheckRules = { maxLength: [], minLength: [], enums: [], ranges: [] };
+  const rules: DdlCheckRules = { maxLength: [], minLength: [], enums: [], ranges: [], noParens: [] };
   if (!ddl || !headers || headers.length === 0) return rules;
   const headerSet = new Set(headers);
   for (const line of String(ddl).split('\n')) {
@@ -32,6 +33,14 @@ export function parseDdlCheckRules(ddl: string, headers: string[]): DdlCheckRule
     const columnName = commentMatch?.[1]?.trim() || '';
     if (!columnName || !headerSet.has(columnName)) continue;
     const def = line.replace(/--[^]*$/, '').trim().replace(/,\s*$/, '').trim();
+
+    // 禁括号 CHECK：instr(col, '(') = 0 ... / instr(col, '（') = 0 ... / NOT GLOB '*[()（）]*'
+    if (
+      (/\binstr\s*\(\s*["`\[]?[A-Za-z_]\w*["`\]]?\s*,\s*['"]?[()（）]['"]?\s*\)\s*=\s*0/i.test(def))
+      || (/\bNOT\s+GLOB\s+['"][^'"]*[()（）][^'"]*['"]/i.test(def))
+    ) {
+      if (!rules.noParens.includes(columnName)) rules.noParens.push(columnName);
+    }
 
     // 最大长度 LENGTH(col) <= N
     let m = /\bLENGTH\s*\(\s*["`\[]?([A-Za-z_]\w*)["`\]]?\s*\)\s*<=\s*(\d+)/i.exec(def);

@@ -143,7 +143,8 @@ test('location prompts discourage parenthetical micro-positions and guide mergin
     path.join(rootDir, 'src/unified-statusbar/core/map-overview-sync.ts'),
     'utf8',
   );
-  assert.match(overviewSrc, /勿用括号或站位后缀细分同一空间/);
+  assert.match(overviewSrc, /禁写卡座\/括号备注细分同一空间/);
+  assert.match(overviewSrc, /合生汇-B1层商业区-牛New寿喜烧/);
 
   const organizeSrc = fs.readFileSync(
     path.join(rootDir, 'src/unified-statusbar/core/map-organize.ts'),
