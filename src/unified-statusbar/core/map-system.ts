@@ -496,13 +496,19 @@ export function gatherLocationTableContext(location: string): string {
     const fullLower = fullPath.toLowerCase();
     const scored: { score: number; block: string }[] = [];
     for (let i = 1; i < sheet.content.length; i++) {
-      const locName = String(getCellByHeader('地点表', i, '地点名称') || '').trim();
+      const locName = String(
+        getCellByHeader('地点表', i, '详细地点') || getCellByHeader('地点表', i, '地点名称') || '',
+      ).trim();
       const region = String(getCellByHeader('地点表', i, '所属区域') || '').trim();
+      const minorRegion = String(getCellByHeader('地点表', i, '次要地区') || '').trim();
+      const majorRegion = String(getCellByHeader('地点表', i, '主要地区') || '').trim();
+      const regionParts = Array.from(new Set([majorRegion, minorRegion, region].filter(Boolean)));
+      const regionDisplay = regionParts.join(' / ');
       const desc = String(getCellByHeader('地点表', i, '地点描述') || '').trim();
       const status = String(getCellByHeader('地点表', i, '地点现状') || '').trim();
       if (!locName && !desc && !status) continue;
       const nameLower = locName.toLowerCase();
-      const regionLower = region.toLowerCase();
+      const regionLower = regionDisplay.toLowerCase();
       let score = 0;
       if (nameLower && nameLower === fullLower) score = 100;
       else if (nameLower && last2.some(t => t && (nameLower === t || nameLower.includes(t) || t.includes(nameLower)))) score = 80;
@@ -510,7 +516,7 @@ export function gatherLocationTableContext(location: string): string {
       else if (nameLower && allSegs.some(t => t && (nameLower === t || nameLower.includes(t)))) score = 40;
       else if (regionLower && allSegs.some(t => t && (regionLower === t || regionLower.includes(t)))) score = 20;
       if (score <= 0) continue;
-      const header = region ? `【地点表档案：${locName || '未命名'}（所属：${region}）】` : `【地点表档案：${locName || '未命名'}】`;
+      const header = regionDisplay ? `【地点表档案：${locName || '未命名'}（所属：${regionDisplay}）】` : `【地点表档案：${locName || '未命名'}】`;
       const lines = [header];
       if (desc) lines.push(`描述：${desc}`);
       if (status) lines.push(`现状：${status}`);
@@ -524,11 +530,52 @@ export function gatherLocationTableContext(location: string): string {
   }
 }
 
+/**
+ * 从 V4.3「地图元素表」提取当前地点下的可交互元素（地标/剧情物品/威胁/龙套），供地图绘制吸收细节。
+ */
+export function gatherMapElementsContext(location: string): string {
+  const { segments, fullPath } = parseLocationHierarchy(location);
+  if (!segments.length) return '';
+  try {
+    const sheet = getSheetByName('地图元素表');
+    if (!sheet || !Array.isArray(sheet.content) || sheet.content.length <= 1) return '';
+    const fullLower = fullPath.toLowerCase();
+    const leafLower = segments[segments.length - 1].toLowerCase();
+    const blocks: string[] = [];
+    for (let i = 1; i < sheet.content.length; i++) {
+      const elemName = String(getCellByHeader('地图元素表', i, '元素名称') || '').trim();
+      const elemType = String(getCellByHeader('地图元素表', i, '元素类型') || '').trim();
+      const elemLoc = String(getCellByHeader('地图元素表', i, '所在地点') || '').trim();
+      const elemDesc = String(getCellByHeader('地图元素表', i, '元素描述') || '').trim();
+      const elemStatus = String(getCellByHeader('地图元素表', i, '状态') || '').trim();
+      const elemOptions = String(getCellByHeader('地图元素表', i, '交互选项') || '').trim();
+      if (!elemName || !elemLoc) continue;
+      const locLower = elemLoc.toLowerCase();
+      const matched = locLower === fullLower
+        || locLower === leafLower
+        || locLower.includes(leafLower)
+        || leafLower.includes(locLower);
+      if (!matched) continue;
+      const header = elemType ? `【地图元素：${elemName}（${elemType}）】` : `【地图元素：${elemName}】`;
+      const lines = [header];
+      if (elemDesc) lines.push(`描述：${elemDesc}`);
+      if (elemStatus) lines.push(`状态：${elemStatus}`);
+      if (elemOptions) lines.push(`交互：${elemOptions}`);
+      blocks.push(lines.join('\n'));
+      if (blocks.length >= 10) break;
+    }
+    return blocks.join('\n\n');
+  } catch (e) {
+    return '';
+  }
+}
+
 async function buildCombinedLocationLibraryText(location: string, maxEntries: number): Promise<string> {
   const tableText = gatherLocationTableContext(location);
+  const elementsText = gatherMapElementsContext(location);
   const libEntries = await searchLocationEntries(location, maxEntries);
   const wbText = libEntries.map(e => `【条目：${e.comment}】\n${e.content}`).join('\n\n');
-  return [tableText, wbText].filter(Boolean).join('\n\n');
+  return [tableText, elementsText, wbText].filter(Boolean).join('\n\n');
 }
 
 // ─────────────────────────────────────────────────────────────

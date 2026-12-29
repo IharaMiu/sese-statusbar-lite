@@ -70,7 +70,12 @@ test('map system integrates V4.1 location table context and dual-source characte
     'utf8',
   );
   assert.match(mapSysSrc, /export function gatherLocationTableContext/);
+  assert.match(mapSysSrc, /export function gatherMapElementsContext/);
   assert.match(mapSysSrc, /getSheetByName\('地点表'\)/);
+  assert.match(mapSysSrc, /getSheetByName\('地图元素表'\)/);
+  assert.match(mapSysSrc, /详细地点/);
+  assert.match(mapSysSrc, /次要地区/);
+  assert.match(mapSysSrc, /主要地区/);
   assert.match(mapSysSrc, /buildCombinedLocationLibraryText/);
   assert.match(mapSysSrc, /getSheetByName\('重要角色表'\)/);
   assert.match(mapSysSrc, /normalizeLocationSeparators/);
