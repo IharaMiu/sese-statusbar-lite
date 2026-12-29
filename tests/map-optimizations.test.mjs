@@ -3,8 +3,22 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+async function loadTsModule(relPath) {
+  const result = await build({
+    entryPoints: [path.join(rootDir, relPath)],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    write: false,
+    logLevel: 'silent',
+  });
+  const code = result.outputFiles[0].text;
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+}
 
 test('AI map organize uses map retry scope and accurate API allocation label', () => {
   const organizeSrc = fs.readFileSync(
@@ -97,4 +111,142 @@ test('map prompts include multi-genre auto style, safe margin, shared-wall doors
     'utf8',
   );
   assert.match(sceneSrc, /lighting_atmosphere 与 prompt 必须优先忠实还原该光影色温/);
+});
+
+test('location prompts discourage parenthetical micro-positions and guide merging', () => {
+  for (const tplName of ['色色灵感数据库模板V4.3.json', '色色灵感数据库模板V4.3-分组版.json']) {
+    const tpl = JSON.parse(
+      fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
+    );
+    const note = String(tpl.sheet_global_state?.sourceData?.note || '');
+    assert.match(note, /粒度原则/);
+    assert.match(note, /禁止在地点名中用括号/);
+    assert.match(note, /合生汇-B1层商业区/);
+    assert.match(note, /真正跨入不同房间、楼层、独立店铺或明显不同的室外区域时应如实更新/);
+    assert.match(note, /望月家-主卧-卫生间/);
+    assert.match(note, /写全「父级-子级」/);
+  }
+
+  const wbSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-worldbook-inject.ts'),
+    'utf8',
+  );
+  assert.match(wbSrc, /禁止用括号或后缀细分同一空间内的具体站位/);
+  assert.match(wbSrc, /附属小间/);
+
+  const overviewSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-overview-sync.ts'),
+    'utf8',
+  );
+  assert.match(overviewSrc, /勿用括号或站位后缀细分同一空间/);
+
+  const organizeSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-organize.ts'),
+    'utf8',
+  );
+  assert.match(organizeSrc, /重复与过度细分/);
+  assert.match(organizeSrc, /括号局部站位\/临时状态备注/);
+  assert.match(organizeSrc, /括号内微站位\/局部描述不同的同名空间/);
+  assert.match(organizeSrc, /去掉括号内的局部站位后缀/);
+  assert.match(organizeSrc, /编号、楼层、班级或分区明确不同的独立空间.*不得合并/);
+  assert.match(organizeSrc, /独立附属小间/);
+});
+
+test('resolveMapLocation matches parenthetical micro-position siblings without conflating distinct numbers', async () => {
+  const { resolveMapLocation } = await loadTsModule('src/unified-statusbar/core/map-location-resolver.ts');
+  const makeIndex = (rootName, childName) => ({
+    version: 1,
+    schema: 'map_tree_index',
+    defaultStyle: 'auto',
+    rootNodeIds: ['n_root'],
+    favorites: [],
+    locationAliases: {},
+    nodes: {
+      n_root: {
+        nodeId: 'n_root',
+        name: rootName,
+        parentId: null,
+        childIds: ['n_child'],
+        status: 'generated',
+        lastStoryHash: '',
+        updatedAt: 0,
+        finalChild: false,
+      },
+      n_child: {
+        nodeId: 'n_child',
+        name: childName,
+        parentId: 'n_root',
+        childIds: [],
+        status: 'generated',
+        lastStoryHash: '',
+        updatedAt: 0,
+        finalChild: false,
+      },
+    },
+  });
+
+  const mallIdx = makeIndex('合生汇', 'B1层商业区（中庭二游联名快闪摊收银台旁）');
+  const mallRes = resolveMapLocation(mallIdx, '合生汇-B1层商业区（中庭二游联名快闪摊排队护栏）');
+  assert.equal(mallRes.kind, 'candidates');
+  assert.ok(mallRes.candidates.some(c => c.nodeId === 'n_child' && c.reason === 'leaf-subset'));
+
+  const classIdx = makeIndex('教学楼', '教室（1班）');
+  const classRes = resolveMapLocation(classIdx, '教学楼-教室（2班）');
+  assert.equal(classRes.kind, 'new');
+
+  const floorIdx = makeIndex('合生汇', 'B1层商业区（中庭快闪摊）');
+  const floorRes = resolveMapLocation(floorIdx, '合生汇-B2层商业区（中庭快闪摊）');
+  assert.equal(floorRes.kind, 'new');
+
+  // 中文普通词里的数字字（二游/一角）不应导致漏匹配
+  const proseDigitIdx = makeIndex('合生汇', 'B1层商业区（中庭二游联名快闪摊）');
+  const proseDigitRes = resolveMapLocation(proseDigitIdx, '合生汇-B1层商业区（中庭一角长椅旁）');
+  assert.equal(proseDigitRes.kind, 'candidates');
+  assert.ok(proseDigitRes.candidates.some(c => c.nodeId === 'n_child' && c.reason === 'leaf-subset'));
+
+  // 多层末尾括号剥离
+  const multiParenIdx = makeIndex('合生汇', 'B1层商业区（排队护栏）');
+  const multiParenRes = resolveMapLocation(multiParenIdx, '合生汇-B1层商业区（中庭快闪摊）（收银台旁）');
+  assert.equal(multiParenRes.kind, 'candidates');
+  assert.ok(multiParenRes.candidates.some(c => c.nodeId === 'n_child' && c.reason === 'leaf-subset'));
+
+  // 中文单位编号与字母分区不应误合并
+  const cnClassIdx = makeIndex('教学楼', '教室（一班）');
+  const cnClassRes = resolveMapLocation(cnClassIdx, '教学楼-教室（二班）');
+  assert.equal(cnClassRes.kind, 'new');
+
+  const zoneIdx = makeIndex('合生汇', 'B1层商业区（A区）');
+  const zoneRes = resolveMapLocation(zoneIdx, '合生汇-B1层商业区（B区）');
+  assert.equal(zoneRes.kind, 'new');
+
+  // 单段根节点括号站位匹配，且不误伤普通子串包含
+  const makeRootIndex = (rootName) => ({
+    version: 1,
+    schema: 'map_tree_index',
+    defaultStyle: 'auto',
+    rootNodeIds: ['n_root'],
+    favorites: [],
+    locationAliases: {},
+    nodes: {
+      n_root: {
+        nodeId: 'n_root',
+        name: rootName,
+        parentId: null,
+        childIds: [],
+        status: 'generated',
+        lastStoryHash: '',
+        updatedAt: 0,
+        finalChild: false,
+      },
+    },
+  });
+
+  const cafeIdx = makeRootIndex('星巴克（靠窗座位）');
+  const cafeRes = resolveMapLocation(cafeIdx, '星巴克（吧台前）');
+  assert.equal(cafeRes.kind, 'candidates');
+  assert.ok(cafeRes.candidates.some(c => c.nodeId === 'n_root' && c.reason === 'leaf-subset'));
+
+  const parkIdx = makeRootIndex('公园');
+  const parkRes = resolveMapLocation(parkIdx, '森林公园');
+  assert.equal(parkRes.kind, 'new');
 });

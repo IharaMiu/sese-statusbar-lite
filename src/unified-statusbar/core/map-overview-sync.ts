@@ -13,7 +13,7 @@ import { debounce } from './timing';
 import { isRefillMode } from './refill-mode';
 
 const OVERVIEW_NAME = '已探索地点概览';
-const OVERVIEW_HEADER = '[已探索地点树，缩进表层级，引用时请拼出完整链条如"A楼-B房间-卧室"]';
+const OVERVIEW_HEADER = '[已探索地点树，缩进表层级，引用时请拼出完整链条如"A楼-B房间-卧室"；粒度止步于房间/功能区，勿用括号或站位后缀细分同一空间；有门/隔断的附属小间用“-”表子级（如主卧-卫生间）]';
 
 /** 纯函数：把 index 序列化为缩进树（每层 2 空格）。含所有节点（pending+generated）。
  *  listAllNodesForUI 已按 rootNodeIds → childIds DFS 序排列，depth=祖先数（根=0），直接复用。 */

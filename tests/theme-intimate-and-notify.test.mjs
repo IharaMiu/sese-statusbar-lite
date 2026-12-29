@@ -143,7 +143,7 @@ test('real bundle cycles cleanly through all styles including minimal and back w
   for (const [k, s] of Object.entries(tpl)) {
     if (!k.startsWith('sheet_') || !Array.isArray(s.content)) continue;
     if (s.name === '全局数据表') {
-      pushByHeaders(s, { row_id: '1', '所在地点(具体位置)': '伊原公寓-卧室', '当前时间': '滕纳普尔历468年·暑假第一天 09:50', '天数': '1', '聚焦镜头': '卧室', '是否色色': '否' });
+      pushByHeaders(s, { row_id: '1', '当前详细地点': '伊原公寓-卧室', '当前时间': '滕纳普尔历468年·暑假第一天 09:50', '天数': '1', '聚焦镜头': '卧室', '是否色色': '否' });
     }
     if (s.name === '主角信息') {
       pushByHeaders(s, { row_id: '1', '姓名': '伊原', '性别/年龄': '男/20', '自身状态': '清晨赖床中' });

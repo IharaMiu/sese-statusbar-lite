@@ -58,7 +58,7 @@
       "reason": "新安装默认酒馆原生主题（tavern）与 CoC7 自动掷骰模式（optionsBarDiceMode）"
     },
     "src/unified-statusbar/core/constants.ts": {
-      "sha256": "d487f5039990d1643646d910a82b4fb0cee134c53eab1e033b7f1e45ac3959fc",
+      "sha256": "c81aaa12751a90413b60654c7133e679e2878aca9cb2abc0bac470da0194d6b9",
       "reason": "新增 tavern 主题定义并升级标准数据库模板至 V4.0"
     },
     "src/unified-statusbar/core/data-manager.ts": {
@@ -70,11 +70,11 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/db-standard-template.ts": {
-      "sha256": "698a7bc072134547e9a6e447db4f354ce713231959d40bd08e19fdaf78d817e7",
+      "sha256": "ba3631b866520e3c6a30cc232326c57ee2dc413804f99cc2b6257fe8e75ccdc6",
       "reason": "切换 V4.0 标准模板并在浏览器构建中按需 fetch 外置 JSON"
     },
     "src/unified-statusbar/core/db-template-repair.ts": {
-      "sha256": "aeac2043d5dd0505bc844d7007a76dc7333b9fc3424e75853844e09752898a73",
+      "sha256": "7a5214a2ce3bd3dc388c256509b2822a61f4a007369d8d8adbcce9c1e0c3de72",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/extra-prompt-cache.ts": {
@@ -94,11 +94,11 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-organize.ts": {
-      "sha256": "8292dfc75714ca0d51c780cbc3f8905163f44b37b1c63696462b91666f75b0f4",
+      "sha256": "d9f9511ec2a9abca1388a2cd50212fd26c1e9505aef132aac860a29e6249a0f0",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-overview-sync.ts": {
-      "sha256": "4665a95a050e9f125393ca75cbc33561c21b08fc250a4409b3657f3f5c38968d",
+      "sha256": "15b86db79163fccf126757aeb3372652cc2c414b33f0519968996e963a1b8a63",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-prompts.ts": {
@@ -118,7 +118,7 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/map-worldbook-inject.ts": {
-      "sha256": "5128a326c492a5adf4b3cc46f75a8da4af30c887ac7790cd0bb2f6b3cc3f8416",
+      "sha256": "634b715f685948ef9be6560d4c5f98811a362210e514acb2a1ff27d5a845dcdb",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/memo-goals.ts": {
@@ -178,7 +178,7 @@
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/table-manager.ts": {
-      "sha256": "f069d5e2f6006cc30c9717c82b1102377a91bdc39dad6fde1e19f740bc46082e",
+      "sha256": "a2b06014132d9fb3f8b36872ce58bc78acdbd0998ea26cef65a519de5a2f4aa7",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/core/wardrobe-store.ts": {
@@ -198,7 +198,7 @@
       "reason": "移除6个精简子系统与台账接管，接入TauriTavern存储、shujuku单一代理、CoC7检定与酒馆原生主题外置加载"
     },
     "src/unified-statusbar/panels/config-panel-tables.ts": {
-      "sha256": "d905e03db66b08653233268c953dda7bcecd487de97902624b7030370a0d50e1",
+      "sha256": "9e02b52daf15e91f16da7730490799238143aa02addf3f5d7c691174648d94d3",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
     },
     "src/unified-statusbar/panels/config-panel-tabs/api-tab.ts": {
@@ -380,6 +380,10 @@
     "src/unified-statusbar/styles/xianxia.ts": {
       "sha256": "d7a58a704f7160a98e97539398f80a4423b258ca147857b8c51ccbb071fec85f",
       "reason": "精简6个子系统及台账支持、适配TauriTavern原生存储、升级shujuku V4.0模板与酒馆原生主题重构"
+    },
+    "src/unified-statusbar/core/map-location-resolver.ts": {
+      "sha256": "f7f8e52b45b13b005b98da37c1eb3accf0fa38bb26ce48f3e0e6c8bcdfb8c4d4",
+      "reason": "优化地点粒度提示词与括号微站位后缀兜底匹配"
     }
   },
   "deleted": [

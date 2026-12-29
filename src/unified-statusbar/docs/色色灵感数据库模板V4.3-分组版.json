@@ -15,19 +15,19 @@
         "order": 1001
       }
     },
-    "templateName": "色色灵感数据库模板V4.2",
-    "templateVersion": "4.2.0"
+    "templateName": "色色灵感数据库模板V4.3（分组版）",
+    "templateVersion": "4.3.0"
   },
   "sheet_global_state": {
     "uid": "sheet_global_state",
     "name": "全局数据表",
     "sourceData": {
-      "note": "记录当前场景的位置、时间、天数、上轮场景时间、经过的时间、是否色色以及本轮特写镜头分配。此表有且仅有一行。\n【表格结构】\n- 行0: 表头 - 列名（row_id、所在地点(具体位置)、当前时间、天数、上轮场景时间、经过的时间、是否色色、聚焦镜头、镜头计数）。\n- 行1: 数据 - 当前场景的具体信息（唯一数据行）。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 所在地点(具体位置) - 当前场景所在的地点。\n- 列1: 当前时间 - 游戏世界的当前时间。公历可确定时写完整日期和时分，格式：\"YYYY-MM-DD HH:MM\"；使用故事纪年时保留原称并写明具体时分，可以是古代类的\"嘉靖十年九月初九 09:00\"，也可以是西幻类的\"星元纪500年12月12日 09:00\"或\"滕纳普尔历468年7月1日（暑假第一天） 09:50\"（请尽量保留具体月日以便日历系统精准对齐）。初始化时如果剧情没有明确具体的日期和时间，则必须根据世界观和设定自行设定一个明确的日期时间。\n- 列2: 天数 - 故事推进的天数，整数值。\n- 列3: 上轮场景时间 - 上一轮交互结束时的时间。\n- 列4: 经过的时间 - 根据当前与上轮时间计算得出的文本描述（如：“几分钟”）。\n- 列5: 是否色色 - 下一轮是否进入色情/性爱内容，限定 `是` 或 `否`。\n- 列6: 聚焦镜头 - 给下一轮的特写指引，规定下一轮剧情应聚焦哪个部位的特写，取值范围 `腿部 / 足部 / 性器 / 臀部 / 胸部 / 脸部 / 反差` 七选一。\n- 列7: 镜头计数 - 各部位累计被指定为聚焦镜头的次数，固定格式 `腿部=N,足部=N,性器=N,臀部=N,胸部=N,脸部=N,反差=N`，七个部位顺序固定，用英文逗号分隔。\n【剧情时间估算规则】根据叙事粒度选择对应的时间推进方式：\n- 【逐轮累积模式】当场景正在展开、逐句逐轮描写时，按每轮实际内容量累积时间：\n- - 每轮互动（一次动作+对话+反应）消耗1-5分钟，内容越丰富耗时越长。\n- - 简短一问一答：每轮约1-2分钟；情绪/争执/深入交流：每轮约3-8分钟。\n- - 快速动作（走进房间、接吻、拿东西）：约1-3分钟；完整行为流程（换衣、洗漱）：约10-20分钟。\n- - 每轮结束后将消耗时间累加到当前时间，不做大幅跳跃。\n- 【事件跳跃模式】当叙述视角从\"正在发生\"切换为\"交代结果/概述经过\"时，按整体事件估算时间：\n- - 判断依据：正文不再逐步展开细节，而是用一句话或一小段概括某件事的发生和结果。\n- - 估算基准：参考该事件在现实中的自然耗时，如一顿饭30-60分钟、洗澡20-30分钟、通勤30-60分钟、睡觉6-8小时。\n- - 跨天处理：正文明确进入次日或跳过多夜时，按实际跨日数增加天数并更新为对应时段。\n- 【判断原则】正在逐步展开的场景用逐轮累积，被概述/交代的事件用事件跳跃，二者不混用。\n- 【跨天判断】时间每经过00:00时，天数+1，时间进入深夜/凌晨时段。同一夜先跨过00:00又写“次日”只计一次，跳过多夜按实际跨日数核对。\n【位置更新规则】\n- 「所在地点(具体位置)」始终反映角色此刻实际所在地点，每轮回复结束前必须核对并更新。\n- 格式参考：桐月学园-教室、望月家-美樱房间、废弃工厂-地下室等。\n【聚焦镜头说明】\n- 时序定位：本列写的是【下一轮】要聚焦的部位指引。\n- 七个部位的描写方向：\n- - 腿部：大腿、小腿的形态、皮肤质感、姿态。\n- - 足部：脚趾、脚踝、足弓、鞋袜的状态。\n- - 性器：阴唇、阴蒂、阴道口、子宫口的形态与状态。\n- - 臀部：臀肉、臀缝、臀部曲线与受力反应。\n- - 胸部：乳房、乳头、乳晕的形态与反应。\n- - 脸部：表情、神态、眼神、嘴唇、潮红等情绪外显。\n- - 反差：角色的清纯/端庄外表与淫荡言行的强烈对比（圣女服下的红痕、制服外漏出的内裤、纯洁笑容下的湿润私处等）。\n- 选择流程（每轮表更新时执行）：\n- - Step 1：读取镜头计数中7个部位的数值，记最高值为 max。\n- - Step 2：找出\"冷却部位\"——数值 ≤ max - 3 的所有部位。\n- - Step 3：根据下一轮剧情自然流向（即本轮 then/initiative 推到的方向、未解决的线索、即将发生的互动等），预判下一轮可能展开的身体描写方向。\n- - Step 4：若冷却部位非空，必须从冷却部位中选一个最贴合下一轮预判方向的部位作为聚焦镜头；若冷却部位为空，根据下一轮预判方向自由选择最贴合的部位。\n- - Step 5：将选中部位的计数 +1，重新拼接 `腿部=N,足部=N,...` 写入镜头计数。\n【物理列对齐】SQL 写入请严格使用英文物理列名：current_location（所在地点(具体位置)）、cur_time（当前时间）、day_count（天数）、prev_scene_time（上轮场景时间）、elapsed_time（经过的时间）、is_lewd（是否色色）、focus_shot（聚焦镜头）、shot_counter（镜头计数）。\n【日/色双轨门控】非亲密剧情时 is_lewd 填「否」，并将 present_characters 与 protagonist_info 的 monitor_events 置空 ''（在场角色装束分项按变化更新，生理 5 项在 is_lewd='否' 且无变化时允许省略）；仅在发生亲密/色情互动时将 is_lewd 置为「是」并在 monitor_events 写入事件。",
-      "initNode": "故事初始化时插入一条记录。镜头计数初始化为 `腿部=0,足部=0,性器=0,臀部=0,胸部=0,脸部=0,反差=0`，聚焦镜头按开场白结束后的下一轮预判方向选定。",
+      "note": "记录当前场景的位置、时间、天数、上轮场景时间、经过的时间、是否色色以及本轮特写镜头分配。此表有且仅有一行。\n【表格结构】\n- 行0: 表头 - 列名（row_id、当前详细地点、当前时间、天数、上轮场景时间、经过的时间、是否色色、聚焦镜头、镜头计数、当前次要地区、当前主要地区）。\n- 行1: 数据 - 当前场景的具体信息（唯一数据行）。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 当前详细地点 - 当前场景所在的详细地点（可独立成图的房间/功能区/场所）。\n- 列1: 当前时间 - 游戏世界的当前时间，必须严格使用 \"YYYY-MM-DD HH:MM\" 格式（非公历纪年年份补齐 4 位，如 \"0468-07-01 09:50\"，以满足 SQLite GLOB 校验并与日历系统精准对齐）。初始化时若剧情未明确具体日期时间，须按世界观自行设定。\n- 列2: 天数 - 故事推进的天数，整数值。\n- 列3: 上轮场景时间 - 上一轮交互结束时的时间。\n- 列4: 经过的时间 - 根据当前与上轮时间计算得出的文本描述（如：“几分钟”）。\n- 列5: 是否色色 - 下一轮是否进入色情/性爱内容，限定 `是` 或 `否`。\n- 列6: 聚焦镜头 - 给下一轮的特写指引，规定下一轮剧情应聚焦哪个部位的特写，取值范围 `腿部 / 足部 / 性器 / 臀部 / 胸部 / 脸部 / 反差` 七选一。\n- 列7: 镜头计数 - 各部位累计被指定为聚焦镜头的次数，固定格式 `腿部=N,足部=N,性器=N,臀部=N,胸部=N,脸部=N,反差=N`，七个部位顺序固定，用英文逗号分隔。\n- 列8: 当前次要地区 - 当前所在次要地区名（如 新宿区、杨浦区），只填该层级名称不带前缀。\n- 列9: 当前主要地区 - 当前所在主要地区名（如 东京都、上海市），只填该层级名称不带前缀。\n【剧情时间估算规则】根据叙事粒度选择对应的时间推进方式：\n- 【逐轮累积模式】当场景正在展开、逐句逐轮描写时，按每轮实际内容量累积时间：\n- - 每轮互动（一次动作+对话+反应）消耗1-5分钟，内容越丰富耗时越长。\n- - 简短一问一答：每轮约1-2分钟；情绪/争执/深入交流：每轮约3-8分钟。\n- - 快速动作（走进房间、接吻、拿东西）：约1-3分钟；完整行为流程（换衣、洗漱）：约10-20分钟。\n- - 每轮结束后将消耗时间累加到当前时间，不做大幅跳跃。\n- 【事件跳跃模式】当叙述视角从\"正在发生\"切换为\"交代结果/概述经过\"时，按整体事件估算时间：\n- - 判断依据：正文不再逐步展开细节，而是用一句话或一小段概括某件事的发生和结果。\n- - 估算基准：参考该事件在现实中的自然耗时，如一顿饭30-60分钟、洗澡20-30分钟、通勤30-60分钟、睡觉6-8小时。\n- - 跨天处理：正文明确进入次日或跳过多夜时，按实际跨日数增加天数并更新为对应时段。\n- 【判断原则】正在逐步展开的场景用逐轮累积，被概述/交代的事件用事件跳跃，二者不混用。\n- 【跨天判断】时间每经过00:00时，天数+1，时间进入深夜/凌晨时段。同一夜先跨过00:00又写“次日”只计一次，跳过多夜按实际跨日数核对。\n【位置更新规则】\n- 「当前详细地点」始终反映角色此刻实际所在地点，每轮回复结束前必须核对并更新；「当前次要地区」「当前主要地区」同步填对应层级名称（如 次要地区=新宿区/杨浦区、主要地区=东京都/上海市）。\n- 粒度原则：只精确到「可独立成图的房间/功能区/场所」（如 桐月学园-教室、望月家-美樱房间、合生汇-B1层商业区、废弃工厂-地下室），不要细化到同一空间内的局部站位、家具旁或临时队列（如“收银台旁”“排队护栏”“床边”“窗边”“沙发上”）。\n- 禁止在地点名中用括号（）/()补充微站位或状态说明；角色在同一空间内走动（如从排队护栏走到收银台旁）时保持原地点名不变；但真正跨入不同房间、楼层、独立店铺或明显不同的室外区域时应如实更新（如 望月家-客厅→望月家-卧室、合生汇-B1层商业区→合生汇-L1层中庭）。\n- 若「已探索地点层级树」中已有对应地点，优先沿用既有完整层级链条，避免同地异名或重复拆分。\n- 首次写出任何室内房间/小区域时，必须用“-”写全「父级-子级」层级链条（如 望月家-主卧、桐月学园-教室），禁止省略父级单写“主卧”“教室”或连写无分隔符的“望月家主卧”。\n- 有实体门/隔墙隔开的独立附属小间（如卧室里的独立卫生间/浴室、衣帽间、阳台）属于独立子空间，用“-”继续接为子级（如 望月家-主卧-卫生间），不要用括号写成 主卧（卫生间）。\n【聚焦镜头说明】\n- 时序定位：本列写的是【下一轮】要聚焦的部位指引。\n- 七个部位的描写方向：\n- - 腿部：大腿、小腿的形态、皮肤质感、姿态。\n- - 足部：脚趾、脚踝、足弓、鞋袜的状态。\n- - 性器：阴唇、阴蒂、阴道口、子宫口的形态与状态。\n- - 臀部：臀肉、臀缝、臀部曲线与受力反应。\n- - 胸部：乳房、乳头、乳晕的形态与反应。\n- - 脸部：表情、神态、眼神、嘴唇、潮红等情绪外显。\n- - 反差：角色的清纯/端庄外表与淫荡言行的强烈对比（圣女服下的红痕、制服外漏出的内裤、纯洁笑容下的湿润私处等）。\n- 选择流程（每轮表更新时执行）：\n- - Step 1：读取镜头计数中7个部位的数值，记最高值为 max。\n- - Step 2：找出\"冷却部位\"——数值 ≤ max - 3 的所有部位。\n- - Step 3：根据下一轮剧情自然流向（即本轮 then/initiative 推到的方向、未解决的线索、即将发生的互动等），预判下一轮可能展开的身体描写方向。\n- - Step 4：若冷却部位非空，必须从冷却部位中选一个最贴合下一轮预判方向的部位作为聚焦镜头；若冷却部位为空，根据下一轮预判方向自由选择最贴合的部位。\n- - Step 5：将选中部位的计数 +1，重新拼接 `腿部=N,足部=N,...` 写入镜头计数。\n【物理列对齐】SQL 写入请严格使用英文物理列名：current_location（当前详细地点）、cur_time（当前时间，严格 YYYY-MM-DD HH:MM）、day_count（天数）、prev_scene_time（上轮场景时间）、elapsed_time（经过的时间）、is_lewd（是否色色）、focus_shot（聚焦镜头）、shot_counter（镜头计数）、current_minor_region（当前次要地区）、current_major_region（当前主要地区）。\n【日/色双轨门控】非亲密剧情时 is_lewd 填「否」，并将 present_characters 与 protagonist_info 的 monitor_events 置空 ''（在场角色装束分项按变化更新，生理 5 项在 is_lewd='否' 且无变化时允许省略）；仅在发生亲密/色情互动时将 is_lewd 置为「是」并在 monitor_events 写入事件。",
+      "initNode": "故事初始化时插入一条记录。current_location、current_minor_region、current_major_region 均 NOT NULL；cur_time 严格 'YYYY-MM-DD HH:MM'；镜头计数初始化为 `腿部=0,足部=0,性器=0,臀部=0,胸部=0,脸部=0,反差=0`，聚焦镜头按开场白结束后的下一轮预判方向选定。",
       "deleteNode": "禁止删除。",
-      "updateNode": "每轮更新位置、时间、天数、上轮场景时间、经过的时间、是否色色、聚焦镜头和镜头计数。聚焦镜头按选择流程选定（指引下一轮的特写部位），镜头计数对应部位 +1 后重新拼接写入。",
+      "updateNode": "每轮更新位置（current_location / current_minor_region / current_major_region）、时间（cur_time 严格 'YYYY-MM-DD HH:MM'）、天数、上轮场景时间、经过的时间、是否色色、聚焦镜头和镜头计数。聚焦镜头按选择流程选定，镜头计数对应部位 +1 后重新拼接写入。",
       "insertNode": "禁止操作。",
-      "ddl": "CREATE TABLE global_state ( -- 全局数据表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  current_location TEXT NOT NULL, -- 所在地点(具体位置)\n  cur_time TEXT NOT NULL, -- 当前时间\n  day_count INTEGER NOT NULL DEFAULT 1 CHECK(day_count >= 1), -- 天数\n  prev_scene_time TEXT, -- 上轮场景时间\n  elapsed_time TEXT, -- 经过的时间\n  is_lewd TEXT NOT NULL DEFAULT '否' CHECK(is_lewd IN ('是', '否')), -- 是否色色\n  focus_shot TEXT, -- 聚焦镜头\n  shot_counter TEXT NOT NULL -- 镜头计数\n);",
+      "ddl": "CREATE TABLE global_state ( -- 全局数据表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  current_location TEXT NOT NULL, -- 当前详细地点\n  cur_time TEXT NOT NULL CHECK(cur_time GLOB '????-??-?? ??:??'), -- 当前时间\n  day_count INTEGER NOT NULL DEFAULT 1 CHECK(day_count >= 1), -- 天数\n  prev_scene_time TEXT, -- 上轮场景时间\n  elapsed_time TEXT, -- 经过的时间\n  is_lewd TEXT NOT NULL DEFAULT '否' CHECK(is_lewd IN ('是', '否')), -- 是否色色\n  focus_shot TEXT, -- 聚焦镜头\n  shot_counter TEXT NOT NULL, -- 镜头计数\n  current_minor_region TEXT NOT NULL, -- 当前次要地区\n  current_major_region TEXT NOT NULL -- 当前主要地区\n);",
       "tableAliases": [
         "global_state",
         "全局数据表",
@@ -37,14 +37,16 @@
     "content": [
       [
         "row_id",
-        "所在地点(具体位置)",
+        "当前详细地点",
         "当前时间",
         "天数",
         "上轮场景时间",
         "经过的时间",
         "是否色色",
         "聚焦镜头",
-        "镜头计数"
+        "镜头计数",
+        "当前次要地区",
+        "当前主要地区"
       ]
     ],
     "updateConfig": {
@@ -53,7 +55,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": 0,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": false,
@@ -133,7 +135,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": 0,
-      "groupId": -1
+      "groupId": 2
     },
     "exportConfig": {
       "enabled": false,
@@ -175,12 +177,12 @@
     "uid": "sheet_important_npc",
     "name": "重要角色表",
     "sourceData": {
-      "note": "记录所有关键NPC的详细信息和动态状态。\n- row_id - 行号，仅用于数据库定位与排序，禁止当作角色信息填写。\n- 列0: 姓名 - NPC的本名，不带死亡等括号备注。\n- 列1: 性别/年龄 - NPC的生理性别和年龄。\n- 列2: 外貌特征 - 记录NPC的固有外貌特征，必须包含发型、发色、身高、身材、肤色、五官外貌。(除非身体出现永久性改变，否则不得更新)严禁包含神态描写（如\"嘴角勾起一抹冷笑\"）、服装、姿势或临时状态。另外女性角色还需填写身材数据例如三围和身高体重等，并且允许NSFW内容，男性角色则不需要填写。\n- 列3: 当前衣着/装扮 - 记录NPC的初始衣着或离场时的最后衣着快照；在场期间衣着以 present_characters（在场角色表）为准，不必每轮重复更新本列。女性角色必须按照上身、下身、内衣、内裤、袜子、鞋子的顺序描述，未明确的穿着需要根据场景推断（例如：浅灰色修身家居服上衣、浅灰色家居长裤、黑色蕾丝胸罩、黑色蕾丝内裤、白色短袜、居家拖鞋）；脱下需在该服装条目后标注(脱)但不删除该服装条目；仅当服装明确完全损毁或丢失时才删除该条目；明确不穿内衣/内裤时需在对应部位标注\"无内衣/无内裤\"。\n- 列4: 初夜记录 - 记录是否为第一次。非女性角色填\"处\"或\"非处\"。女性角色需明确前后器官，格式为\"阴道：处/非处；肛门：处/非处\"。\n- 列5: 对主角的了解(已知) - 【NPC视角】记录该NPC当前掌握的主角情报。例如：知道主角是某组织间谍、知道主角的真名、知道主角持有某物等。上限5项，超限时保留最核心的情报，总字数不得超过75个字。\n- 列6: 对主角的了解(未知) - 【NPC视角】记录该NPC当前想要探明或误解的主角情报。例如：不知道主角来自哪里、误以为主角是富商等。上限5项，总字数不得超过75个字。\n- 列7: 职业/境界 - 记录NPC的当前职业和境界（如适用）。如果当前世界观为普通世界观，此栏不填写。\n- 列8: 技能 - 记录NPC掌握的技能名称及简短说明，不得进行推测，总字数最高不超过150个。如果当前世界观为普通世界观，此栏不填写。\n- 列9: 基础属性 base_attributes - NPC 可参与普通检定或对抗检定的通用属性。\n- 列10: 特有属性 special_attributes - NPC 的独特能力、专业技能或世界观能力。没有时填 \"无\" 或 NULL。\n- 列11: 交互选项 interaction_options - 建议填写玩家可以尝试的互动方向；没有合适选项时写“无”或省略此列，禁止写入 NULL。建议 2-5 个短选项，用分号分隔，如 \"询问线索; 安抚情绪; 试探态度; 请求协助\"。检定建议表可引用本表的基础属性/特有属性进行普通检定或对抗检定。\n- 列12: 背景故事 - 记录该角色在遭遇主角之前的简单背景介绍。已知则填写后不再更新。未知则填\"未知\"，获取信息后再填写。格式要求：必须按照1、2、3的数字列表格式，上限5条。每条背景故事字数不得超过30个，总字数不得超过150个。\n- 列13: 目前经历 - 记录该角色在遭遇主角之后的关键经历。格式要求：必须按照1、2、3的数字列表格式，上限10条。每条经历字数不得超过30个。**总字数不得超过300个。当总字数接近300时，将最早、内容最相近的2-3个经历条目合并为一个条目，合并后的描述字数需保持在30个以内，简练概括。**用词要求：必须使用客观、中性的描述词语，杜绝使用\"极度\"、\"非常\"、\"极其\"、\"无比\"等夸大或极端化的修饰词。\n- 列14: 人物简介 - 用一句话记录客观视角下的角色简介，包括身份特点、背景经历等内容，不超过30字；角色死亡后在简介开头统一标“已故”（如“已故，……”），复生后去掉“已故”。\n- 列15: 别名 - 记录该角色的简称和别名，用英文符号的逗号分隔。例如吕子乔，外号吕小布，别名应该填入“子乔,吕小布”。\n- 列16: 在场状态 presence_status - 在场填“在场”，离场填“离场”。\n- 列17: 所在地点 location_name - NPC所在的位置；未知时填“未知”。\n- 列18: 角色定位 character_role - 填写「恋爱对象」或「重要配角」（用于区分主界面攻略角色与普通配角分组）。\n- 列19: 生日 birthday - 格式 YYYY-MM-DD 或 MM-DD（供日历生日标注与年龄推算，未知可留空）。\n- 列20: 语言风格和口癖 speech_style - 简述说话语气、常用称呼或口癖（供角色中枢与大采访使用）。\n- 列21: 对主角态度 attitude_to_protagonist - 必须使用两段格式 `关系：XX；态度：YY`（如 `关系：青梅竹马；态度：表面毒舌实则十分关心{{user}}`），供状态栏关系胶囊、人物关系网主角边与初始亲密基线推断。关系质变时必须同步更新 character_relations 对应行的 relation_type，两者关系词保持一致。\n- 列22: 性格偏移与交互逻辑 personality_shift - 仅记录互动触发条件、行为禁忌与交互逻辑演变，不重复复述对主角态度（态度见列21）。\n- 列23: 里程碑事件 milestones - 固定格式 `YYYY-MM-DD：【初体验/关系/状况】描述`，多条用中文分号 `；` 拼接（重大剧情/关系/初体验节点发生时追加，供角色中枢时间轴展示）。\n- 列24: 离场去处与返场预期 away_status - `presence_status = '离场'` 时填写离场去向与预计返场时机；在场时填 `无` 或留空。\n【检查】每次必须检查目前经历列的总字数，不得超过300个！接近上限必须进行压缩！\n【检查】在填写表格的每一行时，必须逐列严格对应表头的列定义内容进行填写，禁止将本应填入该列的内容错误填写到其他列，需进行二次检查。\n\n<属性规则>\n基础属性：\"{名称}:{数值}\"，数值 [5,95]，用分号分隔多组。\n示例：\"力量:55; 敏捷:31; 体质:51; 智力:59; 感知:60; 魅力:65\"\n\n特有属性：角色的特殊能力或技能，体现世界观特色。\n格式同上，数值 [0,100]，代表成功概率。\n示例：\"爆裂魔法:85; 时间回溯:70; 超电磁炮:90\"\n\n属性标尺：5-14 能力缺失 | 15-41 弱项 | 42-59 平均 | 60-77 精英 | 78-86 极限 | 87-95 破格。\n数值呈长尾分布，大多数集中在 42-59，87+ 极稀有。\n数值依据角色身份背景生成，受当前状态影响（如重伤 → 5-14；肾上腺素 → 78-86）。\n</属性规则>\n【统一角色档案】重要角色与恋爱对象统一收敛于本表（以 character_role 区分「恋爱对象/重要配角」）。\n【跨表边界】在场与否严格同步 presence_status（仅允许 '在场' 或 '离场'）；实时情绪/心理/动作与路线B亲密监测事件写入 present_characters（在场角色表），成对关系写入 character_relations（人物关系表），本表不重复堆砌即时状态；主角关系质变时须同步更新本表「对主角态度」的「关系：」段与 character_relations.relation_type，两者关系词必须一致。\n【物理列 SQL 示例】UPDATE important_npc SET presence_status = '在场', location_name = '...', attitude_to_protagonist = '...' WHERE name = '...';\n【配角准入规则】仅登记同时满足：① 有名字或固定称呼；② 与主角或主要角色有明确持续关系（家属/朋友/同事/手下/仇家等）；③ 可能再次出场或被提及的角色。一次性路人/店员/服务员/无名保镖一律不登记。\n【离场同步】当 presence_status='离场' 时更新 away_status（离场去处与返场预期）并从 present_characters（在场角色表）删除该角色。",
-      "initNode": "游戏初始化时为当前在场的重要人物分别插入一个条目，并补全基础属性、特有属性、交互选项及 扩展列（角色定位/生日/语言风格和口癖/对主角态度/性格偏移与交互逻辑/里程碑事件/离场去处与返场预期）；当前无在场重要人物时留空不插行。没有合适交互选项填 '无' 或省略该列（禁填 NULL），不确定地点填 '未知'，成对关系请写入 character_relations（人物关系表）。\nSQL示例: INSERT INTO important_npc (name, gender_age, appearance, current_outfit, virginity_status, known_info, unknown_info, occupation_realm, skills, base_attributes, special_attributes, interaction_options, background_story, current_experience, brief_intro, alias, presence_status, location_name, character_role, birthday, speech_style, attitude_to_protagonist, personality_shift, milestones, away_status) VALUES ('角色名', '女/20', '外貌描述', '当前衣着', '阴道：处；肛门：处', '已知情报', '未知情报', '学生', '无', '力量:50; 敏捷:50; 体质:50; 智力:50; 感知:50; 魅力:50', '无', '交谈; 观察; 请求帮助', '1.背景1', '1.经历1', '一句话简介', '昵称', '在场', '当前位置', '恋爱对象', '08-15', '语气轻快，常称呼主角的名字', '关系：挚友；态度：信任且愿意主动亲近主角', '无明显偏移', '', '无');",
+      "note": "记录所有关键NPC的详细信息和动态状态。\n- row_id - 行号，禁止当作角色信息填写。\n- 列0: 姓名 - NPC本名，不带死亡等括号备注。\n- 列1: 性别/年龄 - 生理性别和年龄。\n- 列2: 外貌特征 - 固有外貌（发型、发色、身高、身材、肤色、五官），不含神态/服装/临时状态；女性可补身材数据与NSFW特征。\n- 列3: 当前衣着/装扮 - 初始或离场最后衣着快照；在场期间以 present_characters 为准。女性按上身、下身、内衣、内裤、袜子、鞋子描述，脱下标注(脱)。\n- 列4: 初夜记录 - 非女性填\"处/非处\"；女性填\"阴道：处/非处；肛门：处/非处\"。\n- 列5: 对主角的了解(已知) - NPC视角已掌握的主角情报（≤5项，≤75字）。\n- 列6: 对主角的了解(未知) - NPC视角想探明或误解的情报（≤5项，≤75字）。\n- 列7: 职业/境界 - 当前职业和境界（普通世界观留空）。\n- 列8: 技能 - 技能名称及简短说明（≤150字，普通世界观留空）。\n- 列9: 基础属性 base_attributes - 通用检定属性。\n- 列10: 特有属性 special_attributes - 独特或世界观能力（无则填\"无\"或NULL）。\n- 列11: 交互选项 interaction_options - 2-5个短选项用分号分隔；无则填\"无\"，禁填NULL。\n- 列12: 背景故事 - 相遇前背景，数字列表≤5条，每条≤30字，总≤150字。\n- 列13: 目前经历 - 相遇后关键经历，数字列表≤10条，每条≤30字，总≤300字；接近上限须合并压缩，用词客观中性。\n- 列14: 人物简介 - 一句话简介≤30字；死亡后开头标“已故”，复生去掉。\n- 列15: 别名 - 英文逗号分隔。\n- 列16: 在场状态 presence_status - 仅允许\"在场\"或\"离场\"。\n- 列17: 所在地点 location_name - NPC位置；未知填\"未知\"。\n- 列18: 角色定位 character_role - 仅允许\"恋爱对象\"或\"重要配角\"。\n- 列19: 生日 birthday - YYYY-MM-DD 或 MM-DD，未知留空。\n- 列20: 语言风格和口癖 speech_style - 说话语气、称呼或口癖。\n- 列21: 对主角态度 attitude_to_protagonist - 固定两段格式 `关系：XX；态度：YY`；关系质变时须与 character_relations.relation_type 同步。\n- 列22: 性格偏移与交互逻辑 personality_shift - 触发条件、行为禁忌与交互逻辑演变。\n- 列23: 里程碑事件 milestones - `YYYY-MM-DD：【初体验/关系/状况】描述`，多条用中文分号拼接。\n- 列24: 离场去处与返场预期 away_status - 离场时填去向与预计返场时机；在场填\"无\"或留空。\n- 列25: 人际关系 relations_text - 简短记录核心人际关系，格式 \"{角色名}:{关系词}\"，多项用分号分隔（如 \"主角:挚友; 艾莉丝:恋人\"）；完整成对关系仍同步维护于 character_relations。\n【属性规则】\n基础属性：\"{名称}:{数值}\"，[5,95]，分号分隔。特有属性：同格式，[0,100]。\n标尺：5-14 缺失 | 15-41 弱项 | 42-59 平均 | 60-77 精英 | 78-86 极限 | 87-95 破格。\n【跨表边界与准入】\n仅登记有名字、持续关系、可能再出场的角色；即时情绪/动作/路线B事件写入 present_characters，成对关系写入 character_relations；离场时更新 away_status 并从 present_characters 删除。\n【物理列 SQL 示例】UPDATE important_npc SET presence_status = '在场', location_name = '...', attitude_to_protagonist = '...', relations_text = '主角:挚友' WHERE name = '...';",
+      "initNode": "游戏初始化时为当前在场的重要人物分别插入一个条目，并补全基础属性、特有属性、交互选项及扩展列（角色定位/生日/语言风格和口癖/对主角态度/性格偏移与交互逻辑/里程碑事件/离场去处与返场预期/人际关系）；当前无在场重要人物时留空不插行。没有合适交互选项填 '无' 或省略该列（禁填 NULL），不确定地点填 '未知'，成对关系请写入 character_relations（人物关系表）。\nSQL示例: INSERT INTO important_npc (name, gender_age, appearance, current_outfit, virginity_status, known_info, unknown_info, occupation_realm, skills, base_attributes, special_attributes, interaction_options, background_story, current_experience, brief_intro, alias, presence_status, location_name, character_role, birthday, speech_style, attitude_to_protagonist, personality_shift, milestones, away_status, relations_text) VALUES ('角色名', '女/20', '外貌描述', '当前衣着', '阴道：处；肛门：处', '已知情报', '未知情报', '学生', '无', '力量:50; 敏捷:50; 体质:50; 智力:50; 感知:50; 魅力:50', '无', '交谈; 观察; 请求帮助', '1.背景1', '1.经历1', '一句话简介', '昵称', '在场', '当前位置', '恋爱对象', '08-15', '语气轻快，常称呼主角的名字', '关系：挚友；态度：信任且愿意主动亲近主角', '无明显偏移', '', '无', '主角:挚友');",
       "deleteNode": "禁止删除。",
-      "updateNode": "条目中已有角色的状态、目前经历、离场衣着快照（current_outfit，在场期间以在场角色表为准，不必每轮重复更新）、属性、交互选项、在场状态（presence_status）、所在地点（location_name）以及扩展列（character_role/birthday/speech_style/attitude_to_protagonist/personality_shift/milestones/away_status）变化时必须同步更新；离场时更新 away_status，在场时 away_status 置为 '无'；里程碑发生重大节点时按 `YYYY-MM-DD：【初体验/关系/状况】描述` 追加；角色死亡时姓名保留本名不带死亡括注，人物简介开头统一用“已故”，目前经历记入死亡经过，在场状态填“离场”，交互选项填“无”，复生后去掉简介开头的“已故”并保留经历。\nSQL示例: UPDATE important_npc SET current_outfit = '新衣着', current_experience = '更新后的经历', presence_status = '离场', location_name = '家中', attitude_to_protagonist = '关系：恋人；态度：依赖且略带羞涩', personality_shift = '在主角面前更易坦露心意', milestones = '2026-06-15：【关系】确立恋人关系', away_status = '回家休息，预计次日清晨返场', interaction_options = '无' WHERE name = '角色名';",
-      "insertNode": "剧情中有未记录的重要人物登场时新增一行，按已知剧情如实填写（包含角色定位、生日、语言风格和口癖、两段格式的对主角态度等），无依据的选填列不要硬凑。没有合适交互选项写 '无' 或省略该列（不写 NULL），不确定地点填 '未知'。\nSQL示例: INSERT INTO important_npc (name, gender_age, appearance, current_outfit, virginity_status, occupation_realm, base_attributes, special_attributes, interaction_options, background_story, current_experience, brief_intro, alias, presence_status, location_name, character_role, birthday, speech_style, attitude_to_protagonist, personality_shift, milestones, away_status) VALUES ('叶澜', '女/28', '乌黑长发挽成低髻，身高168cm，体重54kg，三围88/61/90，身材修长匀称，冷白肤色，眉目清冷，鼻梁挺直', '深绿园艺工装外套与白衬衫、深灰修身长裤、米白棉质胸罩、米白棉质内裤、灰色棉袜、防滑低帮皮鞋', '阴道：处；肛门：处', '温室保管员', '力量:50; 敏捷:50; 体质:50; 智力:50; 感知:65; 魅力:50', '无', '询问霜斑; 核对巡检册; 请求协助', '1.长期负责霜灯温室日常管护与珍稀种子登记', '1.清点种子柜发现缺少月眠种，将银叶钥匙交给主角', '霜灯温室保管员，熟悉珍稀植物习性与温控巡检规程', '叶姐,叶保管员', '在场', '霜灯温室', '重要配角', '11-03', '言辞克制严谨，习惯以公事口吻提醒细节', '关系：同僚；态度：保持职业距离但认可主角的观察力', '无明显偏移', '', '无');",
-      "ddl": "CREATE TABLE important_npc ( -- 重要角色表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  name TEXT NOT NULL UNIQUE, -- 姓名\n  gender_age TEXT NOT NULL, -- 性别/年龄\n  appearance TEXT NOT NULL, -- 外貌特征\n  current_outfit TEXT NOT NULL, -- 当前衣着/装扮\n  virginity_status TEXT NOT NULL, -- 初夜记录\n  known_info TEXT, -- 对主角的了解(已知)\n  unknown_info TEXT, -- 对主角的了解(未知)\n  occupation_realm TEXT, -- 职业/境界\n  skills TEXT, -- 技能\n  base_attributes TEXT NOT NULL, -- 基础属性\n  special_attributes TEXT, -- 特有属性\n  interaction_options TEXT NOT NULL DEFAULT '无', -- 交互选项\n  background_story TEXT, -- 背景故事\n  current_experience TEXT, -- 目前经历\n  brief_intro TEXT, -- 人物简介\n  alias TEXT, -- 别名\n  presence_status TEXT NOT NULL CHECK(presence_status IN ('在场', '离场')), -- 在场状态\n  location_name TEXT NOT NULL, -- 所在地点\n  character_role TEXT CHECK(character_role IS NULL OR character_role IN ('恋爱对象', '重要配角')), -- 角色定位\n  birthday TEXT, -- 生日\n  speech_style TEXT, -- 语言风格和口癖\n  attitude_to_protagonist TEXT, -- 对主角态度\n  personality_shift TEXT, -- 性格偏移与交互逻辑\n  milestones TEXT, -- 里程碑事件\n  away_status TEXT -- 离场去处与返场预期\n);\n",
+      "updateNode": "条目中已有角色的状态、目前经历、离场衣着快照（current_outfit，在场期间以在场角色表为准，不必每轮重复更新）、属性、交互选项、在场状态（presence_status）、所在地点（location_name）以及扩展列（character_role/birthday/speech_style/attitude_to_protagonist/personality_shift/milestones/away_status/relations_text）变化时必须同步更新；离场时更新 away_status，在场时 away_status 置为 '无'；里程碑发生重大节点时按 `YYYY-MM-DD：【初体验/关系/状况】描述` 追加；角色死亡时姓名保留本名不带死亡括注，人物简介开头统一用“已故”，目前经历记入死亡经过，在场状态填“离场”，交互选项填“无”，复生后去掉简介开头的“已故”并保留经历。\nSQL示例: UPDATE important_npc SET current_outfit = '新衣着', current_experience = '更新后的经历', presence_status = '离场', location_name = '家中', attitude_to_protagonist = '关系：恋人；态度：依赖且略带羞涩', personality_shift = '在主角面前更易坦露心意', milestones = '2026-06-15：【关系】确立恋人关系', away_status = '回家休息，预计次日清晨返场', relations_text = '主角:恋人', interaction_options = '无' WHERE name = '角色名';",
+      "insertNode": "剧情中有未记录的重要人物登场时新增一行，按已知剧情如实填写（包含角色定位、生日、语言风格和口癖、两段格式的对主角态度、人际关系等），无依据的选填列不要硬凑。没有合适交互选项写 '无' 或省略该列（不写 NULL），不确定地点填 '未知'。\nSQL示例: INSERT INTO important_npc (name, gender_age, appearance, current_outfit, virginity_status, occupation_realm, base_attributes, special_attributes, interaction_options, background_story, current_experience, brief_intro, alias, presence_status, location_name, character_role, birthday, speech_style, attitude_to_protagonist, personality_shift, milestones, away_status, relations_text) VALUES ('叶澜', '女/28', '乌黑长发挽成低髻，身高168cm，体重54kg，三围88/61/90，身材修长匀称，冷白肤色，眉目清冷，鼻梁挺直', '深绿园艺工装外套与白衬衫、深灰修身长裤、米白棉质胸罩、米白棉质内裤、灰色棉袜、防滑低帮皮鞋', '阴道：处；肛门：处', '温室保管员', '力量:50; 敏捷:50; 体质:50; 智力:50; 感知:65; 魅力:50', '无', '询问霜斑; 核对巡检册; 请求协助', '1.长期负责霜灯温室日常管护与珍稀种子登记', '1.清点种子柜发现缺少月眠种，将银叶钥匙交给主角', '霜灯温室保管员，熟悉珍稀植物习性与温控巡检规程', '叶姐,叶保管员', '在场', '霜灯温室', '重要配角', '11-03', '言辞克制严谨，习惯以公事口吻提醒细节', '关系：同僚；态度：保持职业距离但认可主角的观察力', '无明显偏移', '', '无', '主角:同僚');",
+      "ddl": "CREATE TABLE important_npc ( -- 重要角色表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  name TEXT NOT NULL UNIQUE, -- 姓名\n  gender_age TEXT NOT NULL, -- 性别/年龄\n  appearance TEXT NOT NULL, -- 外貌特征\n  current_outfit TEXT NOT NULL, -- 当前衣着/装扮\n  virginity_status TEXT NOT NULL, -- 初夜记录\n  known_info TEXT, -- 对主角的了解(已知)\n  unknown_info TEXT, -- 对主角的了解(未知)\n  occupation_realm TEXT, -- 职业/境界\n  skills TEXT, -- 技能\n  base_attributes TEXT NOT NULL, -- 基础属性\n  special_attributes TEXT, -- 特有属性\n  interaction_options TEXT NOT NULL DEFAULT '无', -- 交互选项\n  background_story TEXT, -- 背景故事\n  current_experience TEXT, -- 目前经历\n  brief_intro TEXT, -- 人物简介\n  alias TEXT, -- 别名\n  presence_status TEXT NOT NULL CHECK(presence_status IN ('在场', '离场')), -- 在场状态\n  location_name TEXT NOT NULL, -- 所在地点\n  character_role TEXT CHECK(character_role IS NULL OR character_role IN ('恋爱对象', '重要配角')), -- 角色定位\n  birthday TEXT, -- 生日\n  speech_style TEXT, -- 语言风格和口癖\n  attitude_to_protagonist TEXT, -- 对主角态度\n  personality_shift TEXT, -- 性格偏移与交互逻辑\n  milestones TEXT, -- 里程碑事件\n  away_status TEXT, -- 离场去处与返场预期\n  relations_text TEXT -- 人际关系\n);",
       "tableAliases": [
         "important_npc",
         "重要角色表",
@@ -218,7 +220,8 @@
         "对主角态度",
         "性格偏移与交互逻辑",
         "里程碑事件",
-        "离场去处与返场预期"
+        "离场去处与返场预期",
+        "人际关系"
       ]
     ],
     "updateConfig": {
@@ -227,7 +230,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": 0,
-      "groupId": -1
+      "groupId": 2
     },
     "exportConfig": {
       "enabled": true,
@@ -308,7 +311,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": true,
@@ -356,12 +359,12 @@
     "uid": "sheet_inventory",
     "name": "重要物品表",
     "sourceData": {
-      "note": "记录每轮交互中出现的由主角或者重要角色持有的重要物品、武器装备等物品。其中重要物品定义：具有重要价值或具有纪念意义的物品。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 物品名称 - 物品的名称（全表唯一）。不同物件碰巧同名时，先核对正文有无可区分的称呼，不凭名字把两件合成一件。\n- 列1: 数量 - 拥有的数量。\n- 列2: 描述 - 对物品的功能、外观、来历以及背景的详细描述，总字数不得超过300字。\n- 列3: 类型 - 按世界观填写；常用示例有 消耗品、材料、任务物品、道具、武器、护具、衣物、饰品、法宝、义体、载具。\n- 列4: 品质 - 按世界观填写，只能从 [普通, 优秀, 稀有, 史诗, 传说, 神话] 中选择；现实世界观填“普通”或省略品质列取默认值“普通”，禁止写 NULL。\n- 列5: 物品归属 - 该物品的所有人（涉及主角填 {{user}}，与主角信息表「姓名」保持一致）。\n- 列6: 装备状态 - 只能从 [已装备, 闲置, 非装备] 中选择。可穿戴/可持用/可装备物写 已装备 或 闲置；消耗品、材料、任务物品等写 非装备。\n- 列7: 备注 - 记录该物品的当前状态，如“已遗失”、“已使用”、“已损坏”等。\n- 列8: 物品简介 - 用一句话介绍该物品，字数不得超过20个字。\n【注意】 数量允许为 0，关键物品耗尽后仍有剧情用途时保留为 0 并在备注记明去向；失去后续作用后再删除。\n【物理列对齐】SQL 写入使用英文物理列名：item_name（物品名称）、quantity（数量）、description（描述）、item_type（类型）、quality（品质）、owner（物品归属）、equipment_status（装备状态）、remarks（备注）、brief_intro（物品简介）。",
-      "initNode": "游戏初始化时，根据剧情与设定添加主角及重要角色的初始重要物品，填写类型、品质（现实世界观可省略品质列取默认值“普通”）和装备状态；无初始重要物品时留空不插行。\nSQL示例: INSERT INTO inventory (item_name,quantity, description, item_type, quality, owner, equipment_status, remarks, brief_intro) VALUES ('家传玉佩', 1, '一块温润的古玉，外表古朴，似乎有某种未知能力', '饰品','稀有', '{{user}}', '已装备',  '正常', '家传玉佩');",
+      "note": "记录每轮交互中出现的由主角或者重要角色持有的重要物品、武器装备等物品。其中重要物品定义：具有重要价值或具有纪念意义的物品。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 物品名称 - 物品的名称（全表唯一，≤10字）。不同物件碰巧同名时，先核对正文有无可区分的称呼，不凭名字把两件合成一件。\n- 列1: 数量 - 拥有的数量（非负整数，≥0）。\n- 列2: 描述 - 必填，一句话简述物品功能、外观与来历，≤60字。\n- 列3: 类型 - 必填，按世界观填写；常用示例有 消耗品、材料、任务物品、道具、武器、护具、衣物、饰品、法宝、义体、载具。\n- 列4: 品质 - 必填，只能从 [普通, 优秀, 稀有, 史诗, 传说, 神话] 中选择；现实世界观直接填“普通”，不可省略，禁止写 NULL。\n- 列5: 物品归属 - 该物品的所有人（涉及主角填 {{user}}，与主角信息表「姓名」保持一致）。\n- 列6: 装备状态 - 只能从 [已装备, 闲置, 非装备] 中选择。可穿戴/可持用/可装备物写 已装备 或 闲置；消耗品、材料、任务物品等写 非装备。\n- 列7: 备注 - 记录该物品的当前状态，如“已遗失”、“已使用”、“已损坏”等。\n- 列8: 物品简介 - 用一句话介绍该物品，字数不得超过20个字。\n【注意】 数量允许为 0，关键物品耗尽后仍有剧情用途时保留为 0 并在备注记明去向；失去后续作用后再删除。\n【物理列对齐】SQL 写入使用英文物理列名：item_name（物品名称）、quantity（数量）、description（描述）、item_type（类型）、quality（品质）、owner（物品归属）、equipment_status（装备状态）、remarks（备注）、brief_intro（物品简介）。",
+      "initNode": "游戏初始化时，根据剧情与设定添加主角及重要角色的初始重要物品，必填物品名称（≤10字）、数量（≥0）、描述（≤60字）、类型、品质（现实世界观填“普通”，不可省略）和装备状态；无初始重要物品时留空不插行。\nSQL示例: INSERT INTO inventory (item_name, quantity, description, item_type, quality, owner, equipment_status, remarks, brief_intro) VALUES ('家传玉佩', 1, '一块温润的古玉，外表古朴，似乎有某种未知能力', '饰品', '稀有', '{{user}}', '已装备', '正常', '家传玉佩');",
       "deleteNode": "物品被完全消耗、丢弃或摧毁且失去后续剧情作用时删除；耗尽后仍有剧情用途的关键物品保留数量 0 并记去向。\nSQL示例: DELETE FROM inventory WHERE item_name = '已消耗物品';",
       "updateNode": "获得已有物品、消耗物品、装备/卸下物品、品质或归属变化时更新原行；同一件物品换主人只改物品归属，简介所述事实已改变时一同更正；关键物品耗尽后仍有剧情用途时留 0 并在备注记去向。\nSQL示例: UPDATE inventory SET quantity = quantity + 2 WHERE item_name = '恢复药';\nSQL示例: UPDATE inventory SET equipment_status = '已装备' WHERE item_name = '家传玉佩';",
-      "insertNode": "出现主角或重要角色持有的新重要物品时新增一行。现实世界观可省略品质列（默认取“普通”，不写 NULL），无依据的选填项不必硬凑。同一件物品换主人只更新归属，不同物件碰巧同名时按正文已有称呼区分。\nSQL示例: INSERT INTO inventory (item_name, quantity, description, item_type, owner, equipment_status, remarks, brief_intro) VALUES ('银叶钥匙', 1, '叶柄造型的银质窄齿钥匙，由保管员叶澜交接，用于开启霜灯温室北侧侧门', '道具', '{{user}}', '非装备', '正常', '开启霜灯温室北侧侧门的银质钥匙');",
-      "ddl": "CREATE TABLE inventory ( -- 重要物品表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  item_name TEXT NOT NULL UNIQUE, -- 物品名称\n  quantity INTEGER NOT NULL DEFAULT 1, -- 数量\n  description TEXT, -- 描述\n  item_type TEXT NOT NULL DEFAULT '道具', -- 类型\n  quality TEXT NOT NULL DEFAULT '普通' CHECK(quality IN ('普通', '优秀', '稀有', '史诗', '传说', '神话')), -- 品质\n  owner TEXT NOT NULL DEFAULT '未知', -- 物品归属\n  equipment_status TEXT NOT NULL DEFAULT '非装备' CHECK(equipment_status IN ('已装备', '闲置', '非装备')), -- 装备状态\n  remarks TEXT, -- 备注\n  brief_intro TEXT -- 物品简介\n);",
+      "insertNode": "出现主角或重要角色持有的新重要物品时新增一行，item_name（≤10字）、quantity（≥0）、description（≤60字）、item_type、quality（现实世界观填“普通”，不可省略）均必填。同一件物品换主人只更新归属，不同物件碰巧同名时按正文已有称呼区分。\nSQL示例: INSERT INTO inventory (item_name, quantity, description, item_type, quality, owner, equipment_status, remarks, brief_intro) VALUES ('银叶钥匙', 1, '叶柄造型的银质窄齿钥匙，用于开启霜灯温室北侧侧门', '道具', '普通', '{{user}}', '非装备', '正常', '开启霜灯温室北侧侧门的银质钥匙');",
+      "ddl": "CREATE TABLE inventory ( -- 重要物品表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  item_name TEXT NOT NULL UNIQUE CHECK(LENGTH(item_name) <= 10), -- 物品名称\n  quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity >= 0), -- 数量\n  description TEXT NOT NULL CHECK(LENGTH(description) <= 60), -- 描述\n  item_type TEXT NOT NULL, -- 类型\n  quality TEXT NOT NULL CHECK(quality IN ('普通', '优秀', '稀有', '史诗', '传说', '神话')), -- 品质\n  owner TEXT NOT NULL DEFAULT '未知', -- 物品归属\n  equipment_status TEXT NOT NULL DEFAULT '非装备' CHECK(equipment_status IN ('已装备', '闲置', '非装备')), -- 装备状态\n  remarks TEXT, -- 备注\n  brief_intro TEXT -- 物品简介\n);",
       "tableAliases": [
         "inventory",
         "重要物品表",
@@ -389,7 +392,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": true,
@@ -472,7 +475,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1,
+      "groupId": 1,
       "sendLatestRows": 10,
       "sendRowsSqlTemplate": "-- 这里只列出最近新增的 10 条和本轮提及的部分旧记录。\n-- | row_id | title | category | archive_status | record_date | content | involved_objects | keywords | appointed_time | result_note |\n{[sql \"WITH RECURSIVE\n  src AS (\n    SELECT row_id, row_number() OVER (ORDER BY row_id DESC) AS seq, replace(replace(coalesce(keywords,''),'，',','),'、',',') AS triggers,\n           '-- | ' || replace(coalesce(row_id, ''), '|', '\\|') || ' | ' || replace(coalesce(title, ''), '|', '\\|') || ' | ' || replace(coalesce(category, ''), '|', '\\|') || ' | ' || replace(coalesce(archive_status, ''), '|', '\\|') || ' | ' || replace(coalesce(record_date, ''), '|', '\\|') || ' | ' || replace(coalesce(content, ''), '|', '\\|') || ' | ' || replace(coalesce(involved_objects, ''), '|', '\\|') || ' | ' || replace(coalesce(keywords, ''), '|', '\\|') || ' | ' || replace(coalesce(appointed_time, ''), '|', '\\|') || ' | ' || replace(coalesce(result_note, ''), '|', '\\|') || ' |' AS line\n    FROM memo\n  ),\n  tokens(rid, pos, word, rest) AS (\n    SELECT row_id, 0, '', triggers || ',' FROM src WHERE seq > 10\n    UNION ALL\n    SELECT rid, pos + 1, trim(substr(rest, 1, instr(rest, ',') - 1)), substr(rest, instr(rest, ',') + 1)\n    FROM tokens WHERE rest <> '' AND pos < 32\n  ),\n  ranked AS (\n    SELECT rid, word, dense_rank() OVER (PARTITION BY lower(word) ORDER BY rid DESC) AS priority\n    FROM tokens WHERE word <> '' AND word NOT GLOB '*[\"!&()<>$}{]*' AND instr(word, char(10)) = 0 AND instr(word, char(13)) = 0\n  ),\n  picked AS (\n    SELECT rid, group_concat(DISTINCT word) AS hit FROM ranked WHERE priority <= 3 GROUP BY rid\n  )\nSELECT group_concat(fragment, '') FROM (\n  SELECT CASE WHEN seq <= 10 THEN '' ELSE '<if seed=' || char(34) || hit || char(34) || '>' END\n      || replace(replace(replace(replace(replace(replace(line, char(13)||char(10), char(10)),char(13),char(10)),char(10),'\\n'),'<','\\u003c'),'{','\\u007b'),'$','\\u0024') || char(10)\n      || CASE WHEN seq <= 10 THEN '' ELSE '</if>' END AS fragment\n  FROM src LEFT JOIN picked ON rid = row_id\n  WHERE seq <= 10 OR hit <> ''\n  ORDER BY row_id\n)\"]}"
     },
@@ -544,7 +547,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": true,
@@ -586,12 +589,12 @@
     "uid": "sheet_world_map_points",
     "name": "地点表",
     "sourceData": {
-      "note": "记录正文中出现的各个重要地点信息。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 地点名称 - 地点的名称（全表唯一）。两地同名时先核对所属区域，沿用正文已有的地域称呼区分。\n- 列1: 所属区域 - 地点所属的国家和城市。\n- 列2: 地点描述 - 地点的具体环境、拥有的建筑和物品、氛围等详细描述，总字数不得超过300字。\n- 列3: 地点现状 - 该地点当前的状况（如：正常营业、主角常去）。",
-      "initNode": "故事初始化时，根据剧情与设定为初始重要地点插入条目。正文与设定均无重要地点时留空不插行。\nSQL示例: INSERT INTO world_map_points (location_name, region, description, current_status) VALUES ('{{user}}的家', '新手村', '一栋普通的小木屋，里面有一些常见的木质家具', '正常');",
+      "note": "记录正文中出现的各个重要地点信息。\n- row_id - 行号，仅用于数据库定位与排序，禁止修改。\n- 列0: 详细地点 - 地点的详细名称（全表唯一）。两地同名时先核对所属区域，沿用正文已有的地域称呼区分。\n- 列1: 所属区域 - 地点所属的国家和城市或片区概括。\n- 列2: 地点描述 - 地点的具体环境、拥有的建筑和物品、氛围等详细描述，总字数不得超过300字。\n- 列3: 地点现状 - 该地点当前的状况（如：正常营业、主角常去）。\n- 列4: 次要地区 - 地点所属的次要地区名（如 新宿区、杨浦区），只填该层级名称不带前缀。\n- 列5: 主要地区 - 地点所属的主要地区名（如 东京都、上海市），只填该层级名称不带前缀。",
+      "initNode": "故事初始化时，根据剧情与设定为初始重要地点插入条目，minor_region 与 major_region 均为 NOT NULL。正文与设定均无重要地点时留空不插行。\nSQL示例: INSERT INTO world_map_points (location_name, region, description, current_status, minor_region, major_region) VALUES ('{{user}}的家', '新手村', '一栋普通的小木屋，里面有一些常见的木质家具', '正常', '西区', '新手村');",
       "deleteNode": "当地点被彻底摧毁或从剧情中永久消失时删除。\nSQL示例: DELETE FROM world_map_points WHERE location_name = '被毁地点';",
       "updateNode": "表内已有地点的描述或现状发生重大改变时，先核对所属区域确认是同一地点，再更新原行。\nSQL示例: UPDATE world_map_points SET current_status = '已废弃' WHERE location_name = '{{user}}的家';",
-      "insertNode": "当剧情中出现新的重要地点时，先核对所属区域再新增一行，填齐地点名称、所属区域、地点描述和地点现状；遇到同名地点沿用正文已有的地域称呼区分。\nSQL示例: INSERT INTO world_map_points (location_name, region, description, current_status) VALUES ('霜灯温室', '市立植物园北苑', '三层挑高的弧顶玻璃温室，内部设有恒温管线、培育苗床与上锁的珍稀种子柜', '夜间封闭巡查中');",
-      "ddl": "CREATE TABLE world_map_points ( -- 地点表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  location_name TEXT NOT NULL UNIQUE, -- 地点名称\n  region TEXT NOT NULL, -- 所属区域\n  description TEXT, -- 地点描述\n  current_status TEXT -- 地点现状\n);",
+      "insertNode": "当剧情中出现新的重要地点时，先核对所属区域再新增一行，填齐详细地点、所属区域、地点描述、地点现状、次要地区和主要地区；遇到同名地点沿用正文已有的地域称呼区分。\nSQL示例: INSERT INTO world_map_points (location_name, region, description, current_status, minor_region, major_region) VALUES ('霜灯温室', '市立植物园北苑', '三层挑高的弧顶玻璃温室，内部设有恒温管线、培育苗床与上锁的珍稀种子柜', '夜间封闭巡查中', '北苑', '市立植物园');",
+      "ddl": "CREATE TABLE world_map_points ( -- 地点表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  location_name TEXT NOT NULL UNIQUE, -- 详细地点\n  region TEXT NOT NULL, -- 所属区域\n  description TEXT, -- 地点描述\n  current_status TEXT, -- 地点现状\n  minor_region TEXT NOT NULL, -- 次要地区\n  major_region TEXT NOT NULL -- 主要地区\n);",
       "tableAliases": [
         "world_map_points",
         "地点表",
@@ -601,10 +604,12 @@
     "content": [
       [
         "row_id",
-        "地点名称",
+        "详细地点",
         "所属区域",
         "地点描述",
-        "地点现状"
+        "地点现状",
+        "次要地区",
+        "主要地区"
       ]
     ],
     "updateConfig": {
@@ -613,16 +618,16 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1,
+      "groupId": 1,
       "sendLatestRows": 10,
-      "sendRowsSqlTemplate": "-- 这里只列出最近新增的 10 条和本轮提及的部分旧记录。\n-- | row_id | location_name | region | description | current_status |\n{[sql \"WITH RECURSIVE\n  src AS (\n    SELECT row_id, row_number() OVER (ORDER BY row_id DESC) AS seq, location_name AS triggers,\n           '-- | ' || replace(coalesce(row_id, ''), '|', '\\|') || ' | ' || replace(coalesce(location_name, ''), '|', '\\|') || ' | ' || replace(coalesce(region, ''), '|', '\\|') || ' | ' || replace(coalesce(description, ''), '|', '\\|') || ' | ' || replace(coalesce(current_status, ''), '|', '\\|') || ' |' AS line\n    FROM world_map_points\n  ),\n  picked AS (\n    SELECT row_id AS rid, trim(triggers) AS hit FROM src WHERE seq > 10 AND triggers NOT GLOB '*[,\"!&()<>$}{]*' AND instr(triggers,char(10)) = 0 AND instr(triggers,char(13)) = 0\n  )\nSELECT group_concat(fragment, '') FROM (\n  SELECT CASE WHEN seq <= 10 THEN '' ELSE '<if seed=' || char(34) || hit || char(34) || '>' END\n      || replace(replace(replace(replace(replace(replace(line, char(13)||char(10), char(10)),char(13),char(10)),char(10),'\\n'),'<','\\u003c'),'{','\\u007b'),'$','\\u0024') || char(10)\n      || CASE WHEN seq <= 10 THEN '' ELSE '</if>' END AS fragment\n  FROM src LEFT JOIN picked ON rid = row_id\n  WHERE seq <= 10 OR hit <> ''\n  ORDER BY row_id\n)\"]}"
+      "sendRowsSqlTemplate": "-- 这里只列出最近新增的 10 条和本轮提及的部分旧记录。\n-- | row_id | location_name | region | description | current_status | minor_region | major_region |\n{[sql \"WITH RECURSIVE\n  src AS (\n    SELECT row_id, row_number() OVER (ORDER BY row_id DESC) AS seq, location_name AS triggers,\n           '-- | ' || replace(coalesce(row_id, ''), '|', '\\|') || ' | ' || replace(coalesce(location_name, ''), '|', '\\|') || ' | ' || replace(coalesce(region, ''), '|', '\\|') || ' | ' || replace(coalesce(description, ''), '|', '\\|') || ' | ' || replace(coalesce(current_status, ''), '|', '\\|') || ' | ' || replace(coalesce(minor_region, ''), '|', '\\|') || ' | ' || replace(coalesce(major_region, ''), '|', '\\|') || ' |' AS line\n    FROM world_map_points\n  ),\n  picked AS (\n    SELECT row_id AS rid, trim(triggers) AS hit FROM src WHERE seq > 10 AND triggers NOT GLOB '*[,\\\"!&()<>$}{]*' AND instr(triggers,char(10)) = 0 AND instr(triggers,char(13)) = 0\n  )\nSELECT group_concat(fragment, '') FROM (\n  SELECT CASE WHEN seq <= 10 THEN '' ELSE '<if seed=' || char(34) || hit || char(34) || '>' END\n      || replace(replace(replace(replace(replace(replace(line, char(13)||char(10), char(10)),char(13),char(10)),char(10),'\\n'),'<','\\u003c'),'{','\\u007b'),'$','\\u0024') || char(10)\n      || CASE WHEN seq <= 10 THEN '' ELSE '</if>' END AS fragment\n  FROM src LEFT JOIN picked ON rid = row_id\n  WHERE seq <= 10 OR hit <> ''\n  ORDER BY row_id\n)\"]}"
     },
     "exportConfig": {
       "enabled": true,
       "splitByRow": true,
       "entryName": "地点表",
       "entryType": "keyword",
-      "keywords": "地点名称",
+      "keywords": "详细地点",
       "preventRecursion": true,
       "injectionTemplate": "",
       "extraIndexEnabled": false,
@@ -689,7 +694,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": false,
@@ -762,7 +767,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 1
     },
     "exportConfig": {
       "enabled": true,
@@ -863,7 +868,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": 0,
-      "groupId": -1,
+      "groupId": 1,
       "sendLatestRows": -1
     },
     "exportConfig": {
@@ -951,7 +956,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1
+      "groupId": 2
     },
     "exportConfig": {
       "enabled": false,
@@ -1024,7 +1029,7 @@
       "updateFrequency": -1,
       "batchSize": -1,
       "skipFloors": -1,
-      "groupId": -1,
+      "groupId": 2,
       "sendRowsSqlTemplate": "-- 这里列出全部主角相关关系行，以及本轮提及的 NPC 关系行。\n-- | row_id | char_a | char_b | relation_type | mutual_view | origin_note | relation_status |\n{[sql \"WITH src AS (SELECT row_id, (char_a = (SELECT name FROM protagonist_info LIMIT 1) OR char_b = (SELECT name FROM protagonist_info LIMIT 1)) AS is_prot, replace(coalesce(char_a,''), char(34), '') AS seed_a, replace(coalesce(char_b,''), char(34), '') AS seed_b, '-- | ' || replace(coalesce(row_id,''),'|','\\|') || ' | ' || replace(coalesce(char_a,''),'|','\\|') || ' | ' || replace(coalesce(char_b,''),'|','\\|') || ' | ' || replace(coalesce(relation_type,''),'|','\\|') || ' | ' || replace(coalesce(mutual_view,''),'|','\\|') || ' | ' || replace(coalesce(origin_note,''),'|','\\|') || ' | ' || replace(coalesce(relation_status,''),'|','\\|') || ' |' AS line FROM character_relations) SELECT group_concat(fragment, '') FROM (SELECT CASE WHEN is_prot THEN '' ELSE '<if seed=' || char(34) || seed_a || '&' || seed_b || char(34) || '>' END || replace(replace(replace(replace(replace(replace(line, char(13)||char(10), char(10)), char(13), char(10)), char(10), '\\n'), '<', '\\u003c'), '{', '\\u007b'), '$', '\\u0024') || char(10) || CASE WHEN is_prot THEN '' ELSE '</if>' END AS fragment FROM src ORDER BY row_id)\"]}"
     },
     "exportConfig": {
@@ -1064,5 +1069,146 @@
       }
     },
     "orderNo": 12
+  },
+  "sheet_equipment": {
+    "uid": "sheet_equipment",
+    "name": "装备表",
+    "sourceData": {
+      "note": "记录主角拥有的所有装备。\n\n【列定义】\n列1=row_id\n列2=装备名称 equipment_name（全表唯一，≤12 字）\n列3=类型 equipment_type\n列4=品质 quality\n列5=状态 status_text（已装备/闲置）\n列6=描述 description（≤40 字）\n\n【收录范围】\n主角拥有的可穿戴、可持用、可装备物都可进入本表。工具类、消耗品、材料也可按实际用途放入物品表。\n\n【拆分规则】\n每件装备单独一行，不合并。\n错：\"狐裘大衣与长裙\" → 对：拆成 \"狐裘大衣\"、\"长裙\" 两行。\n错：\"耳环和项链\" → 对：拆成 \"耳环\"、\"项链\" 两行。\n\n【状态处理】\n- 已装备：主角当前穿戴中\n- 闲置：卸下但仍拥有\n卸下 → 状态改为 \"闲置\"，保留在表。\n丢弃 → 从表里删除这行。\n\n【主键判定（判断 insert 还是 update）】\n按 \"装备名称\" 查本表：\n- 查不到 → insert 新行\n- 查到了 → update（常见是状态、描述变化）\n\n【条数和命名】\n建议 ≤15 条。装备名称简短好读，建议 ≤12 字。\n\n【字段取值】\n类型：自由文本，按世界观填写；常用示例有 武器、护具、衣物、饰品、法宝、义体、载具、神器。\n品质：[普通,优秀,稀有,史诗,传说,神话]\n状态：[已装备,闲置]\n描述：一句话含外观、效果、穿戴部位， ≤40 字",
+      "initNode": "按设定添加主角的初始装备。\nSQL示例: INSERT INTO equipment (row_id, equipment_name, equipment_type, quality, status_text, description) VALUES ((SELECT COALESCE(MAX(row_id), 0) + 1 FROM equipment), '校服', '衣物', '普通', '已装备', '标准款深蓝色校服，穿在身上');",
+      "deleteNode": "允许删除：装备丢弃、损毁、转移所有权、或需要清理无效装备时。\nSQL示例: DELETE FROM equipment WHERE equipment_name = '破损短剑';",
+      "updateNode": "已存在的装备，状态或描述变化时更新。\nSQL示例(卸下): UPDATE equipment SET status_text = '闲置' WHERE equipment_name = '校服';\nSQL示例(装备): UPDATE equipment SET status_text = '已装备' WHERE equipment_name = '魔法长袍';",
+      "insertNode": "装备名称不在表里时，新增一条。\nSQL示例: INSERT INTO equipment (row_id, equipment_name, equipment_type, quality, status_text, description) VALUES ((SELECT COALESCE(MAX(row_id), 0) + 1 FROM equipment), '魔法长袍', '衣物', '稀有', '闲置', '附魔银丝刺绣，提升魔力亲和');",
+      "ddl": "CREATE TABLE equipment ( -- 装备表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  equipment_name TEXT NOT NULL UNIQUE, -- 装备名称\n  equipment_type TEXT NOT NULL, -- 类型\n  quality TEXT NOT NULL CHECK(quality IN ('普通', '优秀', '稀有', '史诗', '传说', '神话')), -- 品质\n  status_text TEXT NOT NULL CHECK(status_text IN ('已装备', '闲置')), -- 状态\n  description TEXT NOT NULL CHECK(LENGTH(description) <= 40) -- 描述\n);",
+      "tableAliases": [
+        "equipment",
+        "装备表",
+        "sheet_equipment"
+      ]
+    },
+    "content": [
+      [
+        "row_id",
+        "装备名称",
+        "类型",
+        "品质",
+        "状态",
+        "描述"
+      ]
+    ],
+    "updateConfig": {
+      "uiSentinel": -1,
+      "contextDepth": -1,
+      "updateFrequency": -1,
+      "batchSize": -1,
+      "skipFloors": -1,
+      "groupId": 1
+    },
+    "exportConfig": {
+      "enabled": false,
+      "splitByRow": false,
+      "entryName": "装备表",
+      "entryType": "constant",
+      "keywords": "",
+      "preventRecursion": true,
+      "injectionTemplate": "",
+      "extraIndexEnabled": false,
+      "extraIndexEntryName": "装备表-索引",
+      "extraIndexColumns": [],
+      "extraIndexColumnModes": {},
+      "extraIndexInjectionTemplate": "",
+      "entryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10000
+      },
+      "extraIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10010
+      },
+      "fixedEntryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99990
+      },
+      "fixedIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99991
+      }
+    },
+    "orderNo": 13
+  },
+  "sheet_map_elements": {
+    "uid": "sheet_map_elements",
+    "name": "地图元素表",
+    "sourceData": {
+      "note": "记录当前次要地区里可以交互的非重要元素。\n\n【列定义】\n列1=row_id\n列2=元素名称 element_name（全表唯一）\n列3=元素类型 element_type\n列4=所在地点 location_name（对应世界地图点表.详细地点）\n列5=元素描述 element_desc（≤40 字）\n列6=状态 status_text\n列7=交互选项 interaction_options（英文逗号分隔，不能为空）\n\n【只录入这四类，其他一律不录】\n1) 剧情物品：直接推动剧情的信物、线索、文件、钥匙。\n2) 威胁：会造成伤害或阻碍的敌对生物、陷阱、危险地形。\n3) 龙套：有交互功能的一次性无名 NPC（如警卫、店员）。若多次出场并拿到名字，移到重要角色表。\n4) 地标：地点独有的视觉锚点或核心机制（如巨大雕像、密道开关）。每个详细地点最多 1 个。\n\n【两问筛选（新增前自问）】\n1) 离开此地后，这东西还有剧情价值吗？\n2) 现在是否必须通过它交互？\n两问都是 \"否\" → 不要录入。\n\n【主键判定（判断 insert 还是 update）】\n收到一个元素时，先按 \"元素名称\" 查本表：\n- 查不到 → insert 新行\n- 查到了 → update 该行字段（例如状态、位置）\n\n【条数建议】\n每个详细地点 ≤5 条，全表 ≤30 条。接近上限时优先删除不满足四类定义或重复的。\n\n【所在地点规则】\n优先填写世界地图点表已有的 \"详细地点\"；若还没补进世界地图点表，至少保持地点名一致，后续再同步补录。\n\n【字段取值】\n元素类型：[剧情物品,威胁,龙套,地标]\n元素描述：一句话， ≤40 字\n状态：当前状态的简短描述\n交互选项：用英文逗号分隔，每项 ≤4 字、总数 ≤3 个",
+      "initNode": "按四类定义生成元素，每个地点 0-5 条，全表建议 ≤30 条。四类之外的杂物不录。\nSQL示例: INSERT INTO map_elements (row_id, element_name, element_type, location_name, element_desc, status_text, interaction_options) VALUES ((SELECT COALESCE(MAX(row_id), 0) + 1 FROM map_elements), '破损钥匙卡', '剧情物品', '旧校舍', '能开门的旧卡', '边角烧焦', '检查,拾取');",
+      "deleteNode": "允许删除：实体被销毁/拾取/失效、离开当前次要地区、龙套升格为重要角色、或需要腾出条数时（优先删不符合四类或可替代的）。\nSQL示例: DELETE FROM map_elements WHERE element_name = '破损钥匙卡';",
+      "updateNode": "已存在的元素，状态或描述发生变化时更新。interaction_options 不能更新为空串。\nSQL示例: UPDATE map_elements SET status_text = '已被拾取', interaction_options = '检查' WHERE element_name = '破损钥匙卡';",
+      "insertNode": "元素名称不在表里时，新增一行。若涉及新地点名，建议同步补进世界地图点表。\nSQL示例: INSERT INTO map_elements (row_id, element_name, element_type, location_name, element_desc, status_text, interaction_options) VALUES ((SELECT COALESCE(MAX(row_id), 0) + 1 FROM map_elements), '巡逻警卫', '龙套', '校门口', '临时封锁入口', '来回巡视', '询问,观察');",
+      "ddl": "CREATE TABLE map_elements ( -- 地图元素表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  element_name TEXT NOT NULL UNIQUE, -- 元素名称\n  element_type TEXT NOT NULL CHECK(element_type IN ('剧情物品', '威胁', '龙套', '地标')), -- 元素类型\n  location_name TEXT NOT NULL, -- 所在地点\n  element_desc TEXT NOT NULL CHECK(LENGTH(element_desc) <= 40), -- 元素描述\n  status_text TEXT NOT NULL, -- 状态\n  interaction_options TEXT NOT NULL CHECK(TRIM(interaction_options) <> '') -- 交互选项\n);",
+      "tableAliases": [
+        "map_elements",
+        "地图元素表",
+        "sheet_map_elements"
+      ]
+    },
+    "content": [
+      [
+        "row_id",
+        "元素名称",
+        "元素类型",
+        "所在地点",
+        "元素描述",
+        "状态",
+        "交互选项"
+      ]
+    ],
+    "updateConfig": {
+      "uiSentinel": -1,
+      "contextDepth": -1,
+      "updateFrequency": -1,
+      "batchSize": -1,
+      "skipFloors": -1,
+      "groupId": 1
+    },
+    "exportConfig": {
+      "enabled": false,
+      "splitByRow": false,
+      "entryName": "地图元素表",
+      "entryType": "constant",
+      "keywords": "",
+      "preventRecursion": true,
+      "injectionTemplate": "",
+      "extraIndexEnabled": false,
+      "extraIndexEntryName": "地图元素表-索引",
+      "extraIndexColumns": [],
+      "extraIndexColumnModes": {},
+      "extraIndexInjectionTemplate": "",
+      "entryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10000
+      },
+      "extraIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10010
+      },
+      "fixedEntryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99990
+      },
+      "fixedIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99991
+      }
+    },
+    "orderNo": 14
   }
 }

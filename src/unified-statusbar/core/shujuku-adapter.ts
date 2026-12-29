@@ -71,6 +71,8 @@ export const SHUJUKU_TABLE_ALIAS_GROUPS: readonly (readonly string[])[] = [
   ['重要角色表', '恋爱对象表', '角色里程碑表', '人物性格偏移表', '性格演变表', 'important_npc', 'sheet_important_npc', 'zhongyaojiaosebiao', 'lianaiduixiangbiao', 'jiaoselichengbeibiao', 'xinggeyanbianbiao'],
   ['技能表', '主角技能表', 'protagonist_skills', 'sheet_protagonist_skills', 'jinengbiao'],
   ['重要物品表', '物品表', 'inventory', 'sheet_inventory', 'wupinbiao'],
+  ['装备表', 'equipment', 'sheet_equipment', 'zhuangbeibiao'],
+  ['地图元素表', 'map_elements', 'sheet_map_elements', 'dituyuansubiao'],
   ['备忘录表', '备忘录', '恋爱日记表', 'memo', 'sheet_memo', 'beiwanglubiao', 'beiwanglu', 'lianairijibiao'],
   ['势力表', 'factions', 'sheet_factions', 'shilibiao'],
   ['地点表', 'world_map_points', 'sheet_world_map_points', 'didianbiao'],
@@ -85,7 +87,7 @@ export const SHUJUKU_TABLE_ALIAS_GROUPS: readonly (readonly string[])[] = [
 
 /** V4.0 <-> V3.3.4 双向列名别名组。 */
 export const SHUJUKU_COLUMN_ALIAS_GROUPS: readonly (readonly string[])[] = [
-  ['所在地点(具体位置)', '当前详细地点', '当前位置', '所在地点', 'current_location', 'location_name'],
+  ['所在地点(具体位置)', '当前详细地点', '当前位置', '所在地点', '详细地点', '地点名称', 'current_location', 'location_name'],
   ['当前时间', '时间', 'cur_time'],
   ['天数', '第几天', 'day_count'],
   ['上轮场景时间', 'prev_scene_time'],

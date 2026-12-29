@@ -78,7 +78,7 @@ function makeOverviewEntry(content: string): any {
 function buildCompactOverviewText(tree: MapTreeIndex): string {
   const all = listAllNodesForUI(tree);
   if (!all.length) return '';
-  const lines = ['[已探索地点层级树：更新「所在地点(具体位置)」时若处于已探索区域，请复用一致的“父级-子级”完整层级链条，避免同地异名]'];
+  const lines = ['[已探索地点层级树：更新「当前详细地点」时粒度止步于房间/功能区/场所级，禁止用括号或后缀细分同一空间内的具体站位（如收银台旁、排队护栏、床边）；有实体门/隔墙的附属小间（如望月家-主卧-卫生间）用“-”写为子级；新地点首次出现也须写全“父级-子级”链条；在已探索空间内走动请直接复用已有完整层级链条，避免拆分出重复地图]'];
   for (const info of all) {
     const indent = '  '.repeat(Math.max(0, info.depth));
     lines.push(`${indent}${info.name}`);

@@ -17,16 +17,16 @@ async function loadTs(entry) {
 
 const adapter = await loadTs('src/unified-statusbar/core/shujuku-adapter.ts');
 const coc7 = await loadTs('src/unified-statusbar/core/coc7-dice.ts');
-const v41Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.2.json', import.meta.url), 'utf8'));
+const v41Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.3.json', import.meta.url), 'utf8'));
 
-test('V4.1 模板精简为 13 张表：完整保留用户 11 张基础表、{[sql]} 宏及合并后的在场角色表/人物关系表', () => {
+test('V4.1 模板精简为 15 张表：完整保留基础表、装备表、地图元素表、{[sql]} 宏及合并后的在场角色表/人物关系表', () => {
   const sheetKeys = Object.keys(v41Tpl).filter(k => k !== 'mate');
-  assert.equal(sheetKeys.length, 13);
+  assert.equal(sheetKeys.length, 15);
   for (const required of [
     'sheet_global_state', 'sheet_protagonist_info', 'sheet_important_npc',
     'sheet_protagonist_skills', 'sheet_inventory', 'sheet_memo', 'sheet_factions',
     'sheet_world_map_points', 'sheet_quests', 'sheet_chronicle', 'sheet_check_suggestions',
-    'sheet_chars', 'sheet_char_relations',
+    'sheet_chars', 'sheet_char_relations', 'sheet_equipment', 'sheet_map_elements',
   ]) {
     assert.ok(v41Tpl[required], `缺少表 ${required}`);
     const parsed = adapter.parseSheetDdl(v41Tpl[required].sourceData?.ddl);
@@ -195,16 +195,17 @@ test('V4.1 模板提示词、SQL 宏与关键字段更新规范自洽（含主�
   assert.ok(!relTpl.includes('current_status'), '人物关系表 SQL 宏不应残留旧列名 current_status');
   assert.ok(relTpl.includes('relation_status'), '人物关系表 SQL 宏应使用 DDL 列名 relation_status');
 
-  // 2. 重要角色表不应残留已删除列/表引用，且覆盖全部 V4.1 扩展列
+  // 2. 重要角色表不应残留已删除表 nsfw_profile 引用，且覆盖全部 V4.1 扩展列与 relations_text（无尖括号标签噪音）
   const npcText = [
     v41Tpl.sheet_important_npc.sourceData?.note,
     v41Tpl.sheet_important_npc.sourceData?.initNode,
     v41Tpl.sheet_important_npc.sourceData?.insertNode,
     v41Tpl.sheet_important_npc.sourceData?.updateNode,
   ].join('\n');
-  assert.ok(!npcText.includes('relations_text'), '重要角色表不应残留不存在的列 relations_text');
   assert.ok(!npcText.includes('nsfw_profile'), '重要角色表不应残留已删除表 nsfw_profile 引用');
-  for (const col of ['character_role', 'birthday', 'attitude_to_protagonist', 'milestones', 'personality_shift', 'away_status']) {
+  assert.ok(!/[<>]/.test(String(v41Tpl.sheet_important_npc.sourceData?.note || '')), '重要角色表 note 不应含尖括号标签噪音');
+  for (const col of ['character_role', 'birthday', 'attitude_to_protagonist', 'milestones', 'personality_shift', 'away_status', 'relations_text']) {
+    assert.ok(v41Tpl.sheet_important_npc.sourceData.ddl.includes(col), `重要角色表 ddl 缺少 ${col}`);
     assert.ok(v41Tpl.sheet_important_npc.sourceData.note.includes(col), `重要角色表 note 缺少 ${col}`);
     assert.ok(v41Tpl.sheet_important_npc.sourceData.initNode.includes(col), `重要角色表 initNode 缺少 ${col}`);
     assert.ok(v41Tpl.sheet_important_npc.sourceData.updateNode.includes(col), `重要角色表 updateNode 缺少 ${col}`);
@@ -228,8 +229,8 @@ test('V4.1 模板提示词、SQL 宏与关键字段更新规范自洽（含主�
 });
 
 test('V4.2 优化项校验：版本号、全表同组、关系表主角常驻发送、任务/全局/物品/角色 CHECK 约束、路线B自包含、备忘录精简', () => {
-  assert.equal(v41Tpl.mate.templateName, '色色灵感数据库模板V4.2');
-  assert.equal(v41Tpl.mate.templateVersion, '4.2.0');
+  assert.equal(v41Tpl.mate.templateName, '色色灵感数据库模板V4.3');
+  assert.equal(v41Tpl.mate.templateVersion, '4.3.0');
 
   for (const key of Object.keys(v41Tpl).filter(k => k.startsWith('sheet_'))) {
     assert.equal(v41Tpl[key].updateConfig?.groupId, -1, `${key} 应统一为 groupId: -1`);
@@ -266,9 +267,9 @@ test('V4.2 优化项校验：版本号、全表同组、关系表主角常驻发
 });
 
 test('V4.2 分组版模板与设置页表格管理适配校验', async () => {
-  const groupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.2-分组版.json', import.meta.url), 'utf8'));
-  assert.equal(groupedTpl.mate.templateName, '色色灵感数据库模板V4.2（分组版）');
-  assert.equal(groupedTpl.mate.templateVersion, '4.2.0');
+  const groupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.3-分组版.json', import.meta.url), 'utf8'));
+  assert.equal(groupedTpl.mate.templateName, '色色灵感数据库模板V4.3（分组版）');
+  assert.equal(groupedTpl.mate.templateVersion, '4.3.0');
 
   const expectedGroup2 = new Set(['sheet_protagonist_info', 'sheet_important_npc', 'sheet_chars', 'sheet_char_relations']);
   let g1Count = 0;
@@ -284,7 +285,7 @@ test('V4.2 分组版模板与设置页表格管理适配校验', async () => {
     }
   }
   assert.equal(g2Count, 4);
-  assert.equal(g1Count, 9);
+  assert.equal(g1Count, 11);
 
   const tmSrc = await readFile(new URL('../src/unified-statusbar/core/table-manager.ts', import.meta.url), 'utf8');
   for (const key of Object.keys(v41Tpl).filter(k => k.startsWith('sheet_'))) {
@@ -294,6 +295,8 @@ test('V4.2 分组版模板与设置页表格管理适配校验', async () => {
 
   const panelTablesSrc = await readFile(new URL('../src/unified-statusbar/panels/config-panel-tables.ts', import.meta.url), 'utf8');
   assert.ok(panelTablesSrc.includes("r.isClosed ? 'red' : r.groupId === 2 ? 'yellow' : 'green'"), '表格页状态灯应把 groupId=-1 视作正常而非红灯');
+  assert.ok(panelTablesSrc.includes('全部 15 张表'), '设置页表格分组说明应同步为 15 张表');
+  assert.ok(panelTablesSrc.includes('世界与剧情 11 表归分组 1'), '设置页分组版说明应同步为 11 张世界与剧情表');
 });
 
 test('备忘录/瑟瑟任务表/旧列名别名与 memo-goals V4.2 写入约束校验', async () => {
@@ -315,7 +318,26 @@ test('备忘录/瑟瑟任务表/旧列名别名与 memo-goals V4.2 写入约束�
 
   const gsHeaders = v41Tpl.sheet_global_state.content[0];
   const gsDdl = v41Tpl.sheet_global_state.sourceData.ddl;
-  assert.equal(adapter.resolveColumnIndex(gsHeaders, '当前位置', gsDdl), gsHeaders.indexOf('所在地点(具体位置)'));
+  assert.equal(adapter.resolveColumnIndex(gsHeaders, '当前位置', gsDdl), gsHeaders.indexOf('当前详细地点'));
+  assert.equal(adapter.resolveColumnIndex(gsHeaders, '所在地点(具体位置)', gsDdl), gsHeaders.indexOf('当前详细地点'));
+  assert.ok(gsDdl.includes("cur_time TEXT NOT NULL CHECK(cur_time GLOB '????-??-?? ??:??')"));
+  assert.ok(gsDdl.includes('current_minor_region TEXT NOT NULL'));
+  assert.ok(gsDdl.includes('current_major_region TEXT NOT NULL'));
+
+  const wmpHeaders = v41Tpl.sheet_world_map_points.content[0];
+  const wmpDdl = v41Tpl.sheet_world_map_points.sourceData.ddl;
+  assert.equal(adapter.resolveColumnIndex(wmpHeaders, '地点名称', wmpDdl), wmpHeaders.indexOf('详细地点'));
+  assert.ok(wmpHeaders.includes('次要地区'));
+  assert.ok(wmpHeaders.includes('主要地区'));
+  assert.ok(wmpDdl.includes('minor_region TEXT NOT NULL'));
+  assert.ok(wmpDdl.includes('major_region TEXT NOT NULL'));
+
+  const invDdl = v41Tpl.sheet_inventory.sourceData.ddl;
+  assert.ok(invDdl.includes('item_name TEXT NOT NULL UNIQUE CHECK(LENGTH(item_name) <= 10)'));
+  assert.ok(invDdl.includes('item_type TEXT NOT NULL,'));
+  assert.ok(invDdl.includes('quantity INTEGER NOT NULL DEFAULT 1 CHECK(quantity >= 0)'));
+  assert.ok(invDdl.includes("quality TEXT NOT NULL CHECK(quality IN ('普通', '优秀', '稀有', '史诗', '传说', '神话'))"));
+  assert.ok(invDdl.includes('description TEXT NOT NULL CHECK(LENGTH(description) <= 60)'));
 
   const npcHeaders = v41Tpl.sheet_important_npc.content[0];
   const npcDdl = v41Tpl.sheet_important_npc.sourceData.ddl;

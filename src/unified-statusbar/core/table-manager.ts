@@ -18,7 +18,7 @@ import { getStandardSheetByName, getStandardDbTemplate, getStandardDbTemplateOrN
 import { prepareTableDataForPersistentImport } from './db-import-compat';
 
 /** 表名 → 初始 groupId（「分组版」切换时各表恢复到此预设分组；缺失兜底为 1）
- *  V4.2 分组划分：角色与关系 4 张归分组 2，世界与剧情 9 张归分组 1；
+ *  V4.3 分组划分：角色与关系 4 张归分组 2，世界与剧情 11 张归分组 1；
  *  同时保留旧版 V3.3.4 表名兼容老存档。 */
 const INITIAL_GROUP_ID: Record<string, number> = {
   // V4.2 角色与关系组（4 张）
@@ -30,6 +30,8 @@ const INITIAL_GROUP_ID: Record<string, number> = {
   '全局数据表': 1,
   '技能表': 1,
   '重要物品表': 1,
+  '装备表': 1,
+  '地图元素表': 1,
   '备忘录表': 1,
   '势力表': 1,
   '地点表': 1,

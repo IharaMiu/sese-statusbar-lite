@@ -108,11 +108,64 @@ function strictOrderedSubsequence(shorter: string[], longer: string[]): boolean 
   return cursor === shorter.length;
 }
 
+const TRAILING_PAREN_RE = /^(.*?)[\(（]([^()（）]+)[\)）]$/;
+const DISTINGUISHING_UNIT_RE = /(\d+)|第?([零〇一二两三四五六七八九十百千]+)(?=楼|层|幢|栋|号|室|单元|区|班|排|桌|座|铺|门|口|馆|厅|院|房|间|期|街|巷)|(?<![A-Za-z])([A-Za-z])(?=区|座|栋|幢|馆|厅|楼|门|口|层)/g;
+
+function splitTrailingParenthetical(text: string): { base: string; note: string } {
+  const original = String(text || '').trim();
+  let cur = original;
+  const notes: string[] = [];
+  while (true) {
+    const m = cur.match(TRAILING_PAREN_RE);
+    if (!m) break;
+    const base = m[1].trim();
+    const note = m[2].trim();
+    if (!base || !note) break;
+    notes.unshift(note);
+    cur = base;
+  }
+  return notes.length > 0
+    ? { base: cur, note: notes.join(' ') }
+    : { base: original, note: '' };
+}
+
+function extractDistinguishingUnits(text: string): string {
+  const out: string[] = [];
+  const raw = String(text || '');
+  DISTINGUISHING_UNIT_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = DISTINGUISHING_UNIT_RE.exec(raw)) !== null) {
+    if (m[1]) {
+      out.push(String(Number(m[1])));
+    } else if (m[2]) {
+      const parsed = parseLocationNumber(m[2]);
+      out.push(parsed !== null && Number.isFinite(parsed) ? String(parsed) : m[2]);
+    } else if (m[3]) {
+      out.push(m[3].toUpperCase());
+    }
+  }
+  return out.join(',');
+}
+
+function parentheticalBaseMatch(a: string, b: string): boolean {
+  const ca = normalizeComparableSegment(a);
+  const cb = normalizeComparableSegment(b);
+  if (ca.numbers.length > 0 && cb.numbers.length > 0 && !sameNumbers(ca.numbers, cb.numbers)) return false;
+  const pa = splitTrailingParenthetical(ca.text);
+  const pb = splitTrailingParenthetical(cb.text);
+  if (!((pa.note || pb.note) && pa.base.length >= 2 && pa.base === pb.base)) return false;
+  const ua = extractDistinguishingUnits(pa.note);
+  const ub = extractDistinguishingUnits(pb.note);
+  if (ua && ub && ua !== ub) return false;
+  return true;
+}
+
 function leafSubset(a: string, b: string): boolean {
   const ca = normalizeComparableSegment(a);
   const cb = normalizeComparableSegment(b);
   if (ca.numbers.length > 0 && cb.numbers.length > 0 && !sameNumbers(ca.numbers, cb.numbers)) return false;
-  return ca.text.includes(cb.text) || cb.text.includes(ca.text);
+  if (ca.text.includes(cb.text) || cb.text.includes(ca.text)) return true;
+  return parentheticalBaseMatch(a, b);
 }
 
 export function listNodePaths(index: MapTreeIndex): Array<{ nodeId: string; fullPath: string; segments: string[] }> {
@@ -251,7 +304,17 @@ export function resolveMapLocation(index: MapTreeIndex, rawLocation: string): Lo
     }
   }
 
-  if (currentSegments.length >= 2) {
+  if (currentSegments.length === 1) {
+    const currentLeaf = currentSegments[0];
+    for (const item of paths) {
+      const treeNode = index.nodes[item.nodeId];
+      if (!treeNode || treeNode.parentId !== null || item.segments.length !== 1) continue;
+      if (!parentheticalBaseMatch(currentLeaf, item.segments[0])) continue;
+      if (!candidates.has(item.nodeId)) {
+        candidates.set(item.nodeId, { nodeId: item.nodeId, fullPath: item.fullPath, reason: 'leaf-subset' });
+      }
+    }
+  } else if (currentSegments.length >= 2) {
     const currentParentPath = currentSegments.slice(0, -1).join('-');
     const currentParentId = exactParentTarget(index, paths, currentParentPath);
     if (currentParentId) {
