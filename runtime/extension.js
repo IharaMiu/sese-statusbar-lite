@@ -34,9 +34,21 @@ export function createExtension(win, config, {
   let detachEvents;
   let moduleStarted = false;
 
+  function unmountPanel() {
+    doc.getElementById(`${config.id}-settings`)?.remove();
+    status = undefined;
+    button = undefined;
+  }
+
   function show(nextPhase, text) {
     phase = nextPhase;
     message = text;
+    if (nextPhase === 'error') {
+      mountPanel();
+    } else if (nextPhase === 'ready') {
+      unmountPanel();
+      return;
+    }
     if (status) status.textContent = text;
     if (button) {
       button.disabled = ['waiting', 'loading', 'ready'].includes(nextPhase);
@@ -48,6 +60,7 @@ export function createExtension(win, config, {
     if (doc.getElementById(`${config.id}-settings`)) return;
     const panel = doc.createElement('details');
     panel.id = `${config.id}-settings`;
+    panel.open = true;
     panel.style.cssText = 'padding:8px;margin:8px 0;border:1px solid var(--SmartThemeBorderColor,#666);border-radius:8px;';
     const title = doc.createElement('summary');
     title.textContent = `${config.title} · 安装状态`;
@@ -132,7 +145,6 @@ export function createExtension(win, config, {
   }
 
   async function run() {
-    mountPanel();
     show('waiting', '正在等待酒馆和酒馆助手就绪……');
     if (!await waitUntil(() => missingCapabilities(win).length === 0)) {
       throw new Error(`依赖未就绪：${missingCapabilities(win).join('、')}。请安装并启用酒馆助手，然后重新检查。`);

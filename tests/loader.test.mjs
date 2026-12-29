@@ -34,9 +34,11 @@ test('依赖缺失时不装载业务、不创建状态栏，并允许依赖就�
     assert.equal(f.loads(), 0);
     assert.equal(f.win.document.getElementById('ac-statusbar-wrapper'), null);
     assert.match(f.extension.status().message, /酒馆助手/);
+    assert.equal(f.win.document.querySelectorAll(`#${config.id}-settings`).length, 1);
     f.win.TavernHelper = Object.fromEntries(REQUIRED_HELPER_METHODS.map(name => [name, () => {}]));
     assert.equal(await f.extension.start(), true);
     assert.equal(f.loads(), 1);
+    assert.equal(f.win.document.querySelectorAll(`#${config.id}-settings`).length, 0);
   } finally { f.dom.window.close(); }
 });
 
@@ -48,7 +50,7 @@ test('并发启动和重复点击只装载一次，原有聊天 DOM 保留', asy
     assert.equal(await f.extension.start(), true);
     assert.equal(f.loads(), 1);
     assert.equal(f.win.document.getElementById('existing-message').textContent, '旧消息');
-    assert.equal(f.win.document.querySelectorAll(`#${config.id}-settings`).length, 1);
+    assert.equal(f.win.document.querySelectorAll(`#${config.id}-settings`).length, 0);
   } finally { f.extension.disposeLoader(); f.dom.window.close(); }
 });
 
