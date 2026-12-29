@@ -38,6 +38,7 @@ export interface WombSummary {
   bySource: WombPoolSourceSummary[];
   dominantSource: string;
   daysSinceLast: number | null;
+  maxRemainDays: number;
 }
 
 export interface PregnancyRecord {
@@ -187,6 +188,7 @@ export interface ParsedIntimacyAction {
   action: string;
   count: number;
   partner: string;
+  ongoing?: boolean;
 }
 
 export interface ParsedMonitorEvent {
@@ -198,6 +200,7 @@ export interface ParsedMonitorEvent {
   tattooStyle?: TattooStyle;
   tattooLevel?: number;
   drugs: string[];
+  wombDrain?: { rate: number; label: '少量' | '大量' | '排空' | '全部'; before: boolean };
   protection?: '生效' | '解除';
   cervix?: CervixStateKey;
   awareness?: AwarenessLevel;
@@ -210,6 +213,49 @@ export interface ParsedMonitorEvent {
   relationShift?: '思慕' | '恋慕' | '相思相爱' | '反发' | '消反发';
   maleThickBonus?: boolean;
   gender?: 'female' | 'male';
+}
+
+export interface ManualCharacterEditDraft {
+  physMode: 'cycle' | 'pregnant' | 'postpartum';
+  cycleDay?: number;
+  pregWeek?: number;
+  pregFather?: string;
+  pregAwareness?: AwarenessLevel;
+  pregTwins?: boolean;
+  postpartumDays?: number;
+  postpartumOutcome?: PregnancyOutcome;
+  postpartumChildren?: number;
+  postpartumFather?: string;
+  trait: FertilityTrait;
+  pillShiftDays: number;
+  protectionActive: boolean;
+  cervixState: CervixStateKey;
+  ovulationInducer: boolean;
+  dualOvulation: boolean;
+  implantationBoost: boolean;
+  markStyle: TattooStyle;
+  markLevel: number;
+  wombMl?: number;
+  wombSource?: string;
+  dev?: {
+    zones: Record<ZoneKey, { level: number; orgasms: number }>;
+    wombDevLevel: number;
+    semenAddictLevel: number;
+    loveLevel: number;
+    lustLevel: number;
+    resentment: number;
+    defense: EraDevState['defense'];
+    shy: boolean;
+    sensoryResist: boolean;
+    innateTraits: string[];
+    counts: {
+      sexTurns: number;
+      creampies: number;
+      drinks: number;
+      orgasms: number;
+    };
+    firstTimes: Array<{ slot: FirstTimeEntry['slot']; partner: string; note: string }>;
+  };
 }
 
 export interface DevTemplateProfileSnapshot {

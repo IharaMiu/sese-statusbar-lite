@@ -87,8 +87,8 @@ export function characterRelationSignature(
     const charA = normalizeCell(row[iA]);
     const charB = normalizeCell(row[iB]);
     if (!charA || !charB) continue;
-    // 与主角的成对关系不入本表投影（同 readCharacterRelations 的剔除，旧存档自愈靠它收敛）
-    if (protagonist && (charA === protagonist || charB === protagonist)) continue;
+    // 保留含主角关系行（若显式传入 protagonist 参数仅作兼容忽略，与 readCharacterRelations 保持一致）
+    void protagonist;
     const rowIdRaw = iRowId >= 0 ? parseInt(String(row[iRowId] ?? ''), 10) : NaN;
     const rowId = Number.isInteger(rowIdRaw) && rowIdRaw > 0 ? rowIdRaw : i;
     parts.push(
@@ -226,12 +226,20 @@ export interface RelationRosterMember {
   attitudeCell?: string;
 }
 
-/** 组装关系图：节点 = 名册 ∪ 主角 ∪ 关系中出现的姓名；边 = 表内成对行 + 名册成员—主角边（态度列）。纯函数。
- *  表内含主角的成对行不再渲染（与主角的关系已迁往态度列，防双份）。 */
+const INFER_RELATION_RE = /伴侣|恋人|情侣|未婚妻|未婚夫|妻子|丈夫|青梅竹马|挚友|闺蜜|死党|好友|朋友|师父|师兄|师姐|师弟|师妹|导师|学生|兄妹|姐弟|父女|母女|室友|同事|搭档|宿敌|对手|暧昧|半身/;
+
+function inferProtagonistRelationLabel(member: RelationRosterMember): string {
+  const combined = `${member.attitudeCell || ''} ${member.briefIntro || ''}`;
+  const m = combined.match(INFER_RELATION_RE);
+  if (m) return m[0] === '半身' ? '亲密伴侣' : m[0];
+  return member.kind === 'romance' ? '恋人' : '';
+}
+
+/** 组装关系图：节点 = 名册 ∪ 主角 ∪ 关系中出现的姓名；边 = 表内去重成对行（含主角对）+ 名册成员—主角补边。纯函数。 */
 export function buildCharacterRelationGraph(
   relations: CharacterRelation[],
   roster: readonly RelationRosterMember[],
-  protagonist: { name: string } | null,
+  protagonist: { name: string; portraitPath?: string | null } | null,
 ): CharacterRelationGraph {
   const { unique } = dedupeCharacterRelations(relations);
   const protagonistName = protagonist?.name || '';
@@ -247,7 +255,7 @@ export function buildCharacterRelationGraph(
     nodes.set(name, {
       name,
       kind,
-      portraitPath: member?.portraitPath || null,
+      portraitPath: member?.portraitPath || (kind === 'protagonist' ? protagonist?.portraitPath || null : null),
       briefIntro: member?.briefIntro || '',
       degree: 0,
     });
@@ -256,25 +264,36 @@ export function buildCharacterRelationGraph(
   for (const member of roster) addNode(member.name, member.kind === 'romance' ? 'romance' : member.kind === 'important' ? 'important' : 'unknown');
   const edges: RelationGraphEdge[] = unique
     .filter(relation => relation.charA !== relation.charB)
-    .filter(relation => !protagonistName || (relation.charA !== protagonistName && relation.charB !== protagonistName))
     .map(relation => ({ relation, a: relation.charA, b: relation.charB, category: relationCategory(relation.relationType) }));
-  // 主角边：名册成员「对主角态度」列的关系段非空才生成（旧格式纯态度文本不出边，AI 改写后自愈）
+  const edgeByPair = new Map<string, RelationGraphEdge>();
+  for (const edge of edges) edgeByPair.set(pairKey(edge.a, edge.b), edge);
+  // 主角边：若人物关系表已有该对则仅补充态度；否则从「对主角态度」解析，缺前缀时从态度/简介自然语言推断
   if (protagonistName) {
     let syntheticRowId = 9_900_000;
     for (const member of roster) {
       if (!member.name || member.name === protagonistName) continue;
       const parsed = parseProtagonistAttitude(member.attitudeCell);
-      if (!parsed.relation) continue;
+      const existing = edgeByPair.get(pairKey(member.name, protagonistName));
+      if (existing) {
+        if (!existing.protagonistAttitude && parsed.attitude) {
+          existing.protagonistAttitude = parsed.attitude;
+        }
+        continue;
+      }
+      const label = parsed.relation || inferProtagonistRelationLabel(member);
+      if (!label) continue;
       const relation: CharacterRelation = {
         rowId: ++syntheticRowId,
         charA: member.name,
         charB: protagonistName,
-        relationType: parsed.relation,
+        relationType: label,
         mutualView: '',
         originNote: '',
         currentStatus: parsed.attitude,
       };
-      edges.push({ relation, a: member.name, b: protagonistName, category: relationCategory(parsed.relation), protagonistAttitude: parsed.attitude });
+      const edge: RelationGraphEdge = { relation, a: member.name, b: protagonistName, category: relationCategory(label), protagonistAttitude: parsed.attitude };
+      edges.push(edge);
+      edgeByPair.set(pairKey(member.name, protagonistName), edge);
     }
   }
   for (const edge of edges) {

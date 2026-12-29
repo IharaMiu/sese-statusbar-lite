@@ -64,7 +64,11 @@ function applyDark(overlay: HTMLElement): void {
   // 内联 syncDarkClass/syncDarkClassMinimal（避免经 html-builder ↔ popup-manager 循环依赖）
   const dark = getConfig().darkTheme;
   overlay.classList.toggle('dark', dark);
-  if (getConfig().style === 'minimal') document.body.classList.toggle('dark-mode', dark);
+  if (getConfig().style === 'minimal') {
+    document.body.classList.toggle('dark-mode', dark);
+    if (dark) document.body.setAttribute('data-ub-dark', '1');
+    else document.body.removeAttribute('data-ub-dark');
+  }
 }
 
 function chroniclePopupClass(extra: string): string {

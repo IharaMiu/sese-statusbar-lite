@@ -40,7 +40,11 @@ export function isHostDark(): boolean {
 export function applyOverlayDark(overlay: HTMLElement, minimal: boolean): void {
   const dark = isHostDark();
   overlay.classList.toggle('dark', dark);
-  if (minimal) document.body.classList.toggle('dark-mode', dark);
+  if (minimal) {
+    document.body.classList.toggle('dark-mode', dark);
+    if (dark) document.body.setAttribute('data-ub-dark', '1');
+    else document.body.removeAttribute('data-ub-dark');
+  }
 }
 
 /** 切换选项后重同步所有已打开弹窗（含 tavern→plugin 回切：否则已开弹窗残留酒馆深色，设置面板自身正开着，用户会直接看到「不生效」）。 */
@@ -53,7 +57,11 @@ export function resyncOpenOverlays(): void {
     // plugin 模式：与 html-builder 的 syncDarkClass*/plugin 路径同源（内联以免循环依赖）。
     // 配置即事实源，不依赖主面板锚点类（折叠/首启时锚点可能未挂主题类）。
     const dark = getConfig().darkTheme;
-    if (minimal) document.body.classList.toggle('dark-mode', dark);
+    if (minimal) {
+    document.body.classList.toggle('dark-mode', dark);
+    if (dark) document.body.setAttribute('data-ub-dark', '1');
+    else document.body.removeAttribute('data-ub-dark');
+  }
     overlays.forEach(ov => (ov as HTMLElement).classList.toggle('dark', dark));
     return;
   }

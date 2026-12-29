@@ -7,10 +7,10 @@ import { initVisualLifecycle } from '../visual/lifecycle';
 import { ensureBundledPlayDataLoaded } from '../plays/data';
 import { fetchDistText, isExternalAssetBuild } from './core/asset-loader';
 import { initTavernSmartThemeSync } from './renderers/tavern-statusbar';
-import { INTIMATE_PANEL_CSS } from './styles/intimate-panel';
-import { showIntimateMonitorPopup } from './renderers/intimate-panel';
+import { flushIntimatePanelPersist, showIntimateMonitorPopup } from './renderers/intimate-panel';
 import { buildIntimateCapsuleHtml } from './renderers/intimate-capsule';
 import { tickIntimateEngineFromSheets } from './core/intimate-engine/runtime';
+import { resetIntimateStoreCache } from './core/intimate-engine/store';
 import { flirtatiousCSS } from './styles/flirtatious';
 import { minimalCSS } from './styles/minimal';
 import { sweetCSS } from './styles/sweet';
@@ -184,7 +184,6 @@ import { showAchievementPopup, onAchievementUnlocks } from './renderers/achievem
 // ===== 日历功能 =====
 import { showCalendarPopup } from './renderers/calendar-popup';
 import { showChronicleReaderPopup } from './renderers/chronicle-reader-popup';
-import { calendarBaseCSS } from './styles/calendar-base';
 import {
   handleCalendarDateChange,
   getCachedTodayWeather,
@@ -422,12 +421,10 @@ function applyVisibility(): void {
 
 function injectCalendarCSS(enabled = getConfig().calendarEnabled): void {
   const existing = document.getElementById('statusbar-calendar-style');
-  if (!enabled) {
-    if (existing) existing.remove();
-    return;
+  if (!enabled && existing) {
+    existing.remove();
   }
-  if (existing) return;
-  ensureStyleOnce('statusbar-calendar-style', calendarBaseCSS); // U35：收编幂等注入（开/关闸保留在上）
+  // calendarBaseCSS 改为首次打开日历弹窗时在 calendar-popup.ts 内惰性注入，避免首屏样式树膨胀
 }
 
 /** 更新大调查/大采访/数据库/衣柜按钮可见性 */
@@ -2603,6 +2600,8 @@ function showPopupOrToggle(popupId: string, showFn: () => void): void {
 
 // loader 重注入 wrapper 后调用，恢复 overlay 和按钮状态
 function handleReinject(): void {
+  flushIntimatePanelPersist();
+  resetIntimateStoreCache();
   advanceWardrobeProjectionEpoch();
   // F47(第十二轮)：wrapper 可能刚被 loader 重建（跟随底部切聊清空 #chat 等），
   // 萦绕主题的「内容没变就不写 DOM」哨兵必须归零，否则新壳停在模板默认值。
@@ -3513,8 +3512,7 @@ async function doInitRender(): Promise<void> {
   initStoryImageAutoTrigger();
   // 一次性静默清理旧版已移除模块（技能/货币）残留的全局正则脚本
   void cleanupRetiredRegexScriptsOnce();
-  // 外置玩法库后台预热 + 酒馆 SmartTheme 实时变量联动 + 生理/开发面板样式
-  ensureStyleOnce('ub-intimate-panel-css', INTIMATE_PANEL_CSS);
+  // 外置玩法库后台预热 + 酒馆 SmartTheme 实时变量联动（生理面板 CSS 已改为首次打开时惰性注入）
   void ensureBundledPlayDataLoaded();
   initTavernSmartThemeSync();
   // 楼层「重新生成插图」按钮：宿主 #chat 变化持续注入（幂等；内部由 storyImageEnabled 开关守卫）

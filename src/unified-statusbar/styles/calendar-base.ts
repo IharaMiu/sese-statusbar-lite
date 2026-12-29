@@ -754,7 +754,7 @@ export const calendarBaseCSS = /* css */ `
 /* ═══════════════════════════════════════════════════ */
 
 /* 深色：经期事件色 #c0392b 在深色底约 3:1（临界），提亮；其余事件色已足够 */
-.panel-overlay.dark,body.dark-mode{--ub-cal-cycle:#e85040}
+.panel-overlay.dark,body[data-ub-dark="1"].dark-mode{--ub-cal-cycle:#e85040}
 /* 古风暗色 */
 .dark .cal-theme-ancient{--ub-text:var(--text,#e8dcc8);--ub-divider:var(--divider,#3a3228);--ub-accent:var(--accent,#d4564e);--ub-hover-bg:rgba(255,255,255,0.05)}
 .dark .cal-theme-ancient .cal-header {
@@ -1067,5 +1067,180 @@ export const calendarBaseCSS = /* css */ `
     border-left: 1px solid var(--ub-divider, #e0e0e0);
     border-radius: 0;
   }
+}
+
+/* ═══ 多世界观节假日日程样式（令牌驱动，浅/深色自动适配） ═══ */
+.cal-holiday-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ub-divider, rgba(128,128,128,0.35));
+  background: transparent;
+  color: var(--ub-text, inherit);
+  font-size: 11.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cal-holiday-btn:hover {
+  border-color: var(--ub-accent, #d97706);
+  color: var(--ub-accent, #d97706);
+}
+.cal-holiday-tag {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  line-height: 1.25;
+  padding: 0 3px;
+  margin-top: 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, #e86f51 20%, transparent);
+  color: #e86f51;
+  font-weight: 600;
+}
+.cal-detail-holiday {
+  border-left: 3px solid #e86f51 !important;
+}
+.cal-detail-event-type.holiday {
+  background: color-mix(in srgb, #e86f51 22%, transparent);
+  color: #e86f51;
+}
+.cal-holiday-card {
+  width: min(560px, 94vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-holiday-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.cal-holiday-preset-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ub-text, inherit);
+}
+.cal-holiday-preset-label select {
+  padding: 4px 22px 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--ub-divider, rgba(128,128,128,0.35));
+  background: var(--ub-popup-bg, transparent);
+  color: var(--ub-text, inherit);
+  font-size: 12px;
+}
+.cal-holiday-list {
+  flex: 1 1 auto;
+  min-height: 80px;
+  max-height: 290px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 2px;
+}
+.cal-holiday-empty {
+  padding: 16px 10px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.72;
+  color: var(--ub-text, inherit);
+}
+.cal-holiday-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--ub-divider, rgba(128,128,128,0.28));
+  background: var(--ub-hover-bg, rgba(128,128,128,0.06));
+}
+.cal-holiday-item-main {
+  flex: 1;
+  min-width: 0;
+}
+.cal-holiday-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ub-text, inherit);
+}
+.cal-holiday-date {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, #e86f51 20%, transparent);
+  color: #e86f51;
+}
+.cal-holiday-meta {
+  font-size: 11px;
+  opacity: 0.7;
+}
+.cal-holiday-vibe {
+  font-size: 11.5px;
+  opacity: 0.82;
+  margin-top: 2px;
+  color: var(--ub-text, inherit);
+}
+.cal-holiday-del {
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ub-text, inherit);
+  opacity: 0.7;
+  cursor: pointer;
+}
+.cal-holiday-del:hover {
+  opacity: 1;
+  color: #e05252;
+}
+.cal-holiday-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ub-divider, rgba(128,128,128,0.28));
+}
+.cal-holiday-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.cal-holiday-form input[type="text"],
+.cal-holiday-form input[type="number"] {
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--ub-divider, rgba(128,128,128,0.35));
+  background: var(--ub-popup-bg, transparent);
+  color: var(--ub-text, inherit);
+  font-size: 12px;
+  box-sizing: border-box;
+  height: 28px;
+}
+.cal-holiday-form input[name="name"] { flex: 1; min-width: 120px; }
+.cal-holiday-form input[type="number"] { width: 54px; }
+.cal-holiday-sep { font-size: 11.5px; opacity: 0.75; color: var(--ub-text, inherit); }
+.cal-holiday-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--ub-text, inherit);
+  white-space: nowrap;
 }
 `;

@@ -5,6 +5,9 @@ import { getToastr } from '../core/env';
 import { requestWorldbookProjection } from '../core/worldbook-projection-events';
 import { isHostDark } from './panel-color-mode';
 import { markPopupShown } from './html-builder';
+import { ensureStyleOnce } from './style-once';
+import { INTIMATE_PANEL_CSS } from '../styles/intimate-panel';
+import type { IntimateStoreState } from '../core/intimate-engine/types';
 import {
   AWARENESS_LABELS,
   getCycleInfo,
@@ -14,6 +17,7 @@ import {
   resolvePregnancyOutcome,
 } from '../core/intimate-engine/gestation';
 import {
+  applyManualCharacterEdits,
   computeDevSummary,
   CONSENT_META,
   DEV_SPEED_MODES,
@@ -49,19 +53,86 @@ import {
 } from '../core/intimate-engine/womb-art';
 import type {
   AwarenessLevel,
+  CervixStateKey,
   DevSpeedMode,
   DevStyleMode,
   DevTemplatePack,
   FertilityTrait,
+  FirstTimeEntry,
   IntimateMonitorMode,
+  ManualCharacterEditDraft,
+  PregnancyOutcome,
   RateMode,
   TattooStyle,
+  ZoneKey,
 } from '../core/intimate-engine/types';
 
 const MODAL_ID = 'ub-intimate-modal-root';
 let _activeEscHandler: ((ev: KeyboardEvent) => void) | null = null;
 
+const TATTOO_SPRITE_FIT: Record<Exclude<TattooStyle, 'none'>, ReadonlyArray<{ scale: number; ty: number }>> = {
+  bloom: [
+    { scale: 2.05, ty: 2 },
+    { scale: 1.85, ty: 2 },
+    { scale: 1.62, ty: 1 },
+    { scale: 1.52, ty: 1 },
+    { scale: 1.46, ty: 1 },
+  ],
+  fallen: [
+    { scale: 1.32, ty: -6 },
+    { scale: 1.28, ty: -8 },
+    { scale: 1.22, ty: -8 },
+    { scale: 1.16, ty: -10 },
+    { scale: 1.12, ty: -12 },
+  ],
+  wing: [
+    { scale: 1.8, ty: 2 },
+    { scale: 1.7, ty: 2 },
+    { scale: 1.28, ty: -2 },
+    { scale: 1.16, ty: -6 },
+    { scale: 1.05, ty: -10 },
+  ],
+  bond: [
+    { scale: 1.52, ty: 2 },
+    { scale: 1.32, ty: -6 },
+    { scale: 1.32, ty: -6 },
+    { scale: 1.2, ty: -9 },
+    { scale: 1.15, ty: -12 },
+  ],
+};
+
+let _pendingPersistTimer: ReturnType<typeof setTimeout> | null = null;
+let _pendingPersistState: IntimateStoreState | null = null;
+
+/** 立即提交防抖队列中的生理档案落盘与世界书投影（关窗/切卡前调用）。 */
+export function flushIntimatePanelPersist(): void {
+  if (_pendingPersistTimer !== null) {
+    clearTimeout(_pendingPersistTimer);
+    _pendingPersistTimer = null;
+  }
+  if (_pendingPersistState) {
+    const st = _pendingPersistState;
+    _pendingPersistState = null;
+    void saveIntimateStore(st);
+    requestWorldbookProjection('intimate-monitor', 'manual');
+  }
+}
+
+function scheduleIntimatePersist(state: IntimateStoreState): void {
+  _pendingPersistState = state;
+  if (_pendingPersistTimer !== null) clearTimeout(_pendingPersistTimer);
+  _pendingPersistTimer = setTimeout(() => {
+    _pendingPersistTimer = null;
+    const st = _pendingPersistState;
+    _pendingPersistState = null;
+    if (!st) return;
+    void saveIntimateStore(st);
+    requestWorldbookProjection('intimate-monitor', 'manual');
+  }, 250);
+}
+
 function closeModal(): void {
+  flushIntimatePanelPersist();
   if (_activeEscHandler) {
     document.removeEventListener('keydown', _activeEscHandler);
     _activeEscHandler = null;
@@ -80,6 +151,7 @@ function applyIntimateThemeClass(root: HTMLElement): void {
 }
 
 export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: () => void): void {
+  ensureStyleOnce('ub-intimate-panel-css', INTIMATE_PANEL_CSS);
   closeModal();
   const state = loadIntimateStore();
   const eligible = listEligibleIntimateCharacters();
@@ -115,6 +187,7 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
       return 6;
     }
   })();
+  let editMode = false;
 
   const root = document.createElement('div');
   root.id = MODAL_ID;
@@ -136,8 +209,7 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
   }, true);
 
   const notify = (): void => {
-    void saveIntimateStore(state);
-    requestWorldbookProjection('intimate-monitor', 'manual');
+    scheduleIntimatePersist(state);
     onUpdated?.();
   };
 
@@ -156,6 +228,223 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
     let bodyHtml = '';
     if (!bundle) {
       bodyHtml = '<div class="ub-intimate-section">当前暂无符合准入条件的女性或可怀孕角色（纯男性及未标明性别的角色已自动过滤）。请在角色表中确认性别/属性后重试。</div>';
+    } else if (editMode) {
+      const cycle = getCycleInfo(bundle.phys, state.currentDay);
+      const womb = summarizeWomb(bundle.phys, state.currentDay);
+      const preg = bundle.phys.pregnancy;
+      const pp = bundle.phys.postpartum;
+      const pregInfo = getPregnancyStageInfo(bundle.phys, state.currentDay);
+      const physMode: 'cycle' | 'pregnant' | 'postpartum' = preg ? 'pregnant' : pp ? 'postpartum' : 'cycle';
+      const curCycleDay = cycle.isNoCycle ? 1 : cycle.cycleDay;
+      const curPregWeek = pregInfo ? pregInfo.week : 8;
+      const curPpDays = pp ? Math.max(1, Math.min(56, state.currentDay - pp.endedDay + 1)) : 7;
+      const indActive = bundle.phys.ovulationInducerUntilDay !== null && state.currentDay <= bundle.phys.ovulationInducerUntilDay;
+      const impActive = bundle.phys.implantationBoostUntilDay !== null && state.currentDay <= bundle.phys.implantationBoostUntilDay;
+      const firstSlots: FirstTimeEntry['slot'][] = ['初吻', '初口', '初夜', '初后庭'];
+      const ftMap = new Map(bundle.dev.firstTimes.map(f => [f.slot, f]));
+
+      bodyHtml += `
+      <form class="ub-intimate-edit-form" data-act="edit-form" onsubmit="return false;">
+        <div class="ub-intimate-section">
+          <div class="ub-intimate-section-title"><span>① 生理状态与周期 / 孕程（${escapeHtml(selected)}）</span></div>
+          <div class="ub-intimate-edit-grid">
+            <label class="ub-intimate-edit-row">
+              <span>当前状态</span>
+              <select name="physMode">
+                <option value="cycle"${physMode === 'cycle' ? ' selected' : ''}>正常周期</option>
+                <option value="pregnant"${physMode === 'pregnant' ? ' selected' : ''}>妊娠中</option>
+                <option value="postpartum"${physMode === 'postpartum' ? ' selected' : ''}>产后期</option>
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>受孕体质</span>
+              <select name="trait">
+                ${(['普通', '易孕', '难孕', '未初潮', '不孕'] as FertilityTrait[]).map(t => `<option value="${t}"${bundle.phys.trait === t ? ' selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>宫口状态</span>
+              <select name="cervixState">
+                <option value="closed"${bundle.phys.cervixState === 'closed' ? ' selected' : ''}>闭合</option>
+                <option value="softened"${bundle.phys.cervixState === 'softened' ? ' selected' : ''}>微张松软</option>
+                <option value="descended"${bundle.phys.cervixState === 'descended' ? ' selected' : ''}>子宫下沉</option>
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>周期顺延(天)</span>
+              <input type="number" name="pillShiftDays" min="0" max="14" value="${bundle.phys.pillShiftDays || 0}">
+            </label>
+          </div>
+          <div class="ub-intimate-edit-grid" data-mode-block="cycle"${physMode === 'cycle' ? '' : ' style="display:none;"'}>
+            <label class="ub-intimate-edit-row">
+              <span>周期第几天(1-28)</span>
+              <input type="number" name="cycleDay" min="1" max="28" value="${curCycleDay}">
+            </label>
+          </div>
+          <div class="ub-intimate-edit-grid" data-mode-block="pregnant"${physMode === 'pregnant' ? '' : ' style="display:none;"'}>
+            <label class="ub-intimate-edit-row">
+              <span>当前孕周(1-40)</span>
+              <input type="number" name="pregWeek" min="1" max="40" value="${curPregWeek}">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>生物学父亲</span>
+              <input type="text" name="pregFather" value="${escapeAttr(preg?.father || '主角')}">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>孕情知情</span>
+              <select name="pregAwareness">
+                ${(['unaware', 'suspecting', 'confirmed'] as AwarenessLevel[]).map(a => `<option value="${a}"${(preg?.awareness || 'unaware') === a ? ' selected' : ''}>${AWARENESS_LABELS[a]}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="pregTwins"${preg?.twins ? ' checked' : ''}> 双胞胎</label>
+          </div>
+          <div class="ub-intimate-edit-grid" data-mode-block="postpartum"${physMode === 'postpartum' ? '' : ' style="display:none;"'}>
+            <label class="ub-intimate-edit-row">
+              <span>产后第几天(1-56)</span>
+              <input type="number" name="postpartumDays" min="1" max="56" value="${curPpDays}">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>结局类型</span>
+              <select name="postpartumOutcome">
+                ${(['分娩', '分娩暂离', '妊娠中止'] as PregnancyOutcome[]).map(o => `<option value="${o}"${(pp?.outcome || '分娩') === o ? ' selected' : ''}>${o}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>子女数</span>
+              <input type="number" name="postpartumChildren" min="0" max="4" value="${pp?.children ?? 1}">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>生父</span>
+              <input type="text" name="postpartumFather" value="${escapeAttr(pp?.father || '主角')}">
+            </label>
+          </div>
+          <div class="ub-intimate-edit-checks">
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="protectionActive"${bundle.phys.protectionActive ? ' checked' : ''}> 防护生效</label>
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="ovulationInducer"${indActive ? ' checked' : ''}> 排卵诱发中</label>
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="dualOvulation"${bundle.phys.dualOvulation ? ' checked' : ''}> 双排卵</label>
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="implantationBoost"${impActive ? ' checked' : ''}> 着床稳定加成</label>
+          </div>
+        </div>
+
+        <div class="ub-intimate-section">
+          <div class="ub-intimate-section-title">
+            <span>② 宫腔精液池（等比缩放）与淫纹</span>
+            <button type="button" data-act="edit-drain-zero">一键排空（设 0）</button>
+          </div>
+          <div class="ub-intimate-edit-grid">
+            <label class="ub-intimate-edit-row">
+              <span>留存总量(ml)</span>
+              <input type="number" name="wombMl" step="0.1" min="0" max="2000" value="${womb.totalVolumeMl}">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>补记来源</span>
+              <input type="text" name="wombSource" value="${escapeAttr(womb.dominantSource || '手动补记')}" placeholder="新增部分记此来源">
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>淫纹样式</span>
+              <select name="markStyle">
+                ${(Object.keys(TATTOO_META) as TattooStyle[]).map(k => `<option value="${k}"${bundle.phys.markStyle === k ? ' selected' : ''}>${TATTOO_META[k].label}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>淫纹等级</span>
+              <select name="markLevel">
+                ${[0, 1, 2, 3, 4, 5].map(l => `<option value="${l}"${bundle.phys.markLevel === l ? ' selected' : ''}>Lv.${l}</option>`).join('')}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        ${cfg.intimateMonitorMode !== 'phys_only' ? `
+        <div class="ub-intimate-section">
+          <div class="ub-intimate-section-title"><span>③ era 五部位开发等级与绝顶数</span></div>
+          <div class="ub-intimate-edit-grid ub-intimate-edit-zones">
+            ${ZONE_KEYS.map(k => {
+              const z = bundle.dev.zones[k];
+              return `<div class="ub-intimate-edit-zone">
+                <span class="ub-intimate-edit-zone-name">${escapeHtml(ZONE_META[k].name)}</span>
+                <select name="zoneLv_${k}">
+                  ${[0, 1, 2, 3, 4, 5].map(l => `<option value="${l}"${z.level === l ? ' selected' : ''}>Lv.${l}</option>`).join('')}
+                </select>
+                <label class="ub-intimate-edit-inline">绝顶<input type="number" name="zoneOrg_${k}" min="0" max="9999" value="${z.orgasms}"></label>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="ub-intimate-edit-grid">
+            <label class="ub-intimate-edit-row">
+              <span>宫口开发</span>
+              <select name="wombDevLevel">
+                ${[0, 1, 2, 3].map(l => `<option value="${l}"${bundle.dev.wombDev.level === l ? ' selected' : ''}>Lv.${l}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>精液中毒</span>
+              <select name="semenAddictLevel">
+                ${[0, 1, 2, 3, 4, 5].map(l => `<option value="${l}"${bundle.dev.semenAddictLevel === l ? ' selected' : ''}>Lv.${l}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>恋爱阶段</span>
+              <select name="loveLevel">
+                ${LOVE_ORDER.map((lbl, i) => `<option value="${i}"${bundle.dev.loveLevel === i ? ' selected' : ''}>${lbl}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>爱欲阶段</span>
+              <select name="lustLevel">
+                ${LUST_ORDER.map((lbl, i) => `<option value="${i}"${bundle.dev.lustLevel === i ? ' selected' : ''}>${lbl}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>反发等级</span>
+              <select name="resentment">
+                ${[0, 1, 2, 3].map(l => `<option value="${l}"${bundle.dev.resentment === l ? ' selected' : ''}>Lv.${l}</option>`).join('')}
+              </select>
+            </label>
+            <label class="ub-intimate-edit-row">
+              <span>心理防线</span>
+              <select name="defense">
+                <option value="high"${bundle.dev.defense === 'high' ? ' selected' : ''}>高</option>
+                <option value="mid"${bundle.dev.defense === 'mid' ? ' selected' : ''}>中</option>
+                <option value="low"${bundle.dev.defense === 'low' ? ' selected' : ''}>低</option>
+              </select>
+            </label>
+          </div>
+          <div class="ub-intimate-edit-checks">
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="shy"${bundle.dev.shy ? ' checked' : ''}> 易羞</label>
+            <label class="ub-intimate-edit-check"><input type="checkbox" name="sensoryResist"${bundle.dev.sensoryResist ? ' checked' : ''}> 感官抗拒</label>
+            <label class="ub-intimate-edit-row" style="flex:1;min-width:200px;">
+              <span>先天体质</span>
+              <input type="text" name="innateTraits" value="${escapeAttr(bundle.dev.innateTraits.join('、'))}" placeholder="逗号或顿号分隔">
+            </label>
+          </div>
+        </div>
+
+        <div class="ub-intimate-section">
+          <div class="ub-intimate-section-title"><span>④ 累计统计与初体验铭牌（留空清除）</span></div>
+          <div class="ub-intimate-edit-grid">
+            <label class="ub-intimate-edit-row"><span>亲密回合</span><input type="number" name="cntSexTurns" min="0" max="99999" value="${bundle.dev.counts.sexTurns}"></label>
+            <label class="ub-intimate-edit-row"><span>内射次数</span><input type="number" name="cntCreampies" min="0" max="99999" value="${bundle.dev.counts.creampies}"></label>
+            <label class="ub-intimate-edit-row"><span>精饮次数</span><input type="number" name="cntDrinks" min="0" max="99999" value="${bundle.dev.counts.drinks}"></label>
+            <label class="ub-intimate-edit-row"><span>总绝顶数</span><input type="number" name="cntOrgasms" min="0" max="99999" value="${bundle.dev.counts.orgasms}"></label>
+          </div>
+          <div class="ub-intimate-edit-grid ub-intimate-edit-firsts">
+            ${firstSlots.map(slot => {
+              const rec = ftMap.get(slot);
+              return `<div class="ub-intimate-edit-first-row">
+                <span>${slot}</span>
+                <input type="text" name="ftPartner_${slot}" value="${escapeAttr(rec?.partner || '')}" placeholder="对象">
+                <input type="text" name="ftNote_${slot}" value="${escapeAttr(rec?.note || '')}" placeholder="备注">
+              </div>`;
+            }).join('')}
+          </div>
+        </div>` : ''}
+
+        <div class="ub-intimate-edit-actions">
+          <button type="button" data-act="edit-cancel">取消</button>
+          <button type="button" class="ub-intimate-btn-primary" data-act="edit-save">保存修改</button>
+        </div>
+      </form>`;
     } else {
       const cycle = getCycleInfo(bundle.phys, state.currentDay);
       const womb = summarizeWomb(bundle.phys, state.currentDay);
@@ -223,6 +512,7 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
       const telemetry = buildWombStageTelemetry(bundle, state.currentDay, capacityMl);
       const bellySrc = getWombArtSrc(artPack, skinId, artKeys.bellyKey);
       const cutawaySrc = getWombArtSrc(artPack, skinId, artKeys.cutawayKey);
+      const subframeSrc = getWombArtSrc(artPack, skinId, artKeys.subframeKey);
       const tattooSrc = getWombArtSrc(artPack, skinId, artKeys.tattooKey);
       const fillBarPct = Math.min(100, telemetry.fillPercent);
       const unifiedCardHtml = `
@@ -231,6 +521,7 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
             <div class="ub-intimate-art-pair">
               ${bellySrc ? `<img class="ub-intimate-belly-img" src="${bellySrc}" alt="小腹/孕肚图" draggable="false">` : ''}
               ${cutawaySrc ? `<img class="ub-intimate-cutaway-img" src="${cutawaySrc}" alt="胎内截面图" draggable="false">` : ''}
+              ${subframeSrc ? `<img class="ub-intimate-subframe" src="${subframeSrc}" alt="游动围卵" draggable="false">` : ''}
             </div>
             ${telemetry.stamp ? `<span class="ub-intimate-stage-stamp">${escapeHtml(telemetry.stamp)}</span>` : ''}
             ${telemetry.sfx ? `<span class="ub-intimate-stage-sfx">${escapeHtml(telemetry.sfx)}</span>` : ''}
@@ -238,7 +529,10 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
               const col = Math.max(0, Math.min(4, bundle.phys.markLevel - 1));
               const isHot = telemetry.cervixBadge.includes('潮热');
               const bgPos = `${col * 25}% ${isHot ? 100 : 0}%`;
-              return `<div class="ub-intimate-tattoo-badge"><div class="ub-intimate-tattoo-ring"><div class="ub-intimate-tattoo-sprite" style="background-image:url('${tattooSrc}');background-position:${bgPos};" role="img" aria-label="淫纹"></div></div><span>${escapeHtml(`${TATTOO_META[bundle.phys.markStyle].label} Lv${bundle.phys.markLevel}`)}</span></div>`;
+              const fit = bundle.phys.markStyle !== 'none'
+                ? TATTOO_SPRITE_FIT[bundle.phys.markStyle][col]
+                : { scale: 1.2, ty: 0 };
+              return `<div class="ub-intimate-tattoo-badge"><div class="ub-intimate-tattoo-ring"><div class="ub-intimate-tattoo-sprite" style="background-image:url('${tattooSrc}');background-position:${bgPos};transform:translateY(${fit.ty}%) scale(${fit.scale});transform-origin:center;" role="img" aria-label="淫纹"></div></div><span>${escapeHtml(`${TATTOO_META[bundle.phys.markStyle].label} Lv${bundle.phys.markLevel}`)}</span></div>`;
             })() : ''}
           </div>
           <div class="ub-intimate-stage-meta">
@@ -391,6 +685,7 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
             <option value="6"${capacityMl === 6 ? ' selected' : ''}>容量：6ml</option>
             <option value="100"${capacityMl === 100 ? ' selected' : ''}>容量：100ml</option>
           </select>
+          ${bundle ? `<button type="button" data-act="toggle-edit" class="${editMode ? 'active' : ''}">${editMode ? '✓ 返回监测' : '✎ 编辑数据'}</button>` : ''}
         </div>
         <div class="ub-intimate-body">${bodyHtml}</div>
       </div>`;
@@ -424,6 +719,97 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
     if (act === 'close') { closeModal(); return; }
     const bundle = selected ? state.characters[selected] : null;
     if (!bundle) return;
+
+    if (act === 'toggle-edit') {
+      editMode = !editMode;
+      void render();
+      return;
+    }
+    if (act === 'edit-cancel') {
+      editMode = false;
+      void render();
+      return;
+    }
+    if (act === 'edit-drain-zero') {
+      const mlInput = root.querySelector('input[name="wombMl"]') as HTMLInputElement | null;
+      if (mlInput) mlInput.value = '0';
+      return;
+    }
+    if (act === 'edit-save') {
+      const form = root.querySelector('form[data-act="edit-form"]') as HTMLFormElement | null;
+      if (!form) return;
+      const val = (name: string): string => (form.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement | null)?.value ?? '';
+      const num = (name: string, fallback = 0): number => {
+        const n = Number(val(name));
+        return Number.isFinite(n) ? n : fallback;
+      };
+      const chk = (name: string): boolean => !!(form.querySelector(`input[name="${name}"]`) as HTMLInputElement | null)?.checked;
+
+      const draft: ManualCharacterEditDraft = {
+        physMode: (val('physMode') as ManualCharacterEditDraft['physMode']) || 'cycle',
+        cycleDay: num('cycleDay', 1),
+        pregWeek: num('pregWeek', 1),
+        pregFather: val('pregFather'),
+        pregAwareness: (val('pregAwareness') as AwarenessLevel) || 'unaware',
+        pregTwins: chk('pregTwins'),
+        postpartumDays: num('postpartumDays', 1),
+        postpartumOutcome: (val('postpartumOutcome') as PregnancyOutcome) || '分娩',
+        postpartumChildren: num('postpartumChildren', 1),
+        postpartumFather: val('postpartumFather'),
+        trait: (val('trait') as FertilityTrait) || '普通',
+        pillShiftDays: num('pillShiftDays', 0),
+        protectionActive: chk('protectionActive'),
+        cervixState: (val('cervixState') as CervixStateKey) || 'closed',
+        ovulationInducer: chk('ovulationInducer'),
+        dualOvulation: chk('dualOvulation'),
+        implantationBoost: chk('implantationBoost'),
+        markStyle: (val('markStyle') as TattooStyle) || 'none',
+        markLevel: num('markLevel', 0),
+        wombMl: num('wombMl', 0),
+        wombSource: val('wombSource'),
+      };
+
+      if (getConfig().intimateMonitorMode !== 'phys_only') {
+        const zones = {} as Record<ZoneKey, { level: number; orgasms: number }>;
+        for (const k of ZONE_KEYS) {
+          zones[k] = {
+            level: num(`zoneLv_${k}`, 0),
+            orgasms: num(`zoneOrg_${k}`, 0),
+          };
+        }
+        const firstSlots: FirstTimeEntry['slot'][] = ['初吻', '初口', '初夜', '初后庭'];
+        draft.dev = {
+          zones,
+          wombDevLevel: num('wombDevLevel', 0),
+          semenAddictLevel: num('semenAddictLevel', 0),
+          loveLevel: num('loveLevel', 0),
+          lustLevel: num('lustLevel', 0),
+          resentment: num('resentment', 0),
+          defense: (val('defense') as ManualCharacterEditDraft['dev'] extends { defense: infer D } ? D : never) || 'mid',
+          shy: chk('shy'),
+          sensoryResist: chk('sensoryResist'),
+          innateTraits: val('innateTraits').split(/[,，、\/]+/).map(s => s.trim()).filter(Boolean),
+          counts: {
+            sexTurns: num('cntSexTurns', 0),
+            creampies: num('cntCreampies', 0),
+            drinks: num('cntDrinks', 0),
+            orgasms: num('cntOrgasms', 0),
+          },
+          firstTimes: firstSlots.map(slot => ({
+            slot,
+            partner: val(`ftPartner_${slot}`),
+            note: val(`ftNote_${slot}`),
+          })),
+        };
+      }
+
+      applyManualCharacterEdits(bundle, state.currentDay, draft, getConfig().intimateDevSpeed);
+      editMode = false;
+      notify();
+      getToastr()?.success(`已保存「${selected}」的角色数据`, '生理监测');
+      void render();
+      return;
+    }
 
     if (act === 'consent') {
       const pName = btn.getAttribute('data-partner') || '主角';
@@ -486,7 +872,18 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
     const el = ev.target as HTMLSelectElement | null;
     if (!el) return;
     const act = el.getAttribute('data-act');
-    if (act === 'select-char') { selected = el.value; void render(); return; }
+    if (el.getAttribute('name') === 'physMode') {
+      const form = el.closest('form[data-act="edit-form"]');
+      if (form) {
+        form.querySelectorAll('[data-mode-block]').forEach((block) => {
+          const b = block as HTMLElement;
+          b.style.display = b.getAttribute('data-mode-block') === el.value ? '' : 'none';
+        });
+      }
+      return;
+    }
+    if (el.closest('form[data-act="edit-form"]')) return;
+    if (act === 'select-char') { selected = el.value; editMode = false; void render(); return; }
     if (act === 'mode') { setConfig('intimateMonitorMode', el.value as IntimateMonitorMode); notify(); void render(); return; }
     if (act === 'rate') { setConfig('intimateRateMode', el.value as RateMode); notify(); void render(); return; }
     if (act === 'speed') { setConfig('intimateDevSpeed', el.value as DevSpeedMode); notify(); void render(); return; }

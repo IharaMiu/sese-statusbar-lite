@@ -4,6 +4,7 @@ import { escapeAttr, escapeHtml } from '../core/html-escape';
 import type { StyleType, WeatherCategory } from '../core/constants';
 import type { CalendarCell, CalendarEvent, CalendarEventType } from '../core/calendar-core';
 import type { BirthdayDayMark } from '../core/birthday';
+import type { CalendarHolidayDayMark } from '../core/calendar-holidays';
 
 // ═══════════════════════════════════════════════════════════════
 // 主题 CSS 类名
@@ -125,6 +126,7 @@ export function buildCalendarCellHTML(
   cell: CalendarCell,
   _style: StyleType,
   birthdayMarks: BirthdayDayMark[] = [],
+  holidayMarks: CalendarHolidayDayMark[] = [],
 ): string {
   const classes: string[] = ['cal-day'];
   if (cell.isCurrentMonth) classes.push('is-current-month');
@@ -145,6 +147,12 @@ export function buildCalendarCellHTML(
   const memos = cell.events.filter(e => e.type === 'memo').slice(0, 2);
   if (memos.length > 0) {
     memoTags = memos.map(m => `<span class="cal-memo-tag">${escapeHtml(m.title.slice(0, 4))}</span>`).join('');
+  }
+
+  if (holidayMarks.length > 0) {
+    const h = holidayMarks[0];
+    const extra = holidayMarks.length > 1 ? ` 等${holidayMarks.length}个` : '';
+    memoTags += `<span class="cal-holiday-tag" title="${escapeAttr(`节日：${h.name}${h.vibe ? ' — ' + h.vibe : ''}${extra}`)}">${escapeHtml(h.name.slice(0, 4))}</span>`;
   }
 
   let badgeHtml = '';
@@ -169,6 +177,7 @@ export function buildDetailCardHTML(
   _style: StyleType,
   chronicleCount = 0,
   birthdayMarks: BirthdayDayMark[] = [],
+  holidayMarks: CalendarHolidayDayMark[] = [],
 ): string {
   let html = '<div class="cal-detail-header">';
   html += `<span class="cal-detail-date">${dateKey}</span>`;
@@ -177,10 +186,14 @@ export function buildDetailCardHTML(
   }
   html += '</div>';
 
-  if (events.length === 0 && birthdayMarks.length === 0) {
+  if (events.length === 0 && birthdayMarks.length === 0 && holidayMarks.length === 0) {
     html += '<div class="cal-detail-empty">该日暂无事件</div>';
   } else {
     html += '<div class="cal-detail-events">';
+    for (const hm of holidayMarks) {
+      const span = hm.durationDays > 1 ? ` · 第${hm.dayIndex}/${hm.durationDays}天` : '';
+      html += `<div class="cal-detail-event cal-detail-holiday"><div class="cal-detail-event-title"><span class="cal-detail-event-type holiday">节日</span><span class="cal-detail-event-title-text">${escapeHtml(hm.name)}${escapeHtml(span)}</span></div>${hm.vibe ? `<div class="cal-detail-event-desc">${escapeHtml(hm.vibe)}</div>` : ''}</div>`;
+    }
     for (const ev of events) {
       html += '<div class="cal-detail-event">';
       const isMemo = ev.type === 'memo';

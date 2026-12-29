@@ -36,13 +36,46 @@ const TATTOO_ALIAS: Record<string, TattooStyle> = {
   无: 'none',
 };
 
-const KNOWN_ACTIONS = [
-  '接吻', '口交', '手淫', '乳交', '足交', '胸抚', '阴蒂', '阴道', '后庭',
-  '子宫口', '子宫高潮', '绝顶', '精饮', '肛射', '体表射精', '清洁', '自慰', '潮喷',
+const KNOWN_ACTIONS: ReadonlyArray<{ label: string; regex: RegExp; ongoing?: boolean }> = [
+  { label: '口部清洁', regex: /^(?:口部清洁|口腔清洁|清洁口交|舔净|清洁)/ },
+  { label: '阴道续', regex: /^(?:阴道|性交)(?:续|延续|持续)/, ongoing: true },
+  { label: '后庭续', regex: /^(?:后庭|肛交)(?:续|延续|持续)/, ongoing: true },
+  { label: '接吻', regex: /^(?:接吻|深吻|亲吻)/ },
+  { label: '口交', regex: /^(?:深喉|口交|口淫|含吮)/ },
+  { label: '手淫', regex: /^(?:手淫|手奉)/ },
+  { label: '乳交', regex: /^(?:乳交|胸奉)/ },
+  { label: '足交', regex: /^(?:足交)/ },
+  { label: '胸抚', regex: /^(?:胸抚|抚胸|揉胸|吮乳|胸|乳头|乳房)/ },
+  { label: '阴蒂', regex: /^(?:阴蒂|敏核|核)/ },
+  { label: '阴道', regex: /^(?:阴道|小穴|膣|性交|花腔)/ },
+  { label: '后庭', regex: /^(?:后庭|肛交|肛门|菊)/ },
+  { label: '子宫高潮', regex: /^(?:子宫高潮|宫口高潮|子宫绝顶)/ },
+  { label: '子宫口', regex: /^(?:子宫口|宫口|深顶|顶宫|灌宫|子宫)/ },
+  { label: '绝顶', regex: /^(?:绝顶|高潮)/ },
+  { label: '精饮', regex: /^(?:精饮|吞精|饮精|口爆吞)/ },
+  { label: '肛射', regex: /^(?:肛射|肛内射)/ },
+  { label: '体表射精', regex: /^(?:体表射精|体表射|胸射|颜射|射体表)/ },
+  { label: '自慰', regex: /^(?:自慰)/ },
+  { label: '潮喷', regex: /^(?:潮喷)/ },
 ];
 
+const DRAIN_RATE_MAP: Record<'少量' | '大量' | '排空' | '全部', number> = {
+  少量: 0.7,
+  大量: 0.2,
+  排空: 0,
+  全部: 0,
+};
+
+/** v2.14.0：判断紧急避孕药记录是否为真实已服用（过滤“未服/计划/打算/取消”等否定句） */
+export function isEmergencyPillTaken(raw: string | null | undefined): boolean {
+  const s = String(raw || '').trim();
+  if (!s || /未服|未用|没有|计划|打算|准备|拟服|不服|取消|^否/.test(s)) return false;
+  if (s.includes('紧急避孕药')) return true;
+  return false;
+}
+
 function parseCount(text: string): number {
-  const m = text.match(/[×xX*]\s*(\d+)/);
+  const m = text.match(/[×xX*]\s*(\d+)/) || text.match(/(\d+)\s*次/);
   if (!m) return 1;
   const n = Number(m[1]);
   return Number.isFinite(n) && n > 0 ? Math.min(20, Math.floor(n)) : 1;
@@ -62,6 +95,8 @@ export function parseMonitorEventsText(raw: string | null | undefined, defaultPa
   if (!text) return out;
 
   const segments = text.split(/[;；\n]+/).map(s => s.trim()).filter(Boolean);
+  let pendingDrainLabel: '少量' | '大量' | '排空' | '全部' | null = null;
+  let drainBefore = false;
   for (const seg of segments) {
     const eqIdx = seg.indexOf('=');
     const key = (eqIdx >= 0 ? seg.slice(0, eqIdx) : seg).trim();
@@ -106,13 +141,18 @@ export function parseMonitorEventsText(raw: string | null | undefined, defaultPa
       const tokens = val.split(/[,，、\/]+/).map(t => t.trim()).filter(Boolean);
       for (const tok of tokens) {
         if (/^对象\s*[=＝:：]/.test(tok)) continue;
-        const matched = KNOWN_ACTIONS.find(a => tok.includes(a));
+        const pM = tok.match(/^([^:：]+)[:：](.+)$/);
+        const hasPartnerPrefix = !!(pM && !KNOWN_ACTIONS.some(a => a.regex.test(pM[1].trim())));
+        const body = (hasPartnerPrefix ? pM![2] : tok).trim();
+        if (/^(?:没有|未|无|不|否|非|取消|没)/.test(body)) continue;
+        if (/^(?:清洗|普通清洗)$/.test(body)) continue;
+        const matched = KNOWN_ACTIONS.find(a => a.regex.test(body));
         if (!matched) continue;
-        const pM = tok.match(/([^:：]+)[:：]/);
         const action: ParsedIntimacyAction = {
-          action: matched,
-          count: parseCount(tok),
-          partner: pM && !KNOWN_ACTIONS.includes(pM[1].trim()) ? pM[1].trim() : currentPartner,
+          action: matched.label,
+          count: parseCount(body),
+          partner: hasPartnerPrefix ? pM![1].trim() : currentPartner,
+          ...(matched.ongoing ? { ongoing: true } : {}),
         };
         out.actions.push(action);
       }
@@ -120,7 +160,20 @@ export function parseMonitorEventsText(raw: string | null | undefined, defaultPa
     }
 
     if (/^(?:亲密情景|情景)$/.test(key)) {
-      out.scenes.push(...val.split(/[,，、\/]+/).map(s => s.trim()).filter(Boolean));
+      const cleaned = val.replace(/非强迫|未强迫|无强迫|不强迫/g, '');
+      out.scenes.push(...cleaned.split(/[,，、\/]+/).map(s => s.trim()).filter(Boolean));
+      continue;
+    }
+
+    if (key === '宫腔排出') {
+      if (val === '少量' || val === '大量' || val === '排空' || val === '全部') {
+        pendingDrainLabel = val;
+      }
+      continue;
+    }
+
+    if (key === '排出顺序') {
+      if (val.includes('先排出')) drainBefore = true;
       continue;
     }
 
@@ -166,7 +219,13 @@ export function parseMonitorEventsText(raw: string | null | undefined, defaultPa
     }
 
     if (/^(?:用药|加成)$/.test(key)) {
-      out.drugs.push(...val.split(/[,，、\/]+/).map(s => s.trim()).filter(Boolean));
+      for (const tok of val.split(/[,，、\/]+/).map(s => s.trim()).filter(Boolean)) {
+        if (tok.includes('紧急避孕药')) {
+          if (isEmergencyPillTaken(tok)) out.drugs.push(tok);
+        } else {
+          out.drugs.push(tok);
+        }
+      }
       continue;
     }
 
@@ -234,6 +293,14 @@ export function parseMonitorEventsText(raw: string | null | undefined, defaultPa
       if (val.includes('女')) out.gender = 'female';
       else if (val.includes('男')) out.gender = 'male';
     }
+  }
+
+  if (pendingDrainLabel) {
+    out.wombDrain = {
+      label: pendingDrainLabel,
+      rate: DRAIN_RATE_MAP[pendingDrainLabel],
+      before: drainBefore,
+    };
   }
 
   return out;

@@ -121,14 +121,14 @@ export const MAP_BASE_CSS = `
 .map-status .status-indicator.loading { background: var(--map-status-loading, #d4a017); animation: map-status-pulse 1s infinite; }
 .map-status .status-indicator.error { background: var(--map-status-error, #c62828); }
 /* 深色：minimal 深色地图底 (#1a1a1a) 上 #2e7d32/#d4a017/#b07800 约 2.5:1，提亮状态色 */
-.panel-overlay.dark,body.dark-mode{--map-status-ready:#66bb6a;--map-status-loading:#ffb74d;--map-status-pending:#ffb74d;--map-status-error:#ef5350;--map-status-ready-bg:rgba(102,187,106,0.2);--map-status-pending-bg:rgba(255,183,77,0.2)}
+.panel-overlay.dark,body[data-ub-dark="1"].dark-mode{--map-status-ready:#66bb6a;--map-status-loading:#ffb74d;--map-status-pending:#ffb74d;--map-status-error:#ef5350;--map-status-ready-bg:rgba(102,187,106,0.2);--map-status-pending-bg:rgba(255,183,77,0.2)}
 /* 深色：非 bridge 地图弹窗整体切暗色地图变量——复用 minimal 的暗色地图配色（minimal 自身本就是暗色盘，值为恒等覆盖）。
    挂 .map-popup 层就近覆盖各主题 :root 亮色值与 ios 深色块的部分变量；:not 排除 bridge（其 --map-* 本就是暗青盘，且不受深色切换影响） */
-.panel-overlay.dark .map-popup:not(.bridge-module-navigation),body.dark-mode .map-popup{--map-bg:#1a1a1a;--map-stroke:#aaa;--map-stroke-soft:#b8b8b8;--map-title-color:#f0f0f0;--map-text:#f0f0f0;--map-text-soft:#c0c0c0;--map-panel-border:#666;--map-panel-bg:rgba(30,30,30,.6);--map-btn-bg:rgba(255,255,255,.08);--map-btn-hover:rgba(255,255,255,.14);--map-input-bg:rgba(255,255,255,.08);--map-divider:rgba(255,255,255,.22);--map-room-fill:none;--map-room-label-color:#f0f0f0;--map-marker-name-fill:#f0f0f0;--map-marker-name-stroke:#1a1a1a;--map-exit-label-stroke:#1a1a1a;--marker-protagonist:#f0c040;--marker-protagonist-text:#1a1a1a;--marker-ally:#4aa;--marker-npc:#69a;--marker-enemy:#e55}
+.panel-overlay.dark .map-popup:not(.bridge-module-navigation),body[data-ub-dark="1"].dark-mode .map-popup{--map-bg:#1a1a1a;--map-stroke:#aaa;--map-stroke-soft:#b8b8b8;--map-title-color:#f0f0f0;--map-text:#f0f0f0;--map-text-soft:#c0c0c0;--map-panel-border:#666;--map-panel-bg:rgba(30,30,30,.6);--map-btn-bg:rgba(255,255,255,.08);--map-btn-hover:rgba(255,255,255,.14);--map-input-bg:rgba(255,255,255,.08);--map-divider:rgba(255,255,255,.22);--map-room-fill:none;--map-room-label-color:#f0f0f0;--map-marker-name-fill:#f0f0f0;--map-marker-name-stroke:#1a1a1a;--map-exit-label-stroke:#1a1a1a;--marker-protagonist:#f0c040;--marker-protagonist-text:#1a1a1a;--marker-ally:#4aa;--marker-npc:#69a;--marker-enemy:#e55}
 /* 深色：⋯更多二级菜单挂在 .panel-overlay 直下（不在 .map-popup 内），上面的弹窗级翻转够不到它；
    ios 深色块又把 --map-panel-bg 翻暗而 --map-text 仍是 :root 深字色 → 暗底暗字（菜单漆黑）。
    故对菜单元素自身翻所需的最小变量集（元素自带变量恒胜祖先继承，也压过 ios 深色块） */
-.panel-overlay.dark .map-more-menu,body.dark-mode .map-more-menu{--map-panel-bg:rgba(30,30,30,.6);--map-panel-border:#666;--map-text:#f0f0f0;--map-text-soft:#c0c0c0;--map-btn-hover:rgba(255,255,255,.14);--map-divider:rgba(255,255,255,.22);--marker-ally:#4aa}
+.panel-overlay.dark .map-more-menu,body[data-ub-dark="1"].dark-mode .map-more-menu{--map-panel-bg:rgba(30,30,30,.6);--map-panel-border:#666;--map-text:#f0f0f0;--map-text-soft:#c0c0c0;--map-btn-hover:rgba(255,255,255,.14);--map-divider:rgba(255,255,255,.22);--marker-ally:#4aa}
 /* bridge 风格菜单保住暗青盘（值同 MAP_THEME_VARS.bridge，须排在深色翻转之后；选择器带 .panel-overlay 保特异性压平规则） */
 .panel-overlay .map-more-menu.bridge-module-menu{--map-panel-bg:rgba(21,43,50,.84);--map-panel-border:#23758a;--map-text:#d5f7ff;--map-text-soft:#8bb8c1;--marker-ally:#47bfcf}
 @keyframes map-status-pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }

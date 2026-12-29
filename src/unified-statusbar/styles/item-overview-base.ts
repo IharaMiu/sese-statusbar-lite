@@ -13,7 +13,7 @@ export const ITEM_OVERVIEW_BASE_CSS = `
   --iov-warn-text:#a4611a;
 }
 .panel-overlay.dark .iov-window,
-body.dark-mode .iov-window{
+body[data-ub-dark="1"].dark-mode .iov-window{
   --iov-panel:#242220;--iov-bg:#191817;--iov-text:#f1ece7;--iov-muted:#b3aaa1;
   --iov-line:#494541;--iov-warn-bg:rgba(224,158,74,.16);--iov-warn-text:#e0a45a;
 }

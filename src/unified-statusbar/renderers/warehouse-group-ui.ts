@@ -3,6 +3,7 @@
 import { getConfig } from '../core/config-store';
 import { type StyleType } from '../core/constants';
 import { escapeHtml, escapeHtmlAttr } from '../core/html-escape';
+import { buildDisplayImageSrcAttrs } from '../core/image-storage';
 import { openDialog, closeDialog } from './confirm-dialog';
 import { bridgeWindowClass } from './html-builder';
 
@@ -88,7 +89,7 @@ export function buildWarehouseImageCard(opts: WarehouseImageCardOptions): string
   }
   return '<button class="wh-cover" data-wh-action="overview" title="点击编辑或重新生成总览图"'
     + ' aria-label="仓库总览图，点击编辑或重新生成">'
-    + '<img src="' + escapeHtmlAttr(opts.imageSrc) + '" alt="">'
+    + '<img ' + buildDisplayImageSrcAttrs(opts.imageSrc) + ' alt="">'
     + (opts.stale ? '<span class="wh-stale-pill">已变更</span>' : '')
     + '</button>';
 }

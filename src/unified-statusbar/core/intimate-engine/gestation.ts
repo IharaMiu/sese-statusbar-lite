@@ -208,6 +208,7 @@ export function summarizeWomb(female: FemalePhysState, day: number): WombSummary
   let totalVolumeMl = 0;
   let effectiveVitality = 0;
   let lastDay: number | null = null;
+  let maxRemainDays = 0;
 
   for (const dep of female.deposits) {
     const age = day - dep.day;
@@ -220,6 +221,13 @@ export function summarizeWomb(female: FemalePhysState, day: number): WombSummary
     totalVolumeMl += vol;
     effectiveVitality += vit;
     if (lastDay === null || dep.day > lastDay) lastDay = dep.day;
+    let remainDays = 1;
+    for (let a = age + 1; a < VOLUME_RETENTION.length; a += 1) {
+      const nextRet = Math.min(1, VOLUME_RETENTION[a] * retainedMult);
+      if (Number((dep.volumeMl * nextRet).toFixed(1)) <= 0.2) break;
+      remainDays += 1;
+    }
+    if (remainDays > maxRemainDays) maxRemainDays = remainDays;
     const cur = bySourceMap.get(dep.source) || { volumeMl: 0, vitality: 0 };
     cur.volumeMl += vol;
     cur.vitality += vit;
@@ -241,7 +249,85 @@ export function summarizeWomb(female: FemalePhysState, day: number): WombSummary
     bySource,
     dominantSource: bySource[0]?.source || '',
     daysSinceLast: lastDay !== null ? day - lastDay : null,
+    maxRemainDays,
   };
+}
+
+/** v2.14.0：等比缩放宫腔精液池（保留每条记录原始 day 与 source；仅增量部分记为当日新注入） */
+export function resizeWombPool(
+  female: FemalePhysState,
+  day: number,
+  targetMl: number,
+  source = '手动补记',
+): void {
+  if (!Number.isInteger(day) || !Number.isFinite(targetMl)) return;
+  const clamped = Math.max(0, Math.min(2000, Number(targetMl.toFixed(2))));
+  const goal = Math.round(clamped * 10);
+  if (goal <= 0) {
+    female.deposits = [];
+    return;
+  }
+
+  const retainedMult = female.markStyle === 'fallen' ? 1 + female.markLevel * 0.14 : 1.0;
+  const active = female.deposits
+    .map((dep, i) => {
+      const age = day - dep.day;
+      if (age < 0 || age > 4) return null;
+      const volRet = Math.min(1, VOLUME_RETENTION[age] * retainedMult);
+      const remMl = dep.volumeMl * volRet;
+      return { dep, i, volRet, remTenths: Math.round(remMl * 10) };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null && item.remTenths > 0);
+
+  const total = active.reduce((acc, r) => acc + r.remTenths, 0);
+  if (goal >= total) {
+    if (goal > total) {
+      const diff = Number(((goal - total) / 10).toFixed(2));
+      female.deposits.push({
+        day,
+        volumeMl: diff,
+        thick: false,
+        source: (source || '手动补记').trim() || '手动补记',
+      });
+    }
+    return;
+  }
+
+  // 最大余额法保留 0.1ml 精度，同时合并不可表示的极小痕量（<= 0.2ml）
+  const rows = active.map((r) => {
+    const exact = (r.remTenths * goal) / total;
+    return { ...r, n: Math.floor(exact), fraction: exact % 1 };
+  });
+  rows.sort((a, b) => b.fraction - a.fraction || a.i - b.i);
+  const left = goal - rows.reduce((acc, r) => acc + r.n, 0);
+  for (let i = 0; i < left && i < rows.length; i += 1) rows[i].n += 1;
+
+  rows.sort((a, b) => b.n - a.n || a.i - b.i);
+  let spare = 0;
+  for (const row of rows) {
+    if (row.n < 3) {
+      spare += row.n;
+      row.n = 0;
+    }
+  }
+  for (const row of rows) {
+    if (spare <= 0) break;
+    const take = Math.min(spare, row.remTenths - row.n);
+    if (!row.n && take < 3) continue;
+    row.n += take;
+    spare -= take;
+  }
+
+  female.deposits = rows
+    .sort((a, b) => a.i - b.i)
+    .filter((r) => r.n > 0)
+    .map((r) => {
+      if (r.n === r.remTenths) return { ...r.dep };
+      return {
+        ...r.dep,
+        volumeMl: Number(((r.n / 10) / Math.max(0.01, r.volRet)).toFixed(4)),
+      };
+    });
 }
 
 /** 按有效活力权重抽取生物学父亲 */
@@ -468,9 +554,11 @@ export function buildPhysPromptLine(female: FemalePhysState, day: number): strin
   }
 
   const womb = summarizeWomb(female, day);
-  if (womb.totalVolumeMl >= 0.4) {
+  if (womb.totalVolumeMl >= 6) {
+    parts.push('小腹有明显的胀满感。');
+  } else if (womb.totalVolumeMl >= 0.4) {
     const names = womb.bySource.map(s => s.source).join('、');
-    parts.push(`体内仍留存着${names}的温热余液，走动时偶有隐约湿滑下坠感。`);
+    parts.push(`体内仍留存着${names}的温热余液，小腹略有胀感。`);
   }
 
   return parts.filter(Boolean).join(' ');

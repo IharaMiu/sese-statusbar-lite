@@ -19,7 +19,9 @@ import {
   buildPhysPromptLine,
   createMalePhysState,
   recordCreampie,
+  resizeWombPool,
   resolvePregnancyOutcome,
+  summarizeWomb,
   TATTOO_META,
 } from './gestation';
 import {
@@ -29,7 +31,7 @@ import {
   ensurePartner,
   recordFirstTime,
 } from './era-dev';
-import { hashEventCell, parseMonitorEventsText } from './event-parser';
+import { hashEventCell, isEmergencyPillTaken, parseMonitorEventsText } from './event-parser';
 import {
   appendIntimateLog,
   ensureCharacterBundle,
@@ -85,11 +87,11 @@ export function applyParsedEventToBundle(
     if (!bundle.dev.innateTraits.includes(t)) bundle.dev.innateTraits.push(t);
   }
 
-  // 药物与加成
+  // 药物与加成（非紧急避孕药先于内射生效；紧急避孕药在精液结算后生效，对齐 v2.14.0）
+  let pendingEmergencyPill = false;
   for (const drug of evt.drugs) {
     if (drug.includes('紧急避孕药')) {
-      applyEmergencyPill(bundle.phys, day);
-      appendIntimateLog(state, bundle.phys.name, '服用紧急避孕药（周期顺延 5 天）');
+      if (isEmergencyPillTaken(drug)) pendingEmergencyPill = true;
     } else if (drug.includes('双排卵')) {
       bundle.phys.ovulationInducerUntilDay = day + 3;
       bundle.phys.dualOvulation = true;
@@ -134,6 +136,15 @@ export function applyParsedEventToBundle(
     appendIntimateLog(state, bundle.phys.name, `孕程结局：${evt.outcome}`);
   }
 
+  // v2.14.0：先排出（若排出顺序=先排出）
+  if (evt.wombDrain?.before) {
+    const cur = summarizeWomb(bundle.phys, day);
+    if (cur.totalVolumeMl > 0) {
+      resizeWombPool(bundle.phys, day, cur.totalVolumeMl * evt.wombDrain.rate);
+      appendIntimateLog(state, bundle.phys.name, `宫腔先排出（${evt.wombDrain.label}）`);
+    }
+  }
+
   // 本轮内射
   if (evt.creampies.length > 0) {
     for (const c of evt.creampies) {
@@ -152,6 +163,21 @@ export function applyParsedEventToBundle(
         appendIntimateLog(state, bundle.phys.name, '本次射精被防护拦截');
       }
     }
+  }
+
+  // v2.14.0：后排出（默认顺序）
+  if (evt.wombDrain && !evt.wombDrain.before) {
+    const cur = summarizeWomb(bundle.phys, day);
+    if (cur.totalVolumeMl > 0) {
+      resizeWombPool(bundle.phys, day, cur.totalVolumeMl * evt.wombDrain.rate);
+      appendIntimateLog(state, bundle.phys.name, `宫腔排出（${evt.wombDrain.label}）`);
+    }
+  }
+
+  // v2.14.0：紧急避孕药在精液池结算后生效（同日防重复）
+  if (pendingEmergencyPill && !bundle.phys.pillNote.includes(`第 ${day} 天服用紧急避孕药`)) {
+    applyEmergencyPill(bundle.phys, day);
+    appendIntimateLog(state, bundle.phys.name, '服用紧急避孕药（周期顺延 5 天）');
   }
 
   // 非纯生理模式下更新 era 开发档案

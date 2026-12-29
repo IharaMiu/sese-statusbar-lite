@@ -10,6 +10,7 @@
 // 独立 sig- 类名（CSS 在 styles/story-image-base.ts 常驻注入，不依赖随立绘开关注卸的立绘 lightbox 类）；
 // doc 参数化：既挂 iframe document（图库），也挂宿主 parent.document（正文图片）。
 import { ubIcon } from '../core/icons';
+import { getCachedDisplayImageUrl, isTtBlobImagePath, resolveDisplayImageUrl } from '../core/image-storage';
 import { guardGhostClick } from './html-builder';
 import type { StoryImageEntry } from '../core/story-image-gallery-store';
 
@@ -87,14 +88,35 @@ export function mountStoryLightbox(args: StoryLightboxArgs): void {
     const img = slot.querySelector('img') as HTMLImageElement;
     const p = en ? en.path : null;
     if (p) {
-      if (img.getAttribute('src') !== p) img.src = p;
+      if (isTtBlobImagePath(p)) {
+        img.setAttribute('data-tt-blob-src', p);
+        const cached = getCachedDisplayImageUrl(p);
+        if (cached) {
+          if (img.getAttribute('src') !== cached) img.setAttribute('src', cached);
+        } else {
+          img.removeAttribute('src');
+          void resolveDisplayImageUrl(p).then((resolved) => {
+            if (!resolved || !img.isConnected) return;
+            if (img.getAttribute('data-tt-blob-src') === p) img.setAttribute('src', resolved);
+          });
+        }
+      } else {
+        img.removeAttribute('data-tt-blob-src');
+        if (img.getAttribute('src') !== p) img.src = p;
+      }
       img.style.display = '';
     } else {
+      img.removeAttribute('data-tt-blob-src');
       img.removeAttribute('src');
       img.style.display = 'none';
     }
   };
-  const preload = (en: StoryImageEntry | null): void => { if (en) { const im = new Image(); im.src = en.path; } };
+  const preload = (en: StoryImageEntry | null): void => {
+    if (!en) return;
+    if (isTtBlobImagePath(en.path)) { void resolveDisplayImageUrl(en.path); return; }
+    const im = new Image();
+    im.src = en.path;
+  };
   // 导航热区只在物理中间槽显示；到头那侧隐藏（不可点击）
   const syncNav = (): void => {
     slots.forEach((s, i) => {

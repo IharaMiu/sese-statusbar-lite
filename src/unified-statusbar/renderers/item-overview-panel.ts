@@ -4,7 +4,7 @@ import { getToastr } from '../core/env';
 import { syncDarkClass, syncDarkClassMinimal, closePanelOverlay, guardGhostClick, markPopupShown, bridgeWindowClass } from './html-builder';
 import { showConfirmDialog } from './confirm-dialog';
 import { escapeHtml, escapeHtmlAttr } from '../core/html-escape';
-import { isSafeStoredImagePath } from '../core/image-storage';
+import { buildDisplayImageSrcAttrs, isSafeStoredImagePath } from '../core/image-storage';
 import {
   clearWarehouseOverview, getWarehouseGroups, getWarehouseItems, readWarehouseOverview,
   type WarehouseGroup, type WarehouseOverviewRecord,
@@ -100,7 +100,7 @@ export async function showItemOverviewPopup(style: StyleType, groupId?: number):
   let bodyHtml = '';
   bodyHtml += '<div class="iov-stage">';
   if (hasImage && record) {
-    bodyHtml += '<img src="' + escapeHtmlAttr(record.imagePath) + '" alt="仓库总览图">';
+    bodyHtml += '<img ' + buildDisplayImageSrcAttrs(record.imagePath) + ' alt="仓库总览图">';
     if (stale) bodyHtml += '<div class="iov-stale">仓库物品已变动，总览图可能过期</div>';
   } else {
     bodyHtml += '<div class="iov-placeholder">' + (items.length === 0

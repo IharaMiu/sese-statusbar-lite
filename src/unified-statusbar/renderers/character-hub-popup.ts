@@ -3,6 +3,7 @@ import { ubIcon } from '../core/icons';
 import type { StyleType } from '../core/constants';
 import { getInitials, getSheetByName, updateCell } from '../core/data-manager';
 import { escapeHtml, escapeHtmlAttr } from '../core/html-escape';
+import { buildDisplayImageSrcAttrs } from '../core/image-storage';
 import {
   buildCharacterHubRoster,
   buildProtagonistRecord,
@@ -187,7 +188,7 @@ function replaceHtml(parent: Element, html: string): void {
 
 function portrait(record: CharacterHubRecord, lazy = false): string {
   // 懒加载只给目录网格卡（多图同开）；详情页头是主图，按图库先例保持急加载。
-  if (record.portraitPath) return `<img src="${escapeHtmlAttr(record.portraitPath)}" alt="${escapeHtmlAttr(record.name)}"${lazy ? ' loading="lazy" decoding="async"' : ''}>`;
+  if (record.portraitPath) return `<img ${buildDisplayImageSrcAttrs(record.portraitPath)} alt="${escapeHtmlAttr(record.name)}"${lazy ? ' loading="lazy" decoding="async"' : ''}>`;
   return `<span class="char-hub-initial">${escapeHtml(getInitials(record.name))}</span>`;
 }
 

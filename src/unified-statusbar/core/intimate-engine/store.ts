@@ -2,7 +2,7 @@
 // 单聊天状态走 `story-floor-store`（随聊天楼层精准回滚，且自动在 TauriTavern 下落盘 extension.store）；
 // 跨聊天开发档案模板库走 `tt-extension-store`（global/intimate.templates），原版 SillyTavern 回退 localStorage。
 
-import { readStoryFeature, writeStoryFeature } from '../story-floor-store';
+import { getCurrentStoryChatKey, readStoryFeature, writeStoryFeature } from '../story-floor-store';
 import { isTauriTavernStoreAvailable, ttSetJson, ttTryGetJson } from '../tt-extension-store';
 import { _lsGet, _lsSet } from '../config-store';
 import { plainClone } from '../deep-clone';
@@ -32,9 +32,19 @@ export function createEmptyIntimateStore(): IntimateStoreState {
 }
 
 let _memCache: IntimateStoreState | null = null;
+let _memCacheChatKey: string | null = null;
 let _templatesCache: DevTemplatePack[] | null = null;
 
+function currentChatCacheKey(): string {
+  try {
+    return getCurrentStoryChatKey() || '';
+  } catch {
+    return '';
+  }
+}
+
 export function loadIntimateStore(): IntimateStoreState {
+  const key = currentChatCacheKey();
   const raw = readStoryFeature<Partial<IntimateStoreState> | null>(INTIMATE_STORY_KEY, null);
   if (raw && typeof raw === 'object' && raw.schema === 1) {
     _memCache = {
@@ -47,22 +57,27 @@ export function loadIntimateStore(): IntimateStoreState {
       recentLogs: Array.isArray(raw.recentLogs) ? raw.recentLogs.slice(-30) : [],
     };
   } else {
-    _memCache = _memCache || createEmptyIntimateStore();
+    _memCache = createEmptyIntimateStore();
   }
+  _memCacheChatKey = key;
   return _memCache;
 }
 
 export function peekIntimateStore(): IntimateStoreState {
-  return _memCache || loadIntimateStore();
+  const key = currentChatCacheKey();
+  if (_memCache && _memCacheChatKey === key) return _memCache;
+  return loadIntimateStore();
 }
 
 export function resetIntimateStoreCache(): void {
   _memCache = null;
+  _memCacheChatKey = null;
 }
 
 export function saveIntimateStore(state: IntimateStoreState): Promise<boolean> {
   state.recentLogs = state.recentLogs.slice(-30);
   _memCache = state;
+  _memCacheChatKey = currentChatCacheKey();
   return writeStoryFeature(INTIMATE_STORY_KEY, state);
 }
 

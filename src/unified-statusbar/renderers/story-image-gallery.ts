@@ -11,6 +11,7 @@ import {
 } from './html-builder';
 import { showConfirmDialog } from './confirm-dialog';
 import { escapeHtml, escapeAttr } from '../core/html-escape';
+import { buildDisplayImageSrcAttrs } from '../core/image-storage';
 import {
   readStoryImageGallery, deleteStoryImageEntry, updateStoryImageEntry, type StoryImageEntry, type StoryImageGenRecord,
 } from '../core/story-image-gallery-store';
@@ -45,7 +46,7 @@ function cardTooltip(entry: StoryImageEntry): string {
 
 function galleryCardHtml(entry: StoryImageEntry): string {
   return '<div class="sig-card" data-id="' + escapeAttr(entry.id) + '" title="' + escapeAttr(cardTooltip(entry)) + '">'
-    + '<div class="sig-img-wrap"><img src="' + escapeAttr(entry.path) + '" alt="正文插图" loading="lazy">'
+    + '<div class="sig-img-wrap"><img ' + buildDisplayImageSrcAttrs(entry.path) + ' alt="正文插图" loading="lazy">'
     + (entry.charName ? '<span class="sig-char-tag">' + ubIcon('book') + escapeHtml(entry.charName) + '</span>' : '')
     + '<button class="sig-import" data-act="import" title="转入角色图库">' + ubIcon('plus') + '</button>'
     + '<button class="sig-edit" data-act="edit" title="查看/编辑生图信息">' + ubIcon('pencil') + '</button>'
@@ -223,7 +224,7 @@ export function showStoryImageDetailPopup(
   html += '<div class="portrait-popup-title">' + ubIcon('pencil') + '插图详情</div>';
   html += '<div class="sig-header-actions"><button class="pg-filter-btn" id="sigDetailClose" title="关闭">' + ubIcon('close') + '</button></div></div>';
   html += '<div class="sig-detail-body">';
-  html += '<div class="sig-detail-preview"><img src="' + escapeAttr(entry.path) + '" alt="正文插图"></div>';
+  html += '<div class="sig-detail-preview"><img ' + buildDisplayImageSrcAttrs(entry.path) + ' alt="正文插图"></div>';
   html += '<div class="sig-detail-fields">';
   html += '<div><div class="sig-detail-label">生成时间</div><div class="sig-detail-value">' + (entry.createdAt ? escapeHtml(new Date(entry.createdAt).toLocaleString()) : '未记录') + '</div></div>';
   html += '<div><div class="sig-detail-label">来源卡</div><div class="sig-detail-value">' + (entry.charName ? escapeHtml(entry.charName) : '未记录') + '</div></div>';

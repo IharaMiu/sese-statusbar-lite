@@ -12,9 +12,32 @@ import {
 
 export const TT_BLOB_SCHEME = 'tt-blob://';
 
+const MAX_BLOB_OBJECT_URLS = 120;
 const blobObjectUrlCache = new Map<string, string>();
 const blobResolveInflight = new Map<string, Promise<string>>();
 let ttBlobObserverInstalled = false;
+
+function touchBlobCache(key: string, url: string): void {
+  if (blobObjectUrlCache.has(key)) blobObjectUrlCache.delete(key);
+  blobObjectUrlCache.set(key, url);
+}
+
+function pruneBlobObjectUrlCache(): void {
+  if (blobObjectUrlCache.size <= MAX_BLOB_OBJECT_URLS) return;
+  const activeKeys = new Set<string>();
+  if (typeof document !== 'undefined') {
+    document.querySelectorAll('img[data-tt-blob-src]').forEach((el) => {
+      const key = (el.getAttribute('data-tt-blob-src') || '').trim();
+      if (key) activeKeys.add(key);
+    });
+  }
+  for (const [key, url] of blobObjectUrlCache) {
+    if (blobObjectUrlCache.size <= MAX_BLOB_OBJECT_URLS) break;
+    if (activeKeys.has(key)) continue;
+    try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+    blobObjectUrlCache.delete(key);
+  }
+}
 
 export function isTtBlobImagePath(value: unknown): value is string {
   if (typeof value !== 'string') return false;
@@ -35,7 +58,9 @@ function base64ToUint8Array(base64: string): Uint8Array {
 export function getCachedDisplayImageUrl(path: string): string {
   const trimmed = String(path || '').trim();
   if (!isTtBlobImagePath(trimmed)) return trimmed;
-  return blobObjectUrlCache.get(trimmed) || '';
+  const cached = blobObjectUrlCache.get(trimmed);
+  if (cached) touchBlobCache(trimmed, cached);
+  return cached || '';
 }
 
 /** 生成 `<img>` 的 src 属性片段：普通路径输出 `src="..."`；`tt-blob://` 未缓存时不输出无效 `src`，防止浏览器报协议错误或触发 `onerror` 自毁。 */
@@ -53,7 +78,10 @@ export async function resolveDisplayImageUrl(path: string): Promise<string> {
   const trimmed = String(path || '').trim();
   if (!isTtBlobImagePath(trimmed)) return trimmed;
   const cached = blobObjectUrlCache.get(trimmed);
-  if (cached) return cached;
+  if (cached) {
+    touchBlobCache(trimmed, cached);
+    return cached;
+  }
   const pending = blobResolveInflight.get(trimmed);
   if (pending) return pending;
   const task = (async () => {
@@ -63,7 +91,8 @@ export async function resolveDisplayImageUrl(path: string): Promise<string> {
       if (!blob) return '';
       const bytes = blob.data instanceof Uint8Array ? blob.data : new Uint8Array(blob.data);
       const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: blob.contentType || 'image/png' }));
-      blobObjectUrlCache.set(trimmed, url);
+      touchBlobCache(trimmed, url);
+      pruneBlobObjectUrlCache();
       return url;
     } catch (_e) {
       return '';
@@ -123,9 +152,20 @@ function hydrateTtBlobImagesInNode(node: Node): void {
   }
 }
 
+function isInsideStreamingChat(node: Node): boolean {
+  const el = node instanceof Element ? node : node.parentElement;
+  if (!el || typeof el.closest !== 'function') return false;
+  if (!el.closest('#chat')) return false;
+  return !el.closest('#ac-statusbar-wrapper, #ac-content, .minimal-container, .panel-overlay, .nsfw-overlay, .settings-overlay');
+}
+
 /** 安装全局 `tt-blob://` 图片自动解析观察器（幂等），让所有同步渲染模板里的 `<img>` 自动显示 TT Blob。 */
 export function installTtBlobImageObserver(root?: Document | HTMLElement): () => void {
   if (typeof window === 'undefined' || typeof document === 'undefined' || typeof MutationObserver === 'undefined') {
+    return () => {};
+  }
+  // 原版网页 SillyTavern（非 TauriTavern）不挂载全局 MutationObserver，避免 AI 流式输出期无效扫描
+  if (!root && !isTauriTavernStoreAvailable()) {
     return () => {};
   }
   const target = root || document.body || document.documentElement;
@@ -145,7 +185,12 @@ export function installTtBlobImageObserver(root?: Document | HTMLElement): () =>
           hydrateTtBlobImageElement(m.target);
         }
       } else if (m.type === 'childList') {
-        m.addedNodes.forEach((n) => hydrateTtBlobImagesInNode(n));
+        const streamingChat = isInsideStreamingChat(m.target);
+        m.addedNodes.forEach((n) => {
+          if (!(n instanceof Element)) return;
+          if (streamingChat && !(n instanceof HTMLImageElement)) return;
+          hydrateTtBlobImagesInNode(n);
+        });
       }
     }
   });

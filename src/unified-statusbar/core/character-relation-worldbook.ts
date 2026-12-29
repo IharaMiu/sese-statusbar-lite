@@ -7,7 +7,7 @@ import { sameStringArray } from './type-guards';
 import { STANDARD_RECURSION } from './constants';
 import { fnv1a36 } from './stable-hash';
 import { getConfig } from './config-store';
-import { getCellByHeader, getSheetByName } from './data-manager';
+import { getSheetByName } from './data-manager';
 import { dedupeCharacterRelations, parseCharacterRelationRows, characterRelationSignature, type CharacterRelation } from './character-relation-model';
 import { dsCachePos, registerManagedWbEntry, type WbPosSpec } from './wb-position';
 import { hasWorldbookProjectionDispatcher, requestWorldbookProjection } from './worldbook-projection-events';
@@ -23,13 +23,9 @@ export function isCharacterRelationWorldbookEnabled(): boolean {
 }
 
 /** 读「人物关系表」当前数据行（表缺失/未修复 → 空数组）。
- *  与主角的成对关系不入本表投影：主角关系随角色表「对主角态度」列走角色表条目（8005），
- *  表内遗留的主角对在此剔除（旧存档自愈，随 reconcile 收敛掉对应条目）。 */
+ *  保留表内记录的含主角关系行，使「相互看法/起因备注」等细节可随关系条目注入世界书。 */
 export function readCharacterRelations(): CharacterRelation[] {
-  const rows = parseCharacterRelationRows(getSheetByName(CHAR_RELATION_TABLE_NAME));
-  const protagonist = String(getCellByHeader('主角信息表', 1, '姓名') || '').trim();
-  if (!protagonist) return rows;
-  return rows.filter(relation => relation.charA !== protagonist && relation.charB !== protagonist);
+  return parseCharacterRelationRows(getSheetByName(CHAR_RELATION_TABLE_NAME));
 }
 
 /** 无序对稳定短哈希：A×B 与 B×A 同名（FNV-1a 32 位 base36，循环走 stable-hash 单源 U46）。 */
@@ -163,8 +159,7 @@ export function syncCharacterRelationWorldbook(): void {
     }
     return;
   }
-  const protagonist = String(getCellByHeader('主角信息表', 1, '姓名') || '').trim();
-  const signature = characterRelationSignature(getSheetByName(CHAR_RELATION_TABLE_NAME), protagonist);
+  const signature = characterRelationSignature(getSheetByName(CHAR_RELATION_TABLE_NAME));
   if (signature === _lastSignature) return;
   _lastSignature = signature;
   requestWorldbookProjection('char-relations', 'data-change');

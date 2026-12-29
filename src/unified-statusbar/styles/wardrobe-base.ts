@@ -27,7 +27,7 @@ export const WARDROBE_BASE_CSS = `
 .wardrobe-theme-bridge{--wr-accent:#2d6074;--wr-bg:#eef4f5;--wr-panel:#f9fcfc;--wr-line:#afc6ca}
 .wardrobe-theme-ios{--wr-accent:#007aff;--wr-bg:#f2f2f7;--wr-panel:#ffffff;--wr-line:rgba(60,60,67,.12);--wr-text:#1c1c1e;--wr-muted:rgba(60,60,67,.62);--wr-accent-soft:rgba(0,122,255,.1)}
 .panel-overlay.dark .wardrobe-theme-ios,
-body.dark-mode .wardrobe-theme-ios{
+body[data-ub-dark="1"].dark-mode .wardrobe-theme-ios{
   --wr-accent:#0a84ff;--wr-bg:#000;--wr-panel:#1c1c1e;--wr-text:#f2f2f7;
   --wr-muted:rgba(235,235,245,.62);--wr-line:rgba(235,235,245,.12);--wr-accent-soft:rgba(10,132,255,.16);
 }
@@ -40,7 +40,7 @@ body.dark-mode .wardrobe-theme-ios{
   background:#c34b4b;color:#fff;font:700 10px/1 sans-serif
 }
 .panel-overlay.dark .wardrobe-window,
-body.dark-mode .wardrobe-window{
+body[data-ub-dark="1"].dark-mode .wardrobe-window{
   --wr-bg:#191817;--wr-panel:#242220;--wr-text:#f1ece7;--wr-muted:#b3aaa1;
   --wr-line:#494541;--wr-accent:#d49a72;--wr-accent-soft:rgba(212,154,114,.14);
 }

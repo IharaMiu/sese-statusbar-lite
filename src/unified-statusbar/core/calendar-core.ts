@@ -7,6 +7,11 @@ import { deleteStoryFeature, getCurrentStoryChatKey, hasStoryFeature, readStoryF
 import { dsCachePos, registerManagedWbEntry } from './wb-position';
 import { hasWorldbookProjectionDispatcher, requestWorldbookProjection } from './worldbook-projection-events';
 import { buildTodayBirthdayLine, collectCharacterBirthdays } from './birthday';
+import {
+  CALENDAR_HOLIDAYS_STORY_KEY,
+  buildTodayHolidayLine,
+  buildUpcomingHolidaysLine,
+} from './calendar-holidays';
 import { wbEntryName, wbEntryIndexByName } from './worldbook-entry';
 import type { WeatherCategory } from './constants';
 
@@ -312,6 +317,8 @@ function buildTodayProjectionContent(data: CalendarStoryData, todayKey: string |
     const birthdayLine = buildTodayBirthdayLine(todayKey);
     if (birthdayLine) lines.push(birthdayLine);
   }
+  const holidayLine = buildTodayHolidayLine(todayKey);
+  if (holidayLine) lines.push(holidayLine);
   const eventHeading = '今日事件：（不要默认主角知道相关事件，除非主角已得知相关消息。事件会在主角和世界互动时自然获得相关情报）';
 
   if (todayEvents.length > 0) {
@@ -324,14 +331,19 @@ function buildTodayProjectionContent(data: CalendarStoryData, todayKey: string |
 }
 
 function buildFutureProjectionContent(data: CalendarWBData, todayKey: string | null): string {
-  if (!data.calendar) return '';
-  const events = parseCalendarYaml(data.calendar).filter(event => event.type !== 'memo');
-  // 缺少剧情日期时保留全部事件，避免因日期表暂时不可用而让提示词静默丢失。
-  const futureEvents = todayKey
-    ? events.filter(event => compareDateKey(normalizeEventDate(event), todayKey) > 0)
-    : events;
-  const calendar = rebuildEventsYaml(futureEvents);
-  return calendar ? '后面一段时间的事件：\n<calendar>\n' + calendar + '\n</calendar>' : '';
+  const parts: string[] = [];
+  const upcomingHolidayLine = buildUpcomingHolidaysLine(todayKey, undefined, 7);
+  if (upcomingHolidayLine) parts.push(upcomingHolidayLine);
+  if (data.calendar) {
+    const events = parseCalendarYaml(data.calendar).filter(event => event.type !== 'memo');
+    // 缺少剧情日期时保留全部事件，避免因日期表暂时不可用而让提示词静默丢失。
+    const futureEvents = todayKey
+      ? events.filter(event => compareDateKey(normalizeEventDate(event), todayKey) > 0)
+      : events;
+    const calendar = rebuildEventsYaml(futureEvents);
+    if (calendar) parts.push('后面一段时间的事件：\n<calendar>\n' + calendar + '\n</calendar>');
+  }
+  return parts.join('\n\n');
 }
 
 function projectionEntryMatches(current: any, target: any): boolean {
@@ -378,7 +390,7 @@ export function reconcileCalendarWorldbookEntries(entries: any[], input?: Calend
 let _lastCalendarProjSig: string | null = null;
 
 function computeCalendarProjectionSignature(): string {
-  const ambient = `${getTodayDateKey() ?? 'none'}|${getConfig().calendarEnabled !== false}|${getConfig().calendarBirthdayEnabled !== false}|${JSON.stringify(collectCharacterBirthdays())}`;
+  const ambient = `${getTodayDateKey() ?? 'none'}|${getConfig().calendarEnabled !== false}|${getConfig().calendarBirthdayEnabled !== false}|${JSON.stringify(collectCharacterBirthdays())}|${JSON.stringify(readStoryFeature(CALENDAR_HOLIDAYS_STORY_KEY, null))}`;
   const calendarContent = JSON.stringify(readStoryFeature(CALENDAR_STORY_KEY, null));
   return `${getCurrentStoryChatKey()}|${calendarContent}|${ambient}`;
 }

@@ -2,6 +2,7 @@ import { padNumber } from './number';
 import { triggerBlobDownload } from './zip-store';
 import type { StyleType } from './constants';
 import { escapeHtml } from './html-escape';
+import { isTtBlobImagePath, resolveDisplayImageUrl } from './image-storage';
 
 export type ArchiveKind = 'investigation' | 'interview';
 export type ArchiveExportFormat = 'html' | 'png';
@@ -152,7 +153,7 @@ function normalizeArchiveCss(css: string): string {
       const value = resource.trim();
       return /^(?:data:|#)/i.test(value) ? match : 'none';
     })
-    .replace(/body\.dark-mode/g, '.archive-export-root.dark-mode');
+    .replace(/body(?:\[data-ub-dark="1"\])?\.dark-mode/g, '.archive-export-root.dark-mode');
 }
 
 export function sanitizeArchiveMarkup(html: string): string {
@@ -275,15 +276,21 @@ function avatarFallbackLabel(image: HTMLImageElement, request: ArchiveExportRequ
 }
 
 async function prepareOneImage(image: HTMLImageElement, request: ArchiveExportRequest): Promise<boolean> {
-  const source = image.currentSrc || image.src || image.getAttribute('src') || '';
-  if (source.startsWith('data:')) return false;
+  const dataBlobSrc = image.getAttribute('data-tt-blob-src') || '';
+  const rawSource = image.currentSrc || image.src || image.getAttribute('src') || '';
+  const candidate = isTtBlobImagePath(dataBlobSrc) ? dataBlobSrc : rawSource;
+  if (candidate.startsWith('data:')) return false;
   try {
-    if (!source) throw new ArchiveExportError('image', '图片地址为空');
-    image.src = await fetchImageAsDataUrl(source);
+    if (!candidate) throw new ArchiveExportError('image', '图片地址为空');
+    const resolved = isTtBlobImagePath(candidate) ? await resolveDisplayImageUrl(candidate) : candidate;
+    if (!resolved) throw new ArchiveExportError('image', 'TT Blob 图片解析失败');
+    image.src = await fetchImageAsDataUrl(resolved);
+    image.removeAttribute('data-tt-blob-src');
     return false;
   } catch {
     image.src = createInitialAvatarDataUrl(avatarFallbackLabel(image, request));
     image.removeAttribute('srcset');
+    image.removeAttribute('data-tt-blob-src');
     return true;
   }
 }
@@ -326,7 +333,7 @@ async function prepareArchiveHtmlAvatarThumbnails(snapshot: ArchiveSnapshot): Pr
 
 export async function prepareArchiveAssets(snapshot: ArchiveSnapshot): Promise<number> {
   await waitForFonts();
-  const images = Array.from(snapshot.root.querySelectorAll<HTMLImageElement>('img'));
+  const images = Array.from(snapshot.content.querySelectorAll<HTMLImageElement>('img'));
   let nextIndex = 0;
   let replacedImageCount = 0;
   const workers = Array.from({ length: Math.min(ARCHIVE_IMAGE_CONCURRENCY, images.length) }, async () => {

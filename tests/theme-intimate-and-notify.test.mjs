@@ -231,3 +231,29 @@ test('real bundle cycles cleanly through all styles including minimal and back w
     win.close();
   }
 });
+
+test('sweet and bridge CSS do not bind theme dark variables to host body.dark-mode', () => {
+  const sweetCss = fs.readFileSync(path.join(rootDir, 'dist/themes/sweet.css'), 'utf8');
+  const bridgeCss = fs.readFileSync(path.join(rootDir, 'dist/themes/bridge.css'), 'utf8');
+
+  assert.doesNotMatch(sweetCss, /body\.dark-mode\s*\{[^}]*--sweet-(?:bg|card|text|border)/);
+  assert.match(sweetCss, /\.statusbar-wrapper\.style-sweet\.dark/);
+  assert.match(sweetCss, /#ac-content\.dark/);
+  assert.match(sweetCss, /\.panel-overlay\.dark/);
+
+  assert.doesNotMatch(bridgeCss, /body\.dark-mode[\s,]*[^{]*\{[^}]*--bridge-(?:bg|panel|text|line)/);
+  assert.match(bridgeCss, /\.statusbar-wrapper\.style-bridge\.dark/);
+  assert.match(bridgeCss, /#ac-content\.dark/);
+  assert.match(bridgeCss, /\.panel-overlay\.dark/);
+});
+
+test('character relation graph preserves protagonist edges, infers natural language attitude, and uses tt-blob safe avatars', () => {
+  const relModel = fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/core/character-relation-model.ts'), 'utf8');
+  assert.doesNotMatch(relModel, /\.filter\(relation => !protagonistName \|\| \(relation\.charA !== protagonistName && relation\.charB !== protagonistName\)\)/);
+  assert.match(relModel, /function inferProtagonistRelationLabel/);
+
+  const relPopup = fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/renderers/character-relation-graph-popup.ts'), 'utf8');
+  assert.match(relPopup, /resolveDisplayImageUrl/);
+  assert.match(relPopup, /buildDisplayImageSrcAttrs/);
+  assert.match(relPopup, /getCachedDisplayImageUrl/);
+});

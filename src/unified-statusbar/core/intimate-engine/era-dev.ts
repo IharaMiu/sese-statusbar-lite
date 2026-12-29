@@ -9,11 +9,14 @@ import type {
   EraDevState,
   FemalePhysState,
   FirstTimeEntry,
+  IntimateCharacterBundle,
   LoveStage,
   LustStage,
+  ManualCharacterEditDraft,
   PartnerRecord,
   ZoneKey,
 } from './types';
+import { resizeWombPool } from './gestation';
 
 export const ZONE_KEYS: readonly ZoneKey[] = ['M', 'B', 'C', 'V', 'A'];
 
@@ -155,15 +158,18 @@ const ACTION_TO_ZONE: Record<string, ZoneKey[]> = {
   接吻: ['M'],
   口交: ['M'],
   清洁: ['M'],
+  口部清洁: ['M'],
   精饮: ['M'],
   胸抚: ['B'],
   乳交: ['B'],
   阴蒂: ['C'],
   自慰: ['C'],
   阴道: ['V'],
+  阴道续: ['V'],
   子宫口: ['V'],
   子宫高潮: ['V'],
   后庭: ['A'],
+  后庭续: ['A'],
   肛射: ['A'],
   手淫: [],
   足交: [],
@@ -175,7 +181,7 @@ const ACTION_TO_ZONE: Record<string, ZoneKey[]> = {
 /** 结算一轮亲密动作，累加五部位经验、宫口开发、精液中毒、肉体印记覆盖度 */
 export function applyIntimacyActions(
   dev: EraDevState,
-  actions: Array<{ action: string; count: number; partner: string }>,
+  actions: Array<{ action: string; count: number; partner: string; ongoing?: boolean }>,
   day: number,
   speedMode: DevSpeedMode = 'standard',
   phys?: FemalePhysState,
@@ -184,18 +190,24 @@ export function applyIntimacyActions(
   const speed = DEV_SPEED_MODES[speedMode] || DEV_SPEED_MODES.standard;
   const bondBonus = phys && phys.markStyle === 'bond' ? 1 + phys.markLevel * 0.12 : 1.0;
   const mult = speed.expMult * bondBonus;
-  dev.counts.sexTurns += 1;
+  const hasNewTurnAction = actions.some(a => !a.ongoing);
+  if (hasNewTurnAction) dev.counts.sexTurns += 1;
 
   for (const act of actions) {
     const count = Math.max(1, Math.min(20, Math.floor(act.count || 1)));
     const partner = ensurePartner(dev, act.partner || '主角');
-    partner.turns += 1;
+    if (!act.ongoing) partner.turns += 1;
     partner.lastDay = day;
 
     if (act.action === '绝顶' || act.action === '子宫高潮' || act.action === '潮喷') {
       dev.counts.orgasms += count;
-      for (const zKey of ZONE_KEYS) {
-        if (dev.zones[zKey].count > 0) dev.zones[zKey].orgasms += Math.max(1, Math.floor(count / 2));
+      const activeZones = ZONE_KEYS.filter(zKey => dev.zones[zKey].count > 0);
+      if (activeZones.length > 0) {
+        const each = Math.floor(count / activeZones.length);
+        const rem = count % activeZones.length;
+        activeZones.forEach((zKey, idx) => {
+          dev.zones[zKey].orgasms += each + (idx < rem ? 1 : 0);
+        });
       }
       if (act.action === '子宫高潮') {
         dev.wombDev.orgasms += count;
@@ -240,6 +252,129 @@ export function recordFirstTime(dev: EraDevState, entry: FirstTimeEntry): boolea
   if (dev.firstTimes.some(f => f.slot === entry.slot)) return false;
   dev.firstTimes.push(entry);
   return true;
+}
+
+/** 玩家手动编辑角色生理与开发档案（确保等级门槛、精液池、统计口径自洽不回弹） */
+export function applyManualCharacterEdits(
+  bundle: IntimateCharacterBundle,
+  day: number,
+  draft: ManualCharacterEditDraft,
+  speedMode: DevSpeedMode = 'standard',
+): void {
+  const phys = bundle.phys;
+  const dev = bundle.dev;
+  const speed = DEV_SPEED_MODES[speedMode] || DEV_SPEED_MODES.standard;
+
+  // 1. 生理模式切换与日期反算
+  if (draft.physMode === 'pregnant') {
+    const week = Math.max(1, Math.min(40, Math.floor(draft.pregWeek || 1)));
+    const lmpDay = day - (week - 1) * 7;
+    const father = (draft.pregFather || phys.pregnancy?.father || '主角').trim() || '主角';
+    phys.pregnancy = {
+      conceivedDay: Math.min(day, lmpDay + 14),
+      lmpDay,
+      dueDay: lmpDay + 280,
+      father,
+      awareness: draft.pregAwareness || phys.pregnancy?.awareness || 'unaware',
+      twins: draft.pregTwins === true,
+    };
+    phys.postpartum = null;
+  } else if (draft.physMode === 'postpartum') {
+    const ppDays = Math.max(1, Math.min(56, Math.floor(draft.postpartumDays || 1)));
+    const outcome = draft.postpartumOutcome || '分娩';
+    const children = Math.max(0, Math.min(4, Math.floor(draft.postpartumChildren ?? (outcome === '妊娠中止' ? 0 : 1))));
+    const father = (draft.postpartumFather || phys.postpartum?.father || '主角').trim() || '主角';
+    phys.postpartum = {
+      endedDay: day - (ppDays - 1),
+      outcome,
+      children,
+      father,
+    };
+    phys.pregnancy = null;
+  } else {
+    const cDay = Math.max(1, Math.min(28, Math.floor(draft.cycleDay || 1)));
+    phys.cycleAnchorDay = day - (cDay - 1);
+    phys.pregnancy = null;
+    phys.postpartum = null;
+  }
+
+  // 2. 生理参数与加成
+  phys.trait = draft.trait;
+  phys.pillShiftDays = Math.max(0, Math.min(14, Math.floor(draft.pillShiftDays || 0)));
+  phys.protectionActive = draft.protectionActive === true;
+  phys.cervixState = draft.cervixState;
+  phys.cervixOverrideUntilDay = draft.cervixState === 'descended' ? day + 2 : null;
+  phys.ovulationInducerUntilDay = draft.ovulationInducer ? day + 3 : null;
+  phys.dualOvulation = draft.ovulationInducer && draft.dualOvulation === true;
+  phys.implantationBoostUntilDay = draft.implantationBoost ? day + 7 : null;
+  phys.markStyle = draft.markStyle;
+  phys.markLevel = draft.markStyle === 'none'
+    ? 0
+    : Math.max(0, Math.min(5, Math.floor(draft.markLevel || 0)));
+
+  // 3. 精液池等比缩放
+  if (typeof draft.wombMl === 'number' && Number.isFinite(draft.wombMl)) {
+    resizeWombPool(phys, day, draft.wombMl, draft.wombSource);
+  }
+
+  // 4. era 开发档案（等级门槛对齐，防止 recomputeDevLevels 回弹）
+  if (draft.dev) {
+    const dEdit = draft.dev;
+    let totalZoneOrgasms = 0;
+    for (const k of ZONE_KEYS) {
+      const target = dEdit.zones[k];
+      if (!target) continue;
+      const lvl = Math.max(0, Math.min(5, Math.floor(target.level || 0)));
+      const minExp = lvl === 0 ? 0 : Math.max(1, Math.ceil(EXP_THRESHOLDS[lvl] * speed.reqMult));
+      const nextExp = lvl < 5 ? Math.max(1, Math.ceil(EXP_THRESHOLDS[lvl + 1] * speed.reqMult)) : Infinity;
+      const minOrg = lvl === 0 ? 0 : Math.max(0, Math.ceil(ORGASM_GATES[lvl] * speed.reqMult));
+      const cur = dev.zones[k];
+      if (cur.exp < minExp) cur.exp = minExp;
+      else if (cur.exp >= nextExp) cur.exp = Math.max(minExp, Number((nextExp - 0.1).toFixed(1)));
+      cur.orgasms = Math.max(minOrg, Math.max(0, Math.floor(target.orgasms ?? cur.orgasms)));
+      cur.level = lvl;
+      totalZoneOrgasms += cur.orgasms;
+    }
+
+    const wLvl = Math.max(0, Math.min(3, Math.floor(dEdit.wombDevLevel || 0)));
+    const wMin = wLvl === 0 ? 0 : Math.max(1, Math.ceil(WOMB_DEV_THRESHOLDS[wLvl] * speed.reqMult));
+    const wNext = wLvl < 3 ? Math.max(1, Math.ceil(WOMB_DEV_THRESHOLDS[wLvl + 1] * speed.reqMult)) : Infinity;
+    if (dev.wombDev.exp < wMin) dev.wombDev.exp = wMin;
+    else if (dev.wombDev.exp >= wNext) dev.wombDev.exp = Math.max(wMin, Number((wNext - 0.1).toFixed(1)));
+    dev.wombDev.level = wLvl;
+
+    const aLvl = Math.max(0, Math.min(5, Math.floor(dEdit.semenAddictLevel || 0)));
+    const aMin = aLvl === 0 ? 0 : Math.max(1, Math.ceil(SEMEN_ADDICT_THRESHOLDS[aLvl] * speed.reqMult));
+    const aNext = aLvl < 5 ? Math.max(1, Math.ceil(SEMEN_ADDICT_THRESHOLDS[aLvl + 1] * speed.reqMult)) : Infinity;
+    if (dev.semenAddictExp < aMin) dev.semenAddictExp = aMin;
+    else if (dev.semenAddictExp >= aNext) dev.semenAddictExp = Math.max(aMin, Number((aNext - 0.1).toFixed(1)));
+    dev.semenAddictLevel = aLvl;
+
+    dev.loveLevel = Math.max(0, Math.min(3, Math.floor(dEdit.loveLevel || 0)));
+    const explicitLust = Math.max(0, Math.min(3, Math.floor(dEdit.lustLevel || 0)));
+    dev.resentment = Math.max(0, Math.min(3, Math.floor(dEdit.resentment || 0)));
+    dev.defense = dEdit.defense;
+    dev.shy = dEdit.shy === true;
+    dev.sensoryResist = dEdit.sensoryResist === true;
+    dev.innateTraits = dEdit.innateTraits.map(s => s.trim()).filter(Boolean);
+
+    dev.counts.sexTurns = Math.max(0, Math.floor(dEdit.counts.sexTurns || 0));
+    dev.counts.creampies = Math.max(0, Math.floor(dEdit.counts.creampies || 0));
+    dev.counts.drinks = Math.max(0, Math.floor(dEdit.counts.drinks || 0));
+    dev.counts.orgasms = Math.max(totalZoneOrgasms, Math.max(0, Math.floor(dEdit.counts.orgasms || 0)));
+
+    dev.firstTimes = dEdit.firstTimes
+      .filter(f => f.partner.trim() || f.note.trim())
+      .map(f => ({
+        slot: f.slot,
+        partner: f.partner.trim() || '主角',
+        note: f.note.trim(),
+        day,
+      }));
+
+    recomputeDevLevels(dev, speedMode);
+    dev.lustLevel = explicitLust;
+  }
 }
 
 /** 三段肉体印记覆盖提示词 */

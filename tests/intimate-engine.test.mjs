@@ -138,15 +138,25 @@ test('womb-art 在真实 FemalePhysState 上正常解析贴图键、精液池留
   assert.equal(k1.tattooKey, 'daraku');
   assert.equal(t1.lastSource, '主角');
   assert.ok(t1.fillPercent > 0);
+  assert.equal(k1.subframeKey, 'manga_ovul_sperm', '排卵期且有精液留存时应叠加游动围卵子图');
 
-  // 妊娠状态
+  // 满溢 100%+ 应使用 manga_burst
+  gestation.recordCreampie(phys, 10, { source: '主角', explicitMl: 6.5 });
+  const kBurst = wombArt.resolveWombArtKeys(bundle, 10, 6);
+  assert.equal(kBurst.cutawayKey, 'manga_burst');
+
+  // 妊娠状态：0..6 天为 manga_fertilizing，第 7 天起为 manga_implanted
   gestation.rollFertilization(phys, 10, 'erotic', () => 0.01);
   assert.ok(phys.pregnancy);
   const k2 = wombArt.resolveWombArtKeys(bundle, 12);
   const t2 = wombArt.buildWombStageTelemetry(bundle, 12);
-  assert.equal(k2.cutawayKey, 'manga_implanted');
+  assert.equal(k2.cutawayKey, 'manga_fertilizing');
+  assert.equal(k2.subframeKey, null);
   assert.equal(t2.stamp, '已受精♥');
   assert.ok(t2.commentary.includes('受精卵'));
+
+  const k3 = wombArt.resolveWombArtKeys(bundle, 18);
+  assert.equal(k3.cutawayKey, 'manga_implanted');
 });
 
 test('explicitMl 支持直写毫升数不缩水，并支持 100ml / 6ml 容量基准切换', () => {
@@ -165,4 +175,143 @@ test('explicitMl 支持直写毫升数不缩水，并支持 100ml / 6ml 容量�
   const t6 = wombArt.buildWombStageTelemetry({ phys, dev }, 10, 6);
   assert.equal(t100.fillPercent, 120);
   assert.equal(t6.fillPercent, 2000);
+});
+
+test('v2.14.0 resizeWombPool 保留原日期与来源等比缩放，并精确计算 maxRemainDays', () => {
+  const phys = gestation.createFemalePhysState('莉莉娅', 10, { cycleAnchorOffset: 15 });
+  phys.deposits.push({ day: 8, volumeMl: 4, thick: false, source: '甲' });
+  phys.deposits.push({ day: 10, volumeMl: 6, thick: true, source: '乙' });
+
+  const before = gestation.summarizeWomb(phys, 10);
+  assert.ok(before.maxRemainDays >= 3 && before.maxRemainDays <= 5);
+  assert.equal(before.totalVolumeMl, 7.12);
+
+  // 下调至 3.6ml：应保留两条记录的原始 day 与 source
+  gestation.resizeWombPool(phys, 10, 3.6, '手动补记');
+  assert.equal(phys.deposits.length, 2);
+  assert.equal(phys.deposits[0].day, 8);
+  assert.equal(phys.deposits[0].source, '甲');
+  assert.equal(phys.deposits[1].day, 10);
+  assert.equal(phys.deposits[1].source, '乙');
+  const scaled = gestation.summarizeWomb(phys, 10);
+  assert.ok(Math.abs(scaled.totalVolumeMl - 3.6) <= 0.15, `expected ~3.6, got ${scaled.totalVolumeMl}`);
+
+  // 上调至 6.0ml：仅差额记为当日手动补记
+  gestation.resizeWombPool(phys, 10, 6.0, '补记来源');
+  assert.equal(phys.deposits.length, 3);
+  assert.equal(phys.deposits[2].source, '补记来源');
+  assert.equal(phys.deposits[2].day, 10);
+
+  // 设 0：清空
+  gestation.resizeWombPool(phys, 10, 0);
+  assert.equal(phys.deposits.length, 0);
+  assert.equal(gestation.summarizeWomb(phys, 10).maxRemainDays, 0);
+});
+
+test('v2.14.0 解析器支持宫腔排出/排出顺序、否定词过滤、口部清洁与阴道续/后庭续', () => {
+  const evt = parser.parseMonitorEventsText(
+    '宫腔排出=大量; 排出顺序=先排出; 用药=未服用紧急避孕药,排卵诱发剂; 加成=紧急避孕药; 情景=非强迫,合意; 亲密=没有口交,清洗,口部清洁,阴道续,后庭续'
+  );
+  assert.deepEqual(evt.wombDrain, { label: '大量', rate: 0.2, before: true });
+  assert.equal(evt.drugs.includes('未服用紧急避孕药'), false);
+  assert.equal(evt.drugs.includes('排卵诱发剂'), true);
+  assert.equal(evt.drugs.includes('紧急避孕药'), true);
+  assert.equal(evt.scenes.some(s => s.includes('强迫')), false);
+  assert.equal(evt.scenes.includes('合意'), true);
+  assert.deepEqual(evt.actions.map(a => a.action), ['口部清洁', '阴道续', '后庭续']);
+  assert.equal(evt.actions[1].ongoing, true);
+  assert.equal(evt.actions[2].ongoing, true);
+
+  // 仅 ongoing 动作不递增 sexTurns
+  const dev = era.createEraDevState('莉莉娅');
+  era.applyIntimacyActions(dev, [{ action: '阴道续', count: 1, partner: '伊原', ongoing: true }], 10);
+  assert.equal(dev.counts.sexTurns, 0);
+  assert.equal(dev.zones.V.count, 1);
+});
+
+test('applyManualCharacterEdits 可编辑生理模式、精液池、五部位等级、统计与初体验铭牌', () => {
+  const phys = gestation.createFemalePhysState('莉莉娅', 20, { cycleAnchorOffset: 5 });
+  const dev = era.createEraDevState('莉莉娅');
+  const bundle = { phys, dev };
+
+  era.applyManualCharacterEdits(bundle, 20, {
+    physMode: 'pregnant',
+    pregWeek: 12,
+    pregFather: '伊原',
+    pregAwareness: 'confirmed',
+    pregTwins: true,
+    trait: '易孕',
+    pillShiftDays: 3,
+    protectionActive: false,
+    cervixState: 'descended',
+    ovulationInducer: true,
+    dualOvulation: true,
+    implantationBoost: true,
+    markStyle: 'bloom',
+    markLevel: 3,
+    wombMl: 8.5,
+    wombSource: '伊原',
+    dev: {
+      zones: {
+        M: { level: 2, orgasms: 3 },
+        B: { level: 3, orgasms: 5 },
+        C: { level: 1, orgasms: 1 },
+        V: { level: 4, orgasms: 8 },
+        A: { level: 0, orgasms: 0 },
+      },
+      wombDevLevel: 2,
+      semenAddictLevel: 3,
+      loveLevel: 3,
+      lustLevel: 2,
+      resentment: 1,
+      defense: 'low',
+      shy: true,
+      sensoryResist: false,
+      innateTraits: ['容易湿', '潮喷'],
+      counts: { sexTurns: 15, creampies: 9, drinks: 4, orgasms: 10 },
+      firstTimes: [
+        { slot: '初夜', partner: '伊原', note: '夏夜海边' },
+        { slot: '初吻', partner: '', note: '' },
+      ],
+    },
+  });
+
+  assert.ok(phys.pregnancy);
+  assert.equal(phys.pregnancy.father, '伊原');
+  assert.equal(phys.pregnancy.awareness, 'confirmed');
+  assert.equal(phys.pregnancy.twins, true);
+  assert.equal(gestation.getPregnancyStageInfo(phys, 20).week, 12);
+  assert.equal(phys.markStyle, 'bloom');
+  assert.equal(phys.markLevel, 3);
+  assert.equal(gestation.summarizeWomb(phys, 20).totalVolumeMl, 8.5);
+  assert.equal(dev.zones.V.level, 4);
+  assert.equal(dev.wombDev.level, 2);
+  assert.equal(dev.semenAddictLevel, 3);
+  assert.equal(dev.loveLevel, 3);
+  assert.equal(dev.lustLevel, 2);
+  assert.equal(dev.counts.orgasms, 17, '总绝顶数应至少等于五部位绝顶之和');
+  assert.equal(dev.firstTimes.length, 1);
+  assert.equal(dev.firstTimes[0].slot, '初夜');
+  assert.equal(dev.firstTimes[0].partner, '伊原');
+
+  // 切回正常周期第 15 天
+  era.applyManualCharacterEdits(bundle, 20, {
+    physMode: 'cycle',
+    cycleDay: 15,
+    trait: '普通',
+    pillShiftDays: 0,
+    protectionActive: false,
+    cervixState: 'closed',
+    ovulationInducer: false,
+    dualOvulation: false,
+    implantationBoost: false,
+    markStyle: 'none',
+    markLevel: 5,
+    wombMl: 0,
+  });
+  assert.equal(phys.pregnancy, null);
+  assert.equal(phys.postpartum, null);
+  assert.equal(gestation.getCycleInfo(phys, 20).cycleDay, 15);
+  assert.equal(phys.markLevel, 0);
+  assert.equal(phys.deposits.length, 0);
 });

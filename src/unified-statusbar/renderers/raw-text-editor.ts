@@ -57,12 +57,12 @@ const URE_CSS = `<style>
 .ure-ios{--ure-bg:#f2f2f7;--ure-card:#ffffff;--ure-text:#1c1c1e;--ure-muted:rgba(60,60,67,.62);--ure-line:rgba(60,60,67,.12);--ure-accent:#007aff;--ure-accent-on:#fff;--ure-font:var(--ios-font,-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei UI',sans-serif);--ure-radius:18px}
 
 /* === 深色模式：sweet/xianxia/minimal 浅色对话框 --ure-* 翻深 === */
-.panel-overlay.dark .ure-sweet,body.dark-mode .ure-sweet{--ure-bg:var(--sweet-bg,#241c28);--ure-card:var(--sweet-card,#2a1c2a);--ure-text:var(--sweet-text,#e8d8e0);--ure-muted:var(--sweet-text-soft,#b898a0);--ure-line:var(--sweet-border,#3a2a38)}
-.panel-overlay.dark .ure-xianxia,body.dark-mode .ure-xianxia{--ure-bg:#19241e;--ure-card:#1f2e26;--ure-text:#cfe8df;--ure-muted:#8aa89e;--ure-line:#2a4038}
-.panel-overlay.dark .ure-minimal,body.dark-mode .ure-minimal{--ure-bg:#1a1a1a;--ure-card:#222;--ure-text:#f0f0f0;--ure-muted:#999;--ure-line:#444}
-.panel-overlay.dark .ure-ancient,body.dark-mode .ure-ancient{--ure-bg:#181515;--ure-card:#241f20;--ure-text:#f0e7e4;--ure-muted:#b29fa0;--ure-line:#514344}
-.panel-overlay.dark .ure-flirtatious,body.dark-mode .ure-flirtatious{--ure-bg:#181515;--ure-card:#241f20;--ure-text:#f0e7e4;--ure-muted:#b29fa0;--ure-line:#514344}
-.panel-overlay.dark .ure-ios,body.dark-mode .ure-ios{--ure-bg:#1c1c1e;--ure-card:#2c2c2e;--ure-text:#f2f2f7;--ure-muted:rgba(235,235,245,.62);--ure-line:rgba(235,235,245,.12);--ure-accent:#0a84ff}
+.panel-overlay.dark .ure-sweet,body[data-ub-dark="1"].dark-mode .ure-sweet{--ure-bg:var(--sweet-bg,#241c28);--ure-card:var(--sweet-card,#2a1c2a);--ure-text:var(--sweet-text,#e8d8e0);--ure-muted:var(--sweet-text-soft,#b898a0);--ure-line:var(--sweet-border,#3a2a38)}
+.panel-overlay.dark .ure-xianxia,body[data-ub-dark="1"].dark-mode .ure-xianxia{--ure-bg:#19241e;--ure-card:#1f2e26;--ure-text:#cfe8df;--ure-muted:#8aa89e;--ure-line:#2a4038}
+.panel-overlay.dark .ure-minimal,body[data-ub-dark="1"].dark-mode .ure-minimal{--ure-bg:#1a1a1a;--ure-card:#222;--ure-text:#f0f0f0;--ure-muted:#999;--ure-line:#444}
+.panel-overlay.dark .ure-ancient,body[data-ub-dark="1"].dark-mode .ure-ancient{--ure-bg:#181515;--ure-card:#241f20;--ure-text:#f0e7e4;--ure-muted:#b29fa0;--ure-line:#514344}
+.panel-overlay.dark .ure-flirtatious,body[data-ub-dark="1"].dark-mode .ure-flirtatious{--ure-bg:#181515;--ure-card:#241f20;--ure-text:#f0e7e4;--ure-muted:#b29fa0;--ure-line:#514344}
+.panel-overlay.dark .ure-ios,body[data-ub-dark="1"].dark-mode .ure-ios{--ure-bg:#1c1c1e;--ure-card:#2c2c2e;--ure-text:#f2f2f7;--ure-muted:rgba(235,235,245,.62);--ure-line:rgba(235,235,245,.12);--ure-accent:#0a84ff}
 
 @media(max-width:599px){.ure-overlay{padding:0}.ure-overlay .ure-dialog{width:100%;height:100vh;height:100dvh;max-height:none;border-radius:0}.ure-textarea{min-height:56vh}}
 </style>`;

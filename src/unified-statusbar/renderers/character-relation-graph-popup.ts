@@ -5,6 +5,7 @@
 import type { StyleType } from '../core/constants';
 import { getInitials, getSheetByName } from '../core/data-manager';
 import { escapeHtml, escapeHtmlAttr } from '../core/html-escape';
+import { buildDisplayImageSrcAttrs, getCachedDisplayImageUrl, isTtBlobImagePath, resolveDisplayImageUrl } from '../core/image-storage';
 import { buildCharacterHubRoster, buildProtagonistRecord } from '../core/character-hub-model';
 import {
   dedupeCharacterRelations,
@@ -74,6 +75,28 @@ function replaceHtml(parent: Element, html: string): void {
   appendHtml(parent, html);
 }
 
+function resolveUserPersonaAvatarUrl(): string | null {
+  try {
+    const chatImgs = document.querySelectorAll<HTMLImageElement>('#chat .mes[is_user="true"] .avatar img');
+    for (let i = chatImgs.length - 1; i >= 0; i -= 1) {
+      const src = (chatImgs[i].currentSrc || chatImgs[i].getAttribute('src') || '').trim();
+      if (src) return src;
+    }
+    const personaImg = document.querySelector<HTMLImageElement>(
+      '#user_avatar_block .avatar-container.selected img, .persona_management_selected img, #persona_controls .avatar img',
+    );
+    const pSrc = (personaImg?.currentSrc || personaImg?.getAttribute('src') || '').trim();
+    if (pSrc) return pSrc;
+    const ctx = (window as any).SillyTavern?.getContext?.();
+    const ua = String(ctx?.user_avatar || ctx?.powerUserSettings?.default_persona || '').trim();
+    if (ua) {
+      if (/^(?:data:|blob:|https?:\/\/|\/|tt-blob:\/\/)/i.test(ua)) return ua;
+      return `User Avatars/${encodeURIComponent(ua)}`;
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
 export function showCharacterRelationGraphPopup(args: CharacterRelationGraphPopupArgs): void {
   const overlay = document.getElementById('panelOverlay');
   if (!overlay) return;
@@ -86,7 +109,7 @@ export function showCharacterRelationGraphPopup(args: CharacterRelationGraphPopu
   const graph = buildCharacterRelationGraph(
     relationRows,
     roster.map(r => ({ name: r.name, kind: r.kind, portraitPath: r.portraitPath, briefIntro: r.briefIntro || r.identity, attitudeCell: r.attitude })),
-    protagonist ? { name: protagonist.name } : null,
+    protagonist ? { name: protagonist.name, portraitPath: (protagonist as any).portraitPath || resolveUserPersonaAvatarUrl() } : null,
   );
   const nodeByName = new Map(graph.nodes.map(n => [n.name, n]));
   const edgeByPair = new Map(graph.edges.map(e => [pairKeyOf(e.a, e.b), e]));
@@ -228,17 +251,43 @@ export function showCharacterRelationGraphPopup(args: CharacterRelationGraphPopu
       const g = svg('g', { class: `cr-node kind-${node.kind}`, 'data-cr-node': node.name, transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})` });
       g.append(svg('circle', { class: 'cr-node-halo', r: r + 8 }));
       g.append(svg('circle', { class: 'cr-node-disc', r, fill: `hsl(${hue},48%,40%)` }));
+      const initials = svg('text', { class: 'cr-node-initials', 'text-anchor': 'middle', dy: '0.36em' });
+      initials.textContent = getInitials(node.name);
+      g.append(initials);
       if (node.portraitPath) {
-        const img = svg('image', {
-          class: 'cr-node-portrait', href: node.portraitPath,
-          x: -(r - 2), y: -(r - 2), width: (r - 2) * 2, height: (r - 2) * 2,
-          preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#crClip${i})`,
-        });
-        g.append(img);
-      } else {
-        const initials = svg('text', { class: 'cr-node-initials', 'text-anchor': 'middle', dy: '0.36em' });
-        initials.textContent = getInitials(node.name);
-        g.append(initials);
+        const mountSvgPortrait = (url: string): void => {
+          if (!url || !g.isConnected) return;
+          const img = svg('image', {
+            class: 'cr-node-portrait',
+            href: url,
+            x: -(r - 2), y: -(r - 2), width: (r - 2) * 2, height: (r - 2) * 2,
+            preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#crClip${i})`,
+          });
+          img.addEventListener('error', () => {
+            img.style.display = 'none';
+            initials.style.display = '';
+          });
+          initials.style.display = 'none';
+          g.insertBefore(img, initials);
+        };
+        const rawPath = node.portraitPath;
+        const cached = getCachedDisplayImageUrl(rawPath);
+        if (cached) {
+          initials.style.display = 'none';
+          const img = svg('image', {
+            class: 'cr-node-portrait',
+            href: cached,
+            x: -(r - 2), y: -(r - 2), width: (r - 2) * 2, height: (r - 2) * 2,
+            preserveAspectRatio: 'xMidYMid slice', 'clip-path': `url(#crClip${i})`,
+          });
+          img.addEventListener('error', () => {
+            img.style.display = 'none';
+            initials.style.display = '';
+          });
+          g.append(img);
+        } else if (isTtBlobImagePath(rawPath)) {
+          void resolveDisplayImageUrl(rawPath).then(mountSvgPortrait);
+        }
       }
       g.append(svg('circle', { class: 'cr-node-ring', r: r + 2.5, fill: 'none', stroke: `hsl(${hue},70%,60%)` }));
       if (node.kind === 'protagonist') {
@@ -488,8 +537,11 @@ export function showCharacterRelationGraphPopup(args: CharacterRelationGraphPopu
   const avatarHtml = (name: string): string => {
     const node = nodeByName.get(name);
     const hue = charHue(name);
-    if (node?.portraitPath) return `<span class="cr-avatar" style="--hue:${hue}"><img src="${escapeHtmlAttr(node.portraitPath)}" alt=""></span>`;
-    return `<span class="cr-avatar" style="--hue:${hue}">${escapeHtml(getInitials(name))}</span>`;
+    const ini = escapeHtml(getInitials(name));
+    if (node?.portraitPath) {
+      return `<span class="cr-avatar" style="--hue:${hue}"><img ${buildDisplayImageSrcAttrs(node.portraitPath)} alt="" onerror="this.replaceWith(document.createTextNode('${escapeHtmlAttr(ini)}'))"></span>`;
+    }
+    return `<span class="cr-avatar" style="--hue:${hue}">${ini}</span>`;
   };
 
   const relationCardHtml = (name: string, partner: string, relation: CharacterRelation, category: RelationCategory): string => {

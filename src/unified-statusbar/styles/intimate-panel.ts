@@ -270,7 +270,7 @@ export const INTIMATE_PANEL_CSS = `
 }
 .ub-intimate-toolbar select,
 .ub-intimate-section select {
-  padding: 4px 10px;
+  padding: 4px 22px 4px 8px;
   border-radius: var(--ubi-radius-ctrl);
   border: 1px solid var(--ubi-border);
   background: var(--ubi-ctrl-bg);
@@ -279,6 +279,144 @@ export const INTIMATE_PANEL_CSS = `
   cursor: pointer;
   outline: none;
   transition: border-color .15s ease;
+}
+.ub-intimate-modal input[type="text"],
+.ub-intimate-modal input[type="number"] {
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: var(--ubi-radius-ctrl);
+  border: 1px solid var(--ubi-border);
+  background: var(--ubi-ctrl-bg);
+  color: var(--ubi-text);
+  font-size: 11.5px;
+  font-family: inherit;
+  box-shadow: none;
+  outline: none;
+  min-width: 0;
+  width: 100%;
+}
+.ub-intimate-modal input[type="text"]:focus,
+.ub-intimate-modal input[type="number"]:focus {
+  border-color: var(--ubi-accent);
+}
+.ub-intimate-modal input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--ubi-accent);
+}
+.ub-intimate-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ub-intimate-edit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.ub-intimate-edit-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--ubi-text-muted);
+}
+.ub-intimate-edit-row > span {
+  font-weight: 600;
+  line-height: 1.3;
+  min-height: 15px;
+  margin: 0;
+}
+.ub-intimate-edit-row select,
+.ub-intimate-edit-row input[type="text"],
+.ub-intimate-edit-row input[type="number"] {
+  width: 100%;
+  height: 30px;
+  min-height: 30px;
+  line-height: 20px;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+.ub-intimate-edit-zone select,
+.ub-intimate-edit-zone input,
+.ub-intimate-edit-first-row input {
+  height: 28px;
+  min-height: 28px;
+  margin: 0 !important;
+  box-sizing: border-box;
+}
+.ub-intimate-edit-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding-top: 2px;
+}
+.ub-intimate-edit-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--ubi-text);
+  cursor: pointer;
+}
+.ub-intimate-edit-zones {
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+}
+.ub-intimate-edit-zone {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: var(--ubi-radius-ctrl);
+  border: 1px solid var(--ubi-border);
+  background: var(--ubi-ctrl-bg);
+}
+.ub-intimate-edit-zone-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ubi-accent);
+}
+.ub-intimate-edit-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ubi-text-muted);
+}
+.ub-intimate-edit-firsts {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.ub-intimate-edit-first-row {
+  display: grid;
+  grid-template-columns: 46px 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ubi-text);
+}
+.ub-intimate-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+.ub-intimate-edit-actions button {
+  padding: 6px 16px;
+  border-radius: var(--ubi-radius-ctrl);
+  border: 1px solid var(--ubi-border);
+  background: var(--ubi-ctrl-bg);
+  color: var(--ubi-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ub-intimate-edit-actions button.ub-intimate-btn-primary {
+  border-color: var(--ubi-accent);
+  background: var(--ubi-accent-soft);
+  color: var(--ubi-accent);
 }
 .ub-intimate-toolbar select:hover,
 .ub-intimate-section select:hover,
@@ -556,8 +694,8 @@ export const INTIMATE_PANEL_CSS = `
   text-shadow: var(--ubi-sfx-shadow);
 }
 .ub-intimate-tattoo-ring {
-  width: 88px;
-  height: 88px;
+  width: 96px;
+  height: 96px;
   border-radius: 50%;
   border: 2px solid var(--ubi-stamp-border);
   background: var(--ubi-stamp-bg);
@@ -578,6 +716,27 @@ export const INTIMATE_PANEL_CSS = `
   height: 100%;
   background-repeat: no-repeat;
   background-size: 500% 200%;
+}
+.ub-intimate-subframe {
+  position: relative;
+  align-self: flex-start;
+  margin-top: 26px;
+  margin-left: 2px;
+  width: 78px;
+  height: 96px;
+  object-fit: contain;
+  transform: rotate(3deg);
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+  flex-shrink: 0;
+  z-index: 2;
+}
+@media (max-width: 540px) {
+  .ub-intimate-subframe {
+    width: 58px;
+    height: 74px;
+    margin-top: 24px;
+  }
 }
 .ub-intimate-stage-meta {
   display: flex;

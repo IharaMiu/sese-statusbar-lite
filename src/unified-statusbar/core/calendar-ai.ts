@@ -20,8 +20,16 @@ import { readStoryClockRaw,
   saveWeather,
   appendFutureEvents,
   parseCalendarYaml,
+  projectCalendarToWorldbook,
   type CalendarEvent,
 } from './calendar-core';
+import {
+  buildTodayHolidayLine,
+  buildUpcomingHolidaysLine,
+  parseHolidayAiJson,
+  saveHolidayState,
+  type CalendarHoliday,
+} from './calendar-holidays';
 
 // ═══════════════════════════════════════════════════════════════
 // 生成状态追踪
@@ -88,6 +96,13 @@ async function buildFullInstruction(): Promise<string> {
 
   const { future } = await loadCalendarData();
   const existingEvents = parseCalendarYaml(future.calendar);
+  const holidayHintParts = [
+    parsed ? buildTodayHolidayLine(parsed.dateKey) : '',
+    parsed ? buildUpcomingHolidaysLine(parsed.dateKey, undefined, 14) : '',
+  ].filter(Boolean);
+  const holidayHint = holidayHintParts.length
+    ? `\n- 近期节假日参考（编排未来事件时请贴合节日氛围，避免违和）：\n  ${holidayHintParts.join('\n  ')}`
+    : '';
 
   let memoTitles = '';
   try {
@@ -109,7 +124,7 @@ async function buildFullInstruction(): Promise<string> {
 
   const baseInstruction = `你是一个世界事件生成器。根据当前故事世界观和时代背景以及上下文，生成要求内容：
 
-- 当前时间：${timeInfo}${negYearHint}
+- 当前时间：${timeInfo}${negYearHint}${holidayHint}
 
 【生成要求】
 生成两部分内容，天气和日历事件，依次包裹在<weather>和<calendar>标签对中，天气和日历事件要求如下：
@@ -365,5 +380,111 @@ export async function performCalendarGeneration(
     generatingSet.delete(genKey);
   }
 
+  return null;
+}
+
+/**
+ * AI 一键定制本世界年度节假日表（读取角色卡世界观与上下文，生成 6~12 个每年循环的节日/节令）。
+ */
+export async function performHolidayGeneration(
+  btnElement?: HTMLButtonElement,
+): Promise<CalendarHoliday[] | null> {
+  const th = getTavernHelper();
+  const generateRaw = th?.generateRaw;
+  const toastr = getToastr();
+
+  if (!generateRaw) {
+    showEnvNotReady('节假日');
+    return null;
+  }
+
+  const apiErr = validateCustomApiConfig('calendar');
+  if (apiErr) {
+    showApiConfigError('节假日生成', apiErr);
+    return null;
+  }
+
+  const genKey = 'holiday_gen';
+  if (generatingSet.has(genKey)) {
+    toastr?.warning('正在定制本世界节假日，请稍候', '节假日');
+    return null;
+  }
+
+  const config = getConfig();
+  const contextCount = config.calendarContextCount || 10;
+  const originalDisabled = btnElement?.disabled || false;
+  if (btnElement) setButtonBusy(btnElement, true, '定制中...');
+  generatingSet.add(genKey);
+  const scope = captureChatScope('节假日');
+
+  try {
+    const currentTime = readStoryClockRaw() || '未指定';
+    let instruction = `你是一个世界观历法与节庆设计师。请根据当前角色卡、世界书与剧情背景（现代都市/中式古代/西幻奇幻/玄幻修仙/科幻/架空等），设计 6 到 12 个贴合该世界观的年度固定节假日、祭典或重要周期节点。
+
+- 当前剧情时间参考：${currentTime}
+
+【严格输出格式】
+仅输出一个包裹在 <holidays> 与 </holidays> 标签之间的 JSON 数组，禁止任何多余解释：
+<holidays>
+[
+  { "name": "节日名称", "month": 1, "day": 15, "durationDays": 1, "recurring": true, "vibe": "15-35字氛围与习俗简述" }
+]
+</holidays>
+要求：
+1. month 取 1-12，day 取 1-28/30/31，durationDays 取 1-7；
+2. 名称简洁有画面感，避免套用与世界观明显违和的现实节日；
+3. vibe 描述该节日的氛围、习俗或对角色行动的隐性影响。`;
+
+    if (typeof th.substitudeMacros === 'function') {
+      instruction = th.substitudeMacros(instruction);
+    }
+
+    const runReq = async (ctx: TextAiContext) => {
+      injectTriggerAndContext(th, {
+        triggerId: 'calendar_holiday_trigger',
+        contextId: 'calendar_holiday_context',
+        storyContext: getAiReplyContext(contextCount),
+        charNames: getRandomCharNames(),
+      });
+      return await withNativeScanWorldbook({}, () => generateRaw({
+        should_silence: true,
+        generation_id: ctx.generationId,
+        user_input: instruction,
+        ordered_prompts: [
+          ...getJailbreakHeadPrompts({ antiCliche: false }),
+          ...STANDARD_PROMPT_MIDDLE,
+          ...getJailbreakTailPrompts(),
+        ],
+        max_chat_history: STANDARD_MAX_CHAT_HISTORY,
+        custom_api: getCustomApiConfig('calendar'),
+      }));
+    };
+
+    const result = await withTextAiRetry('calendar', runReq, { feature: 'calendar' });
+    if (!scope.isCurrent()) return null;
+
+    if (typeof result === 'string') {
+      const items = parseHolidayAiJson(result);
+      if (items.length > 0) {
+        await saveHolidayState({ schema: 1, preset: 'custom', items });
+        await projectCalendarToWorldbook();
+        toastr?.success(`已定制 ${items.length} 个本世界节假日`, '节假日');
+        return items;
+      }
+      showGenOutputError('节假日', result, { level: 'warning', title: '节假日提示', suffix: '未解析到有效节日 JSON' });
+    } else {
+      showGenOutputError('节假日', result);
+    }
+  } catch (e) {
+    if (!scope.isCurrent()) return null;
+    if (isAiAbortError(e)) return null;
+    showGenCatchError('节假日', e);
+  } finally {
+    if (btnElement) {
+      setButtonBusy(btnElement, false, '');
+      btnElement.disabled = originalDisabled;
+    }
+    generatingSet.delete(genKey);
+  }
   return null;
 }

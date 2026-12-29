@@ -98,12 +98,13 @@ const bridgeCoreCSS = /* css */ `
 }
 
 .statusbar-wrapper.style-bridge.dark,
+#ac-content.dark,
 #ac-content.dark .bridge-container,
 .bridge-container.dark-mode,
-body.dark-mode,
 .panel-overlay.dark,
 .settings-overlay.dark,
 .nsfw-overlay.dark,
+#ac-options-bar-floating.dark,
 .ub-decision-overlay.dark,
 #ubDbRepairOverlay.dark{
   /* U38③：语义色深色档（字面量重定义） */

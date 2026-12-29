@@ -47,6 +47,7 @@ export function ensureIntimateWombImages(): Promise<IntimateWombImagePack | null
 export interface WombArtKeys {
   bellyKey: string;
   cutawayKey: string;
+  subframeKey: string | null;
   tattooKey: string | null;
   tattooOpacity: number;
 }
@@ -84,25 +85,27 @@ export function resolveWombArtKeys(
 
   let cutawayKey = 'manga_empty';
   if (preg && elapsed <= 6) {
-    cutawayKey = 'manga_implanted';
-  } else if (preg && elapsed <= 14) {
     cutawayKey = 'manga_fertilizing';
-  } else if (fillPercent >= 120) {
+  } else if (preg) {
+    cutawayKey = 'manga_implanted';
+  } else if (fillPercent >= 100) {
     cutawayKey = 'manga_burst';
-  } else if (fillPercent >= 76) {
+  } else if (fillPercent >= 70) {
     cutawayKey = 'manga_full';
-  } else if (cycle.phase === '排卵期' && womb.totalVolumeMl > 0) {
-    cutawayKey = 'manga_ovul_sperm';
   } else if (fillPercent > 35) {
     cutawayKey = 'manga_mid';
   } else if (womb.totalVolumeMl > 0) {
     cutawayKey = 'manga_low';
   }
 
+  const ovulating = (!cycle.isNoCycle && cycle.phase === '排卵期')
+    || (phys.ovulationInducerUntilDay !== null && currentDay <= phys.ovulationInducerUntilDay);
+  const subframeKey = ovulating && womb.totalVolumeMl > 0 && !preg ? 'manga_ovul_sperm' : null;
+
   const tattooKey = phys.markLevel > 0 ? TATTOO_ASSET_KEY[phys.markStyle] : null;
   const tattooOpacity = Math.min(1, 0.3 + phys.markLevel * 0.14);
 
-  return { bellyKey, cutawayKey, tattooKey, tattooOpacity };
+  return { bellyKey, cutawayKey, subframeKey, tattooKey, tattooOpacity };
 }
 
 export interface WombStageTelemetry {
@@ -135,7 +138,7 @@ export function buildWombStageTelemetry(
     const age = currentDay - e.day;
     return age >= 0 && age < 5;
   });
-  const maxRemainDays = activeEntries.reduce((max, e) => Math.max(max, Math.max(0, 5 - (currentDay - e.day))), 0);
+  const maxRemainDays = womb.maxRemainDays;
   const hasTodayDeposit = activeEntries.some((e) => e.day === currentDay);
   const hasPrevResidual = activeEntries.some((e) => e.day < currentDay);
   const lastEntry = activeEntries[activeEntries.length - 1] || deposits[deposits.length - 1];

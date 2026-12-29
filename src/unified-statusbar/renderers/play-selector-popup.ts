@@ -133,7 +133,7 @@ function ensureSelectorStyle(): void {
 .psp-dt-actions{display:flex;gap:8px;flex-wrap:wrap}
 .psp-dt-actions .psp-primary{flex:1;border:1px solid var(--lust,var(--ub-accent,#9050c0));background:var(--lust,var(--ub-accent,#9050c0));color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;min-width:120px;font-family:inherit}
 .psp-dt-actions .psp-primary:not(.on){color:#fff}
-.panel-overlay.dark .psp-dt-actions .psp-primary,body.dark-mode .psp-dt-actions .psp-primary{color:#1c1c1e}
+.panel-overlay.dark .psp-dt-actions .psp-primary,body[data-ub-dark="1"].dark-mode .psp-dt-actions .psp-primary{color:#1c1c1e}
 .psp-dt-actions .psp-ghost{border:1px solid var(--ub-divider,#ddd);background:var(--ub-bg-card,#fff);color:var(--text-sub,var(--text-muted,#888));border-radius:8px;padding:8px 12px;font-size:12px;cursor:pointer;font-family:inherit}
 .psp-dt-actions .psp-ghost.danger:hover{border-color:var(--danger,var(--ub-danger,#c04363));color:var(--danger,var(--ub-danger,#c04363))}
 .psp-foot{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--ub-divider,#ddd);background:var(--bg-alt,var(--ub-bg-card,#fff))}

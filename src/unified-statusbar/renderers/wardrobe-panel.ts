@@ -28,6 +28,7 @@ import {
   WARDROBE_OUTFIT_MODEL_STORY_KEY,
 } from '../core/wardrobe-store';
 import { readStoryFeature, writeStoryFeature } from '../core/story-floor-store';
+import { buildDisplayImageSrcAttrs } from '../core/image-storage';
 import type {
   WardrobeGenerationBatch,
 } from '../core/wardrobe-queue';
@@ -182,7 +183,7 @@ function readStoredOutfitModelChoice(): { mode: 'female' | 'male' | 'story'; cha
 
 function renderImage(item: Pick<WardrobeItem, 'name' | 'category' | 'imagePath'>): string {
   if (isSafeStoredImagePath(item.imagePath)) {
-    return `<img src="${escapeHtml(item.imagePath)}" alt="${escapeHtml(item.name)}" loading="lazy" decoding="async">`;
+    return `<img ${buildDisplayImageSrcAttrs(item.imagePath)} alt="${escapeHtml(item.name)}" loading="lazy" decoding="async">`;
   }
   return `<span class="wardrobe-placeholder" aria-hidden="true">${ubIcon(CATEGORY_ICONS[item.category] || 'dress')}</span>`;
 }

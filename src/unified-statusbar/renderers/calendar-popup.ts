@@ -16,11 +16,25 @@ import {
   deleteCalendarEvent,
   generateNewEventId,
   refreshTodayWeather,
+  projectCalendarToWorldbook,
   type CalendarEvent,
   type CalendarEventType,
 } from '../core/calendar-core';
-import { performCalendarGeneration } from '../core/calendar-ai';
+import { performCalendarGeneration, performHolidayGeneration } from '../core/calendar-ai';
+import {
+  HOLIDAY_PRESET_LABELS,
+  applyHolidayPreset,
+  deleteHoliday,
+  getHolidayCalendarAnnotations,
+  loadHolidayState,
+  upsertHoliday,
+  type CalendarHolidayDayMark,
+  type HolidayPresetId,
+} from '../core/calendar-holidays';
+import { escapeAttr, escapeHtml } from '../core/html-escape';
 import { getConfig } from '../core/config-store';
+import { ensureStyleOnce } from './style-once';
+import { calendarBaseCSS } from '../styles/calendar-base';
 import {
   getCalendarThemeClass,
   buildCalendarCellHTML,
@@ -64,7 +78,11 @@ function syncDarkClass(overlay: HTMLElement): void {
     // plugin 模式：darkTheme 配置即事实源（主面板锚点渲染与否不影响弹窗配色）
     const dark = getConfig().darkTheme;
     overlay.classList.toggle('dark', dark);
-    if (getConfig().style === 'minimal') document.body.classList.toggle('dark-mode', dark);
+    if (getConfig().style === 'minimal') {
+      document.body.classList.toggle('dark-mode', dark);
+      if (dark) document.body.setAttribute('data-ub-dark', '1');
+      else document.body.removeAttribute('data-ub-dark');
+    }
   } catch (e) { /* ignore */ }
 }
 
@@ -73,8 +91,9 @@ function renderSelectedDetail(overlay: HTMLElement, key: string, chronicleCount 
   const events = ov._calEventMap?.get(key) || [];
   const weatherDesc = ov._calWeatherMap?.get(key) || '';
   const birthdayMarks = ov._calBirthdayMarksMap?.get(key) || [];
+  const holidayMarks = ov._calHolidayMarksMap?.get(key) || [];
   const detailEl = overlay.querySelector('.cal-detail');
-  if (detailEl) detailEl.innerHTML = buildDetailCardHTML(key, events, weatherDesc, ov._calStyle, chronicleCount, birthdayMarks);
+  if (detailEl) detailEl.innerHTML = buildDetailCardHTML(key, events, weatherDesc, ov._calStyle, chronicleCount, birthdayMarks, holidayMarks);
 }
 
 /** 只对当前选中日期按需扫描纪要，过期的异步返回绝不覆盖新的日期详情。
@@ -101,6 +120,7 @@ export async function showCalendarPopup(style: StyleType): Promise<void> {
     getToastr()?.info('日历功能未启用，请在设置中开启', '日历提示');
     return;
   }
+  ensureStyleOnce('statusbar-calendar-style', calendarBaseCSS);
 
   const overlay = document.getElementById('panelOverlay');
   if (!overlay) return;
@@ -178,6 +198,13 @@ function bindCalendarOverlayEvents(overlay: HTMLElement): void {
     if (chronicleBtn) {
       const dateKey = chronicleBtn.dataset.calChronicleDate;
       if (dateKey) { closeCalendarOverlay(overlay); void showChronicleReaderPopup((overlay as any)._calStyle, { dateKey }); }
+      return;
+    }
+
+    // 节假日日程管理按钮
+    if (target.closest('#calHolidayBtn')) {
+      const ov = overlay as any;
+      showCalendarHolidayModal(overlay, ov._calStyle);
       return;
     }
 
@@ -324,7 +351,11 @@ function syncDarkClassForModal(modal: HTMLElement, _style: StyleType): void {
     if (getPanelColorMode() === 'tavern') { applyOverlayDark(modal, getConfig().style === 'minimal'); return; }
     const dark = getConfig().darkTheme;
     modal.classList.toggle('dark', dark);
-    if (getConfig().style === 'minimal') document.body.classList.toggle('dark-mode', dark);
+    if (getConfig().style === 'minimal') {
+      document.body.classList.toggle('dark-mode', dark);
+      if (dark) document.body.setAttribute('data-ub-dark', '1');
+      else document.body.removeAttribute('data-ub-dark');
+    }
   } catch { /* ignore */ }
 }
 
@@ -418,10 +449,12 @@ export function buildCalendarPopupHTML(params: {
   eventMap: Map<string, CalendarEvent[]>;
   weatherMap: Map<string, string>;
   birthdayMarksMap?: Map<string, BirthdayDayMark[]>;
+  holidayMarksMap?: Map<string, CalendarHolidayDayMark[]>;
   isPc: boolean;
 }): string {
   const { year, month, todayKey, selectedKey, style, eventMap, weatherMap, isPc } = params;
   const birthdayMarksMap = params.birthdayMarksMap || new Map<string, BirthdayDayMark[]>();
+  const holidayMarksMap = params.holidayMarksMap || new Map<string, CalendarHolidayDayMark[]>();
   const cells = buildMonthGrid(year, month, eventMap, selectedKey, todayKey);
   const themeClass = getCalendarThemeClass(style);
   const canPrev = isMonthInRange(year, month - 1 < 1 ? 12 : month - 1, CALENDAR_MAX_MONTH_RANGE);
@@ -434,6 +467,7 @@ export function buildCalendarPopupHTML(params: {
     `<div class="cal-month-label">${monthLabel}</div>` +
     `<button class="cal-nav-btn" data-cal-action="next-month" type="button"${canNext ? '' : ' disabled'}>&gt;</button>` +
     '<span style="flex:1"></span>' +
+    '<button class="cal-holiday-btn" id="calHolidayBtn" type="button" title="节假日日程管理">🎉 节日</button>' +
     '<button class="cal-newspaper-btn" id="calNewspaperBtn" type="button" title="世界演化">' + ubIcon('world-evolve') + '</button>' +
     '<button class="cal-refresh-btn ub-lp-hint" data-cal-action="refresh" type="button" title="短按普通刷新；长按可附加刷新要求">' + ubIcon('refresh') + ' 刷新</button>' +
     '<button class="cal-close-btn" id="panelClose" type="button">&times;</button>' +
@@ -441,13 +475,14 @@ export function buildCalendarPopupHTML(params: {
 
   const gridHtml =
     '<div class="cal-grid">' +
-    cells.map(cell => buildCalendarCellHTML(cell, style, birthdayMarksMap.get(cell.key) || [])).join('') +
+    cells.map(cell => buildCalendarCellHTML(cell, style, birthdayMarksMap.get(cell.key) || [], holidayMarksMap.get(cell.key) || [])).join('') +
     '</div>';
 
   const selectedEvents = selectedKey ? (eventMap.get(selectedKey) || []) : [];
   const selectedBirthdayMarks = selectedKey ? (birthdayMarksMap.get(selectedKey) || []) : [];
+  const selectedHolidayMarks = selectedKey ? (holidayMarksMap.get(selectedKey) || []) : [];
   const weatherDesc = selectedKey ? (weatherMap.get(selectedKey) || '') : '';
-  const detailHtml = buildDetailCardHTML(selectedKey || '', selectedEvents, weatherDesc, style, 0, selectedBirthdayMarks);
+  const detailHtml = buildDetailCardHTML(selectedKey || '', selectedEvents, weatherDesc, style, 0, selectedBirthdayMarks, selectedHolidayMarks);
 
   let bodyHtml: string;
   if (isPc) {
@@ -489,10 +524,11 @@ async function renderCalendar(
   const birthdayMarksMap = getConfig().calendarBirthdayEnabled === false
     ? new Map<string, BirthdayDayMark[]>()
     : getBirthdayCalendarAnnotations(year);
+  const holidayMarksMap = getHolidayCalendarAnnotations(year);
 
   const html = buildCalendarPopupHTML({
     year, month, todayKey, selectedKey, style,
-    eventMap, weatherMap, birthdayMarksMap,
+    eventMap, weatherMap, birthdayMarksMap, holidayMarksMap,
     isPc: isPcViewport(),
   });
 
@@ -505,6 +541,7 @@ async function renderCalendar(
   (overlay as any)._calEventMap = eventMap;
   (overlay as any)._calWeatherMap = weatherMap;
   (overlay as any)._calBirthdayMarksMap = birthdayMarksMap;
+  (overlay as any)._calHolidayMarksMap = holidayMarksMap;
 
   overlay.innerHTML = html;
   bindCalendarRefreshLongPress(overlay);
@@ -608,5 +645,141 @@ function updateSelectedDateInDOM(overlay: HTMLElement, key: string): void {
     } else {
       c.classList.remove('is-selected');
     }
+  });
+}
+
+/** 节假日日程管理浮层（内置 4 套世界观预设 + AI 定制本世界年历 + 手动增删） */
+function showCalendarHolidayModal(overlay: HTMLElement, style: StyleType): void {
+  document.getElementById('calHolidayModal')?.remove();
+  const themeClass = getCalendarThemeClass(style);
+  const modal = document.createElement('div');
+  modal.id = 'calHolidayModal';
+  modal.className = `cal-edit-modal cal-holiday-modal ${themeClass}`;
+
+  const ov = overlay as any;
+  const syncAndRerenderCalendar = async (): Promise<void> => {
+    await projectCalendarToWorldbook();
+    await renderCalendar(overlay, ov._calYear, ov._calMonth, ov._calTodayKey, ov._calSelectedKey, ov._calStyle);
+  };
+
+  const renderModal = (): void => {
+    const st = loadHolidayState();
+    const presetOpts = (Object.keys(HOLIDAY_PRESET_LABELS) as HolidayPresetId[])
+      .map(id => `<option value="${id}"${st.preset === id ? ' selected' : ''}>${escapeHtml(HOLIDAY_PRESET_LABELS[id])}</option>`)
+      .join('');
+    const listHtml = st.items.length === 0
+      ? '<div class="cal-holiday-empty">当前未启用节假日。可选择上方世界观预设，或点击「AI 定制本世界年历」自动生成。</div>'
+      : st.items.map(h => {
+        const span = h.durationDays > 1 ? ` · ${h.durationDays}天` : '';
+        const rec = h.recurring ? '' : ` · ${h.year || ''}年一次`;
+        return `<div class="cal-holiday-item">
+          <div class="cal-holiday-item-main">
+            <div class="cal-holiday-item-head">
+              <span class="cal-holiday-date">${h.month}月${h.day}日</span>
+              <b>${escapeHtml(h.name)}</b>
+              <span class="cal-holiday-meta">${escapeHtml(span + rec)}</span>
+            </div>
+            ${h.vibe ? `<div class="cal-holiday-vibe">${escapeHtml(h.vibe)}</div>` : ''}
+          </div>
+          <button type="button" class="cal-holiday-del" data-hol-del="${escapeAttr(h.id)}" title="删除">${ubIcon('trash')}</button>
+        </div>`;
+      }).join('');
+
+    modal.innerHTML = `<div class="cal-edit-modal-card cal-holiday-card">
+      <div class="cal-edit-modal-title">
+        <span>🎉 节假日日程管理</span>
+        <button class="cal-edit-modal-x" data-hol-close="1" type="button">${ubIcon('close')}</button>
+      </div>
+      <div class="cal-holiday-bar">
+        <label class="cal-holiday-preset-label">世界观预设
+          <select id="calHolidayPreset">${presetOpts}</select>
+        </label>
+        <button type="button" class="cal-edit-btn cal-edit-btn-primary" id="calHolidayAiBtn">✨ AI 定制本世界年历</button>
+      </div>
+      <div class="cal-holiday-list">${listHtml}</div>
+      <form class="cal-holiday-form" id="calHolidayAddForm">
+        <div class="cal-holiday-form-row">
+          <input type="text" name="name" placeholder="节日名称（必填）" maxlength="24" required />
+          <input type="number" name="month" min="1" max="12" value="1" title="月" />
+          <span class="cal-holiday-sep">月</span>
+          <input type="number" name="day" min="1" max="31" value="1" title="日" />
+          <span class="cal-holiday-sep">日</span>
+          <input type="number" name="durationDays" min="1" max="30" value="1" title="持续天数" />
+          <span class="cal-holiday-sep">天</span>
+        </div>
+        <div class="cal-holiday-form-row">
+          <input type="text" name="vibe" placeholder="氛围与习俗简述（可选，将注入世界书）" maxlength="60" style="flex:1;" />
+          <label class="cal-holiday-rec"><input type="checkbox" name="recurring" checked /> 每年循环</label>
+          <button type="submit" class="cal-edit-btn cal-edit-btn-primary">＋ 添加</button>
+        </div>
+      </form>
+    </div>`;
+  };
+
+  renderModal();
+  overlay.appendChild(modal);
+
+  modal.addEventListener('click', async (ev) => {
+    ev.stopPropagation();
+    const target = ev.target as HTMLElement;
+    if (target === modal || target.closest('[data-hol-close]')) {
+      modal.remove();
+      return;
+    }
+    const delBtn = target.closest('[data-hol-del]') as HTMLElement | null;
+    if (delBtn) {
+      const id = delBtn.getAttribute('data-hol-del') || '';
+      if (id) {
+        await deleteHoliday(id);
+        renderModal();
+        await syncAndRerenderCalendar();
+      }
+      return;
+    }
+    const aiBtn = target.closest('#calHolidayAiBtn') as HTMLButtonElement | null;
+    if (aiBtn) {
+      const items = await performHolidayGeneration(aiBtn);
+      if (items && items.length > 0) {
+        renderModal();
+        await syncAndRerenderCalendar();
+      }
+    }
+  });
+
+  modal.addEventListener('change', async (ev) => {
+    ev.stopPropagation();
+    const target = ev.target as HTMLSelectElement;
+    if (target.id === 'calHolidayPreset') {
+      await applyHolidayPreset(target.value as HolidayPresetId);
+      renderModal();
+      await syncAndRerenderCalendar();
+    }
+  });
+
+  modal.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const form = ev.target as HTMLFormElement;
+    if (form.id !== 'calHolidayAddForm') return;
+    const fd = new FormData(form);
+    const name = String(fd.get('name') || '').trim();
+    if (!name) return;
+    const month = Number(fd.get('month') || 1);
+    const day = Number(fd.get('day') || 1);
+    const durationDays = Number(fd.get('durationDays') || 1);
+    const recurring = form.querySelector<HTMLInputElement>('input[name="recurring"]')?.checked !== false;
+    const vibe = String(fd.get('vibe') || '').trim();
+    await upsertHoliday({
+      id: `custom_${Date.now()}`,
+      name,
+      month,
+      day,
+      durationDays,
+      recurring,
+      ...(!recurring ? { year: ov._calYear || undefined } : {}),
+      vibe,
+    });
+    renderModal();
+    await syncAndRerenderCalendar();
   });
 }

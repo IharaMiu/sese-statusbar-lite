@@ -67,11 +67,14 @@ export const sweetCSS = /* css */ `
 }
 
 /* ===== 馃寵 娣辫壊妯″紡锛堣摑鑾撳锛?===== */
+.statusbar-wrapper.style-sweet.dark,
 #ac-content.dark,
 .nsfw-overlay.dark,
 .panel-overlay.dark,
 .settings-overlay.dark,
-#ac-options-bar-floating.dark {
+#ac-options-bar-floating.dark,
+.ub-decision-overlay.dark,
+#ubDbRepairOverlay.dark {
   /* U38③：语义色深色档（字面量重定义） */
   --ub-success: #77B18C; --ub-warning: #D7AC5C; --ub-danger: #E4776D;
   --sweet-bg: #1a141c;
@@ -122,22 +125,6 @@ export const sweetCSS = /* css */ `
   --text-muted:var(--sweet-text-muted);
   --divider:var(--sweet-border);
   --card:var(--sweet-card);
-}
-
-/* U5：body.dark-mode 也是既有的深色上下文——ure/interview/iv-wb 等弹窗的深色规则本就以
-   body.dark-mode 前缀匹配（这些弹窗挂在 body 下，深色靠 body 类而非 .panel-overlay.dark）。
-   若不在此补深色覆盖，那些 alias 到 --sweet-* 的组件颜色会在 body.dark-mode 下回落到 :root 浅色值
-   = 「深色下读到浅色」。补齐后 --sweet-* 在所有既有深色上下文里一致翻深。 */
-body.dark-mode {
-  --sweet-bg:#1a141c;
-  --sweet-card:#241c28;
-  --sweet-bubble:#2a1c2a;
-  --sweet-tag:#2a1c28;
-  --sweet-text:#e8d8e0;
-  --sweet-text-soft:#b8a0b0;
-  --sweet-text-muted:#7a6070;
-  --sweet-border:#3a2a38;
-  --sweet-border-soft:#302230;
 }
 
 #ac-statusbar-wrapper,:where(#ac-statusbar-wrapper *){margin:0;padding:0;box-sizing:border-box}

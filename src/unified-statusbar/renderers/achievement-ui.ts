@@ -98,7 +98,7 @@ const ACHIEVEMENT_CSS = `
 .ach-rar.r1{color:${rarityHexA(1,'ff')};background:${rarityHexA(1,'1f')};}
 .ach-rar.r2{color:${rarityHexA(2,'ff')};background:${rarityHexA(2,'1f')};}
 .ach-rar.r3{color:#a97c00;background:${rarityHexA(3,'29')};}
-.panel-overlay.dark .ach-rar.r3,body.dark-mode .ach-rar.r3{color:#ffd84d;background:${rarityHexA(3,'2e')};}
+.panel-overlay.dark .ach-rar.r3,body[data-ub-dark="1"].dark-mode .ach-rar.r3{color:#ffd84d;background:${rarityHexA(3,'2e')};}
 /* L12 段位勋章：档位签 */
 .ach-tier-chip{font-size:10px;font-weight:700;letter-spacing:.06em;color:#fff;background:linear-gradient(120deg,#b98c1e,#e0a615);border-radius:7px;padding:1px 6px;white-space:nowrap;}
 .ach-card.locked .ach-tier-chip{filter:saturate(.4) opacity(.75);}
