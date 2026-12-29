@@ -51,6 +51,17 @@ import { getCurrentDisplayNodeId, markDisplayNodeId } from '../core/map-system';
 import { decideMapNodeView } from '../core/map-view-navigation';
 import { readMapSceneImage, listMapSceneImages, type MapSceneImageRecord } from '../core/map-scene-store';
 import { readTreeIndex, isFavorite, parseLocationHierarchy, deriveNodeId, checkCanMoveTo, listAllNodesForUI } from '../core/map-tree-store';
+import { resolveMapLocation } from '../core/map-location-resolver';
+
+async function resolveInitialMapNodeId(rawLoc: string): Promise<string> {
+  const trimmed = String(rawLoc || '').trim();
+  if (!trimmed) return '';
+  const index = await readTreeIndex();
+  const resolution = resolveMapLocation(index, trimmed);
+  if (resolution.kind === 'exact') return resolution.nodeId;
+  const { segments } = parseLocationHierarchy(trimmed);
+  return segments.length > 0 ? deriveNodeId(segments.join('-')) : '';
+}
 import type { MapTreeNode } from '../core/map-tree-store';
 import { getCellByHeader } from '../core/data-manager';
 import { syncDarkClass, syncDarkClassMinimal, closePanelOverlayOrReturn, markPopupShown, guardGhostClick } from './html-builder';
@@ -695,9 +706,8 @@ function setupOverlayAndLibraryEvents(): void {
               || getCellByHeader('全局数据表', 1, '当前位置')
               || '';
             if (loc) {
-              const { segments } = parseLocationHierarchy(String(loc).trim());
-              if (segments.length > 0) {
-                const nodeId = deriveNodeId(segments.join('-'));
+              const nodeId = await resolveInitialMapNodeId(String(loc));
+              if (nodeId) {
                 await renderBreadcrumb(nodeId);
                 pushHistory(nodeId);
               }
@@ -2122,9 +2132,8 @@ export function showMapPopup(style: StyleType, opts?: { skipOpenRefresh?: boolea
         || getCellByHeader('全局数据表', 1, '当前位置')
         || '';
       if (loc) {
-        const { segments } = parseLocationHierarchy(String(loc).trim());
-        if (segments.length > 0) {
-          const nodeId = deriveNodeId(segments.join('-'));
+        const nodeId = await resolveInitialMapNodeId(String(loc));
+        if (nodeId) {
           await renderBreadcrumb(nodeId);
           pushHistory(nodeId);
         }

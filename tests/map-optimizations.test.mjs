@@ -256,3 +256,36 @@ test('resolveMapLocation matches parenthetical micro-position siblings without c
   const parkRes = resolveMapLocation(parkIdx, '森林公园');
   assert.equal(parkRes.kind, 'new');
 });
+
+test('map-tree-store 统一归一化斜杠/箭头层级分隔符', async () => {
+  const storeMod = await loadTsModule('src/unified-statusbar/core/map-tree-store.ts');
+  const parsed = storeMod.parseLocationHierarchy('合生汇/B1层商业区→牛New寿喜烧');
+  assert.deepEqual(parsed.segments, ['合生汇', 'B1层商业区', '牛New寿喜烧']);
+  assert.equal(parsed.fullPath, '合生汇-B1层商业区-牛New寿喜烧');
+});
+
+test('map-system 过滤离场角色并精确匹配地图元素，map-panel 解析别名节点，归属弹窗按候选显示按钮', () => {
+  const mapSysSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-system.ts'),
+    'utf8',
+  );
+  assert.match(mapSysSrc, /if \(presence === '离场'\) continue;/);
+  assert.match(mapSysSrc, /const isHere = presence === '在场' \|\| \(!presence && exactLocMatch\);/);
+  assert.doesNotMatch(mapSysSrc, /locLower\.includes\(leafLower\)/);
+  assert.match(mapSysSrc, /elemParsed\.segments\.length === 1 && elemParsed\.segments\[0\]\.toLowerCase\(\) === leafLower/);
+
+  const panelSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/renderers/map-panel.ts'),
+    'utf8',
+  );
+  assert.match(panelSrc, /import \{ resolveMapLocation \} from '\.\.\/core\/map-location-resolver';/);
+  assert.match(panelSrc, /async function resolveInitialMapNodeId/);
+  assert.match(panelSrc, /const nodeId = await resolveInitialMapNodeId\(String\(loc\)\);/);
+
+  const decisionSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-location-decision.ts'),
+    'utf8',
+  );
+  assert.match(decisionSrc, /const hasAnchor = candidates\.some\(c => c\.reason === 'chain-anchor'\);/);
+  assert.match(decisionSrc, /const hasFuzzy = candidates\.some\(c => c\.reason !== 'chain-anchor'\);/);
+});

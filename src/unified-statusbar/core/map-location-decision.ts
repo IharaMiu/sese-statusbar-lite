@@ -84,6 +84,8 @@ function buildDecisionView(rawPath: string, candidates: LocationCandidate[]): Sy
       <span><b>${escapeHtml(candidate.fullPath)}</b><small>${reason}${opHint}</small></span>
     </label>`;
   }).join('');
+  const hasAnchor = candidates.some(c => c.reason === 'chain-anchor');
+  const hasFuzzy = candidates.some(c => c.reason !== 'chain-anchor');
   return {
     title: '确认地图地点归属',
     dismissible: true,
@@ -92,9 +94,8 @@ function buildDecisionView(rawPath: string, candidates: LocationCandidate[]): Sy
       <div class="map-location-help">检测到可能指向同一地点的旧节点。选择候选后点对应操作；或创建新节点。</div>
       <div class="map-location-candidates">${rows}</div>
       <div class="map-location-actions">
-        <button type="button" data-map-location-action="retain-existing">保留旧节点</button>
-        <button type="button" data-map-location-action="adopt-current">采用当前名称</button>
-        <button type="button" data-map-location-action="execute-anchor">执行锚点匹配</button>
+        ${hasFuzzy ? '<button type="button" data-map-location-action="retain-existing">保留旧节点</button>\n        <button type="button" data-map-location-action="adopt-current">采用当前名称</button>' : ''}
+        ${hasAnchor ? '<button type="button" data-map-location-action="execute-anchor">执行锚点匹配</button>' : ''}
         <button type="button" data-map-location-action="create-new">创建新节点</button>
       </div>`,
     bind: host => {

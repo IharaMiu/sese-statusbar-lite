@@ -1,6 +1,6 @@
 {
   "name": "sese-statusbar-lite",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "description": "瑟瑟状态栏原生安装与台账视觉档案联动",

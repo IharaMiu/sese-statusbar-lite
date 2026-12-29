@@ -550,11 +550,10 @@ export function gatherMapElementsContext(location: string): string {
       const elemStatus = String(getCellByHeader('地图元素表', i, '状态') || '').trim();
       const elemOptions = String(getCellByHeader('地图元素表', i, '交互选项') || '').trim();
       if (!elemName || !elemLoc) continue;
-      const locLower = elemLoc.toLowerCase();
-      const matched = locLower === fullLower
-        || locLower === leafLower
-        || locLower.includes(leafLower)
-        || leafLower.includes(locLower);
+      const elemParsed = parseLocationHierarchy(elemLoc);
+      const elemFullLower = elemParsed.fullPath.toLowerCase();
+      const matched = elemFullLower === fullLower
+        || (elemParsed.segments.length === 1 && elemParsed.segments[0].toLowerCase() === leafLower);
       if (!matched) continue;
       const header = elemType ? `【地图元素：${elemName}（${elemType}）】` : `【地图元素：${elemName}】`;
       const lines = [header];
@@ -624,8 +623,10 @@ function gatherCharacters(currentLocation?: string): GatheredChar[] {
     }
   } catch (e) { /* ignore */ }
 
-  // 双源补漏：重要角色表中标记「在场」或「所在地点」命中当前叶节点的角色
-  const leafName = parseLocationHierarchy(currentLocation || '').segments.slice(-1)[0] || '';
+  // 双源补漏：重要角色表中标记「在场」或（旧表无在场状态列时）精确命中当前地点的角色；明确「离场」直接跳过
+  const currentParsed = parseLocationHierarchy(currentLocation || '');
+  const currentFullPath = currentParsed.fullPath;
+  const leafName = currentParsed.segments.slice(-1)[0] || '';
   try {
     const importantSheet = getSheetByName('重要角色表');
     if (importantSheet && Array.isArray(importantSheet.content)) {
@@ -633,9 +634,14 @@ function gatherCharacters(currentLocation?: string): GatheredChar[] {
         const name = String(getCellByHeader('重要角色表', i, '姓名') || '').trim();
         if (!name || seen.has(name)) continue;
         const presence = String(getCellByHeader('重要角色表', i, '在场状态') || '').trim();
+        if (presence === '离场') continue;
         const loc = String(getCellByHeader('重要角色表', i, '所在地点') || '').trim();
-        const isHere = presence === '在场'
-          || (!!leafName && !!loc && (loc === leafName || loc.endsWith(leafName) || loc.includes(leafName)));
+        const locParsed = parseLocationHierarchy(loc);
+        const exactLocMatch = !!locParsed.fullPath && (
+          (!!currentFullPath && locParsed.fullPath === currentFullPath)
+          || (locParsed.segments.length === 1 && !!leafName && locParsed.segments[0] === leafName)
+        );
+        const isHere = presence === '在场' || (!presence && exactLocMatch);
         if (!isHere) continue;
         const posTag = String(getCellByHeader('重要角色表', i, '角色定位') || '').trim();
         const status = String(getCellByHeader('重要角色表', i, '当前状态') || '').trim();

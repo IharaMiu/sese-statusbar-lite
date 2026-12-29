@@ -122,8 +122,8 @@ export interface MapNode {
 // ─────────────────────────────────────────────────────────────
 // 地点归一化与 nodeId 派生（spec §3.4 / §4.2）
 // ─────────────────────────────────────────────────────────────
-/** 层级分隔符：半角 - 全角 － 破折号 — – 短破折号 –（空白另行删除，见 normalizeLocationPath） */
-const SEP_RE = /[-－—–]+/g;
+/** 层级分隔符：半角 - 全角 － 破折号 — – 以及斜杠/箭头（空白另行删除，见 normalizeLocationPath） */
+const SEP_RE = /[-－—–／/＞>→]+/g;
 
 /** 归一化地点为 fullPath：删空白 + 横杠类→半角 - + 合并连续 - + 去首尾 - */
 export function normalizeLocationPath(location: string): string {

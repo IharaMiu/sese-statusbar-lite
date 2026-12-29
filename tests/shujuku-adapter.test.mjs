@@ -424,4 +424,13 @@ test('db-ddl-check-parser 与 migrateContent 识别禁括号 CHECK、清洗旧�
   const wmpRes = repair.migrateContent(oldWmpSheet, wmpSheet);
   assert.equal(wmpRes.content.length, 2, '清洗括号后重复的 UNIQUE 地点行应被跳过');
   assert.equal(wmpRes.content[1][1], '合生汇-B1层商业区');
+
+  const groupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.3-分组版.json', import.meta.url), 'utf8'));
+  for (const tpl of [v41Tpl, groupedTpl]) {
+    for (const key of ['sheet_protagonist_info', 'sheet_important_npc', 'sheet_map_elements']) {
+      const sheet = tpl[key];
+      const checks = parser.parseDdlCheckRules(sheet.sourceData.ddl, sheet.content[0]);
+      assert.ok(checks.noParens.includes('所在地点'), `${key} DDL 应包含 所在地点 禁括号 CHECK`);
+    }
+  }
 });
