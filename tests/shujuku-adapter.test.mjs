@@ -339,6 +339,16 @@ test('备忘录/瑟瑟任务表/旧列名别名与 memo-goals V4.2 写入约束�
   assert.ok(invDdl.includes("quality TEXT NOT NULL CHECK(quality IN ('普通', '优秀', '稀有', '史诗', '传说', '神话'))"));
   assert.ok(invDdl.includes('description TEXT NOT NULL CHECK(LENGTH(description) <= 60)'));
 
+  const meDdl = v41Tpl.sheet_map_elements.sourceData.ddl;
+  const meNote = String(v41Tpl.sheet_map_elements.sourceData.note || '');
+  assert.ok(meDdl.includes("element_type TEXT NOT NULL CHECK(element_type IN ('剧情物品', '威胁', '龙套', '地标'))"));
+  assert.ok(meDdl.includes('element_desc TEXT NOT NULL CHECK(LENGTH(element_desc) <= 40)'));
+  assert.ok(meDdl.includes("interaction_options TEXT NOT NULL CHECK(TRIM(interaction_options) <> '')"));
+  assert.ok(meNote.includes('客观存在'));
+  assert.ok(meNote.includes('物件/摆设'));
+  assert.ok(meNote.includes('在场 NPC'));
+  assert.ok(meNote.includes('不重复录入本表'));
+
   const npcHeaders = v41Tpl.sheet_important_npc.content[0];
   const npcDdl = v41Tpl.sheet_important_npc.sourceData.ddl;
   assert.equal(adapter.resolveColumnIndex(npcHeaders, '过往经历', npcDdl), npcHeaders.indexOf('目前经历'));
