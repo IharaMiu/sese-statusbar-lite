@@ -1270,22 +1270,39 @@ export function showDiaryDetail(row: number, style: StyleType, animate = false):
   const overlay = document.getElementById('panelOverlay')!;
   const charName = (overlay as any)._charName || '';
 
-  // 该角色全部日记行（行序 = 时间序，与列表弹窗一致）
+  // 该角色全部日记行（行序 = 时间序，与列表弹窗一致；兼容 V4.1 合并后的 备忘录表「角色日记类」）
   const sheet = getSheetByName('恋爱日记表');
-  const writerOf = getCellByHeader('恋爱日记表', row, '写作角色') || '';
+  const isMergedMemo = !sheet || sheet.name === '备忘录表' || sheet.uid === 'sheet_memo';
   const rows: number[] = [];
   if (sheet) {
-    for (let i = 1; i < sheet.content.length; i++) {
-      if (getCellByHeader('恋爱日记表', i, '写作角色') === writerOf) rows.push(i);
+    if (isMergedMemo) {
+      for (let i = 1; i < sheet.content.length; i++) {
+        const category = getCellByHeader('备忘录表', i, '分类') || '';
+        const involved = getCellByHeader('备忘录表', i, '涉及对象') || '';
+        const title = getCellByHeader('备忘录表', i, '标题') || '';
+        if (category !== '角色日记类') continue;
+        if (!charName || involved.includes(charName) || title.includes(charName)) rows.push(i);
+      }
+    } else {
+      const writerOf = getCellByHeader('恋爱日记表', row, '写作角色') || '';
+      for (let i = 1; i < sheet.content.length; i++) {
+        if (getCellByHeader('恋爱日记表', i, '写作角色') === writerOf) rows.push(i);
+      }
     }
   }
   if (rows.length === 0) { showDiaryPopup(charName, style); return; }
   // 当前行已被删则跳到最早一篇
   const cur = Math.max(rows.indexOf(row), 0);
   const curRow = rows[cur];
-  const writer = getCellByHeader('恋爱日记表', curRow, '写作角色') || '';
-  const content = getCellByHeader('恋爱日记表', curRow, '日记内容') || '';
-  const time = getCellByHeader('恋爱日记表', curRow, '发生时间') || '';
+  const writer = isMergedMemo
+    ? (charName || getCellByHeader('备忘录表', curRow, '涉及对象') || '')
+    : (getCellByHeader('恋爱日记表', curRow, '写作角色') || '');
+  const content = isMergedMemo
+    ? (getCellByHeader('备忘录表', curRow, '记录内容') || '')
+    : (getCellByHeader('恋爱日记表', curRow, '日记内容') || '');
+  const time = isMergedMemo
+    ? (getCellByHeader('备忘录表', curRow, '记录日期') || '')
+    : (getCellByHeader('恋爱日记表', curRow, '发生时间') || '');
   const isMinimal = style === 'minimal';
   const hasNav = rows.length > 1;
 
@@ -2945,8 +2962,26 @@ function buildDbCardsHtml(t: DbTableView, filteredIdx: number[], kw: string): st
         + actions
         + '</div>';
       h += '<div class="db-card-fields">';
+      const DB_CARD_MAX_PREVIEW_FIELDS = 6;
+      const otherCols: number[] = [];
       for (let c = 0; c < t.headers.length; c++) {
-        if (c === titleCol) continue;             // 标题列不重复
+        if (c !== titleCol) otherCols.push(c);
+      }
+      const matchedCols: number[] = [];
+      const nonEmptyCols: number[] = [];
+      const emptyCols: number[] = [];
+      for (const c of otherCols) {
+        const v = row[c] != null ? String(row[c]) : '';
+        const hdr = t.headers[c] || '';
+        const isHit = k.length > 0 && (hdr.toLowerCase().includes(k) || v.toLowerCase().includes(k));
+        if (isHit) matchedCols.push(c);
+        else if (v.trim()) nonEmptyCols.push(c);
+        else emptyCols.push(c);
+      }
+      const shownCols = matchedCols.length >= DB_CARD_MAX_PREVIEW_FIELDS
+        ? matchedCols
+        : [...matchedCols, ...nonEmptyCols, ...emptyCols].slice(0, DB_CARD_MAX_PREVIEW_FIELDS);
+      for (const c of shownCols) {
         const v = row[c] != null ? String(row[c]) : '';
         h += '<div class="db-card-field">'
           + '<span class="db-card-label">' + escDb(t.headers[c]) + '</span>'
@@ -2955,7 +2990,10 @@ function buildDbCardsHtml(t: DbTableView, filteredIdx: number[], kw: string): st
           + '</div>';
       }
       h += '</div>';
-      h += '<div class="db-card-hint">点击查看完整字段 ›</div>';
+      const omittedCount = otherCols.length - shownCols.length;
+      h += '<div class="db-card-hint">'
+        + (omittedCount > 0 ? ('还有 ' + omittedCount + ' 项字段 · ') : '')
+        + '点击查看完整字段 ›</div>';
       h += '</div>';
     }
   }

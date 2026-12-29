@@ -15,6 +15,7 @@ import { bindPanZoom, panZoomBy, resetPanZoom, type PanZoomState } from './pan-z
 import { bindLongPressDelegated, swallowGhostClickIfPointerActive, type LongPressHandle } from './long-press';
 import { setButtonBusy } from '../core/busy-state';
 import { getConfig } from '../core/config-store';
+import { MAP_BASE_CSS, buildMapThemeVarsCss } from '../styles/map-base';
 import {
   refreshMap,
   forceRefreshMap,
@@ -2021,9 +2022,26 @@ async function editNodeDesc(nodeId: string): Promise<void> {
 // ─────────────────────────────────────────────────────────────
 // 显示地图弹窗
 // ─────────────────────────────────────────────────────────────
+let _mapPanelCssStyle: StyleType | null = null;
+function ensureMapPanelCss(style: StyleType): void {
+  const existing = document.getElementById('statusbar-map-style');
+  if (existing && _mapPanelCssStyle === style) return;
+  _mapPanelCssStyle = style;
+  const cssText = buildMapThemeVarsCss(style) + '\n' + MAP_BASE_CSS;
+  if (existing) {
+    if (existing.textContent !== cssText) existing.textContent = cssText;
+    return;
+  }
+  const el = document.createElement('style');
+  el.id = 'statusbar-map-style';
+  el.textContent = cssText;
+  document.head.appendChild(el);
+}
+
 export function showMapPopup(style: StyleType, opts?: { skipOpenRefresh?: boolean }): void {
   const config = getConfig();
   if (!config.mapEnabled) return;
+  ensureMapPanelCss(style);
 
   const overlay = document.getElementById('panelOverlay');
   if (!overlay) return;

@@ -257,3 +257,16 @@ test('character relation graph preserves protagonist edges, infers natural langu
   assert.match(relPopup, /buildDisplayImageSrcAttrs/);
   assert.match(relPopup, /getCachedDisplayImageUrl/);
 });
+
+test('db-viewer cards fix long-entry clipping and avoid bare .dark-mode selectors across all themes', () => {
+  const baseSrc = fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/styles/base.ts'), 'utf8');
+  assert.match(baseSrc, /\.db-cards\{[^}]*align-items:flex-start/);
+  assert.match(baseSrc, /\.db-card\{[^}]*min-width:0/);
+  assert.doesNotMatch(baseSrc, /(^|[,}\s])\.dark-mode\s+\.db-card(?![\w-])/m);
+  for (const theme of ['ancient', 'flirtatious', 'minimal', 'sweet', 'xianxia', 'bridge', 'ios']) {
+    const css = fs.readFileSync(path.join(rootDir, `dist/themes/${theme}.css`), 'utf8');
+    assert.match(css, /\.db-cards\{[^}]*align-items:flex-start/, `${theme} missing align-items:flex-start on .db-cards`);
+    assert.match(css, /\.db-card\{[^}]*min-width:0/, `${theme} missing min-width:0 on .db-card`);
+    assert.doesNotMatch(css, /(^|[,}\s])\.dark-mode\s+\./m, `${theme} has bare .dark-mode selector`);
+  }
+});

@@ -305,7 +305,7 @@ button.ios-chip:active{transform:scale(.95)}
   transition:transform .15s var(--ios-ease-spring),background .18s var(--ios-ease-out),color .18s var(--ios-ease-out);
 }
 .ios-persona-chip:hover{background:rgba(120,120,128,.24)}
-#ac-content.dark .ios-persona-chip:hover,.dark-mode .ios-persona-chip:hover{background:rgba(120,120,128,.44)}
+#ac-content.dark .ios-persona-chip:hover,body[data-ub-dark="1"].dark-mode .ios-persona-chip:hover{background:rgba(120,120,128,.44)}
 .ios-persona-chip:active{transform:scale(.93)}
 .ios-persona-chip.active{background:var(--ios-label);color:var(--ios-canvas);font-weight:600}
 
@@ -877,7 +877,7 @@ button.ios-chip:active{transform:scale(.95)}
   transition:transform .15s var(--ios-ease-spring),background .15s;
 }
 .char-hub-theme-ios .char-hub-cr-chip:hover{background:rgba(120,120,128,.24)}
-#ac-content.dark .char-hub-theme-ios .char-hub-cr-chip:hover,.dark-mode .char-hub-theme-ios .char-hub-cr-chip:hover,.panel-overlay.dark .char-hub-theme-ios .char-hub-cr-chip:hover{background:rgba(120,120,128,.44)}
+#ac-content.dark .char-hub-theme-ios .char-hub-cr-chip:hover,body[data-ub-dark="1"].dark-mode .char-hub-theme-ios .char-hub-cr-chip:hover,.panel-overlay.dark .char-hub-theme-ios .char-hub-cr-chip:hover{background:rgba(120,120,128,.44)}
 .char-hub-theme-ios .char-hub-cr-chip:active{transform:scale(.93)}
 .char-hub-theme-ios .char-hub-cr-chip.active{background:var(--ios-label);color:var(--ios-canvas);border-color:transparent}
 /* 编年史按日成卡：日期节点=accent 圆徽，事件列表在卡内 */
@@ -891,7 +891,7 @@ button.ios-chip:active{transform:scale(.95)}
   transition:transform .15s var(--ios-ease-spring),background .15s;
 }
 .char-hub-theme-ios .char-hub-ms-node:hover{background:rgba(0,122,255,.18)}
-#ac-content.dark .char-hub-theme-ios .char-hub-ms-node:hover,.dark-mode .char-hub-theme-ios .char-hub-ms-node:hover,.panel-overlay.dark .char-hub-theme-ios .char-hub-ms-node:hover{background:rgba(10,132,255,.30)}
+#ac-content.dark .char-hub-theme-ios .char-hub-ms-node:hover,body[data-ub-dark="1"].dark-mode .char-hub-theme-ios .char-hub-ms-node:hover,.panel-overlay.dark .char-hub-theme-ios .char-hub-ms-node:hover{background:rgba(10,132,255,.30)}
 .char-hub-theme-ios .char-hub-ms-node:active{transform:scale(.92)}
 .char-hub-theme-ios .char-hub-ms-date{padding-top:3px}
 .char-hub-theme-ios .char-hub-ms-hint{text-align:center;color:var(--ios-label-3);margin-top:12px}
@@ -984,8 +984,8 @@ button.ios-chip:active{transform:scale(.95)}
 }
 .ub-hl-ios{--ub-hl-color:rgba(0,122,255,.22);border-radius:12px}
 .ub-hl-ios::after{background:rgba(0,122,255,.05)}
-.dark .ub-hl-ios,.dark-mode .ub-hl-ios{--ub-hl-color:rgba(10,132,255,.35)}
-.dark .ub-hl-ios::after,.dark-mode .ub-hl-ios::after{background:rgba(10,132,255,.1)}
+.dark .ub-hl-ios,body[data-ub-dark="1"].dark-mode .ub-hl-ios{--ub-hl-color:rgba(10,132,255,.35)}
+.dark .ub-hl-ios::after,body[data-ub-dark="1"].dark-mode .ub-hl-ios::after{background:rgba(10,132,255,.1)}
 
 /* ═══ ⑫ 折叠态（共享规则，与各主题一致） ═══ */
 #ac-statusbar-wrapper.ub-collapsed{display:none!important;visibility:hidden!important;pointer-events:none!important;overflow:hidden!important}
@@ -1024,8 +1024,8 @@ export const iosCSS = iosCoreCSS + baseCSS + /* css */ `
 .option-item:hover{background:var(--ios-fill);border-color:transparent}
 .option-item:active{transform:scale(.975)}
 .option-number{border-right:none;background:var(--ios-tint);color:var(--ios-accent);border-radius:999px}
-.dark .option-item,.dark-mode .option-item{background:var(--ios-surface-solid);border-color:transparent;box-shadow:0 0 0 1px var(--ios-sep);color:var(--ios-label)}
-.dark .option-item:hover,.dark-mode .option-item:hover{background:var(--ios-fill);border-color:transparent}
+.dark .option-item,body[data-ub-dark="1"].dark-mode .option-item{background:var(--ios-surface-solid);border-color:transparent;box-shadow:0 0 0 1px var(--ios-sep);color:var(--ios-label)}
+.dark .option-item:hover,body[data-ub-dark="1"].dark-mode .option-item:hover{background:var(--ios-fill);border-color:transparent}
 
 /* 数据库查看器 / 确认框 / 迁移提示：圆角与字体统一 */
 .db-viewer-popup,.db-row-detail-popup,.db-confirm-popup,.db-card,.db-tab,.db-search,.db-sort-select,.db-sort-dir,.db-add-btn,.db-edit-btn,.cm-am-btn{border-radius:10px;font-family:var(--ios-font)}

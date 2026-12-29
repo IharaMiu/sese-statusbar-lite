@@ -16,6 +16,11 @@ export const LEGACY_WB_ENTRY_PREFIXES = [
   'UBS-月信',
   'UBS-经期',
   'UBS-孕期',
+  // 动静分离：高频常驻动态条目已迁至 setExtensionPrompt 内存槽，自动回收升级前静态残留
+  'UBS-生理孕程与私密开发',
+  'UBS-日历-今日',
+  'UBS-日历-未发生',
+  'UBS-日历-已发生',
 ] as const;
 
 export function isLegacyWorldbookEntryName(name: string): boolean {

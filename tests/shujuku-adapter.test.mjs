@@ -174,3 +174,53 @@ test('跨主题旧列名别名与 minimal 静态壳生理监测按钮就绪', as
   assert.ok(indexHtml.includes('id="ac-intimate-btn-minimal"'));
   assert.ok(indexHtml.includes('id="sys-protagonist-intimate"'));
 });
+
+test('V4.1 模板提示词、SQL 宏与关键字段更新规范自洽（含主角与扩展列）', () => {
+  // 1. 所有含 sendRowsSqlTemplate 的表，其 FROM <table> 必须与自身 DDL 物理表名一致
+  for (const key of Object.keys(v41Tpl).filter(k => k.startsWith('sheet_'))) {
+    const sheet = v41Tpl[key];
+    const tpl = String(sheet.updateConfig?.sendRowsSqlTemplate || '');
+    if (!tpl) continue;
+    const parsed = adapter.parseSheetDdl(sheet.sourceData?.ddl);
+    assert.ok(parsed?.tableName, `${key} 缺少 DDL 表名`);
+    assert.ok(
+      tpl.includes(`FROM ${parsed.tableName}`),
+      `${key} sendRowsSqlTemplate 未引用 DDL 物理表名 ${parsed.tableName}`,
+    );
+  }
+  const relTpl = String(v41Tpl.sheet_char_relations.updateConfig?.sendRowsSqlTemplate || '');
+  assert.ok(!relTpl.includes('renwuguanxibiao'), '人物关系表 SQL 宏不应残留旧表名 renwuguanxibiao');
+  assert.ok(!relTpl.includes('current_status'), '人物关系表 SQL 宏不应残留旧列名 current_status');
+  assert.ok(relTpl.includes('relation_status'), '人物关系表 SQL 宏应使用 DDL 列名 relation_status');
+
+  // 2. 重要角色表不应残留已删除列/表引用，且覆盖全部 V4.1 扩展列
+  const npcText = [
+    v41Tpl.sheet_important_npc.sourceData?.note,
+    v41Tpl.sheet_important_npc.sourceData?.initNode,
+    v41Tpl.sheet_important_npc.sourceData?.insertNode,
+    v41Tpl.sheet_important_npc.sourceData?.updateNode,
+  ].join('\n');
+  assert.ok(!npcText.includes('relations_text'), '重要角色表不应残留不存在的列 relations_text');
+  assert.ok(!npcText.includes('nsfw_profile'), '重要角色表不应残留已删除表 nsfw_profile 引用');
+  for (const col of ['character_role', 'birthday', 'attitude_to_protagonist', 'milestones', 'personality_shift', 'away_status']) {
+    assert.ok(v41Tpl.sheet_important_npc.sourceData.note.includes(col), `重要角色表 note 缺少 ${col}`);
+    assert.ok(v41Tpl.sheet_important_npc.sourceData.initNode.includes(col), `重要角色表 initNode 缺少 ${col}`);
+    assert.ok(v41Tpl.sheet_important_npc.sourceData.updateNode.includes(col), `重要角色表 updateNode 缺少 ${col}`);
+  }
+
+  // 3. 主角信息表 initNode/updateNode 覆盖 location_name/birthday/identity_text/monitor_events
+  for (const col of ['location_name', 'birthday', 'identity_text', 'monitor_events']) {
+    assert.ok(v41Tpl.sheet_protagonist_info.sourceData.initNode.includes(col), `主角信息表 initNode 缺少 ${col}`);
+    assert.ok(v41Tpl.sheet_protagonist_info.sourceData.updateNode.includes(col), `主角信息表 updateNode 缺少 ${col}`);
+  }
+
+  // 4. 备忘录表 note 包含角色日记类与 appointed_time，且不含互斥的“五类”限制
+  const memoNote = String(v41Tpl.sheet_memo.sourceData?.note || '');
+  assert.ok(memoNote.includes('角色日记类'), '备忘录表 note 应包含 角色日记类');
+  assert.ok(memoNote.includes('appointed_time'), '备忘录表 note 应包含 appointed_time');
+  assert.ok(!memoNote.includes('必须从以下五类中选择'), '备忘录表 note 不应限制为五类');
+  assert.ok(
+    !memoNote.includes("category 仅允许 ('秘密线索类','阶段节点类','大事件类','多子项成果类','约定承诺类')"),
+    '备忘录表 note 强约束应包含 角色日记类',
+  );
+});

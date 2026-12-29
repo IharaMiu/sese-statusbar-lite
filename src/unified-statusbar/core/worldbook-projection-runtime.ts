@@ -1,6 +1,11 @@
 import { getTavernHelper } from './env';
 import { getConfig } from './config-store';
-import { reconcileCalendarWorldbookEntries } from './calendar-core';
+import { getCurrentStoryChatKey } from './story-floor-store';
+import {
+  syncAllDynamicExtensionPrompts,
+  syncCalendarExtensionPrompts,
+  syncIntimateExtensionPrompt,
+} from './extension-prompt-runtime';
 import {
   getLatestItemUseWorldbookActive,
   getLatestPlayWorldbookSelection,
@@ -21,9 +26,10 @@ import { reclaimLegacyWorldbookEntries } from './legacy-worldbook-entries';
 import { setWorldbookProjectionDispatcher, type WorldbookProjectionReason } from './worldbook-projection-events';
 import { isRefillMode } from './refill-mode';
 import { reconcileCurrentVisualEntries } from '../../visual/projection';
-import { reconcileIntimateWorldbookEntries } from './intimate-engine/runtime';
 
 let registry: ReturnType<typeof createWorldbookProjectionRegistry> | null = null;
+/** 上次成功完成全量绿灯世界书投影的 chatKey（用于 GENERATION_AFTER_COMMANDS 发送前阻塞守卫）。 */
+let _lastProjectedChatKey: string | null = null;
 /** registry 初始化前注册的外部投影（台账/小手机可能先于主项目 init）：init 时统一补注册。 */
 const pendingExternal = new Map<string, RegisteredWorldbookProjection>();
 /** registry 初始化前到达的外部异步请求：init 时补发（重填模式直接丢弃，关闭后 refreshAll 重建）。 */
@@ -49,11 +55,6 @@ export function initializeWorldbookProjectionRuntime(): void {
         id: 'legacy-reclaim',
         isEnabled: () => true,
         reconcile: entries => reclaimLegacyWorldbookEntries(entries),
-      },
-      {
-        id: 'calendar',
-        isEnabled: () => getConfig().calendarEnabled !== false,
-        reconcile: entries => reconcileCalendarWorldbookEntries(entries),
       },
       {
         id: 'play',
@@ -110,11 +111,6 @@ export function initializeWorldbookProjectionRuntime(): void {
         reconcile: entries => reconcileCharacterDynamicEntries(entries),
       },
       {
-        id: 'intimate-monitor',
-        isEnabled: () => getConfig().intimateMonitorMode !== 'off',
-        reconcile: entries => reconcileIntimateWorldbookEntries(entries),
-      },
-      {
         // 人物关系表 → 与触发关键词条目（姓名A 主关键词 + 姓名B 次关键词 and_any）
         // 台账模式且台账侧给本表开了世界书注入 → 由台账独占投影（同形条目），此处给空集撤场
         id: 'char-relations',
@@ -135,22 +131,62 @@ export function initializeWorldbookProjectionRuntime(): void {
   if (!isRefillMode()) {
     for (const id of externalIds) void registry.requestProjection(id, 'data-change');
   }
-  setWorldbookProjectionDispatcher((id: string, reason: WorldbookProjectionReason) => { void registry?.requestProjection(id, reason); });
+  setWorldbookProjectionDispatcher((id: string, reason: WorldbookProjectionReason) => {
+    // 动静分离：常驻高频蓝灯条目走原生 setExtensionPrompt 内存槽，零世界书文件 I/O
+    if (id === 'intimate-monitor') {
+      syncIntimateExtensionPrompt();
+      return;
+    }
+    if (id === 'calendar') {
+      syncCalendarExtensionPrompts();
+      return;
+    }
+    void registry?.requestProjection(id, reason);
+  });
+}
+
+export function getLastProjectedChatKey(): string | null {
+  return _lastProjectedChatKey;
+}
+
+/** GENERATION_AFTER_COMMANDS 临发前守卫：同步常驻内存槽，并在 chatKey 不一致时阻塞等待绿灯世界书洗净重刷。 */
+export async function ensureWorldbookProjectedForGeneration(): Promise<void> {
+  syncAllDynamicExtensionPrompts();
+  if (isRefillMode()) return;
+  const curKey = getCurrentStoryChatKey() || null;
+  if (curKey !== _lastProjectedChatKey) {
+    await refreshAllWorldbookProjections();
+  }
 }
 
 export function advanceWorldbookProjectionScope(): void {
+  _lastProjectedChatKey = null;
   if (!registry) return;
   registry.advanceScope();
   resetCharacterRelationWorldbookCache();
 }
 
-export function refreshAllWorldbookProjections(): Promise<void> {
+export async function refreshAllWorldbookProjections(): Promise<void> {
   // 重填模式：所有自动世界书写入一律抑制；关闭后本函数会按当前数据整本重建。
-  if (isRefillMode()) return Promise.resolve();
-  return registry?.refreshAllForCurrentScope() || Promise.resolve();
+  syncAllDynamicExtensionPrompts();
+  if (isRefillMode()) return;
+  if (!registry) return;
+  const targetKey = getCurrentStoryChatKey() || null;
+  await registry.refreshAllForCurrentScope();
+  if (targetKey && targetKey === (getCurrentStoryChatKey() || null)) {
+    _lastProjectedChatKey = targetKey;
+  }
 }
 
 export function setWorldbookProjectionEnabled(id: string, enabled: boolean): Promise<void> {
+  if (id === 'intimate-monitor') {
+    syncIntimateExtensionPrompt(true);
+    return Promise.resolve();
+  }
+  if (id === 'calendar') {
+    syncCalendarExtensionPrompts(true);
+    return Promise.resolve();
+  }
   return registry?.setFeatureEnabled(id, enabled) || Promise.resolve();
 }
 

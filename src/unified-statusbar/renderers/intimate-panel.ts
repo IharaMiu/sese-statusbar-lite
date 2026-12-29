@@ -40,6 +40,7 @@ import {
 } from '../core/intimate-engine/store';
 import {
   aiBackfillIntimateProfile,
+  buildIntimateWorldbookText,
   hydrateInitialProfileFromSheets,
   isEligibleForIntimateMonitor,
   listEligibleIntimateCharacters,
@@ -640,6 +641,16 @@ export function showIntimateMonitorPopup(initialCharName?: string, onUpdated?: (
           ${bundle.dev.imprintPrevPartner ? `<div class="ub-intimate-plaque">肉体印记覆写：${escapeHtml(bundle.dev.imprintPrevPartner)} → ${escapeHtml(bundle.dev.imprintCurrentPartner)}（${bundle.dev.imprintCoverPct}%）</div>` : ''}
         </div>`;
       }
+
+      // 3.5 当前正文注入预览（setExtensionPrompt: ubs_intimate_monitor）
+      const previewText = buildIntimateWorldbookText();
+      bodyHtml += `
+      <details class="ub-intimate-section" style="padding:8px 12px;">
+        <summary style="cursor:pointer;font-size:12px;font-weight:600;user-select:none;">查看当前正文注入预览（setExtensionPrompt）</summary>
+        ${previewText
+          ? `<pre style="margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.5;max-height:220px;overflow:auto;padding:8px;border-radius:6px;background:rgba(128,128,128,0.1);">${escapeHtml(previewText)}</pre>`
+          : '<div style="margin-top:6px;font-size:11px;opacity:.7;">当前无在场女性角色或处于仅记录/关闭模式，未向正文注入内容</div>'}
+      </details>`;
 
       // 4. 开发档案模板库
       bodyHtml += `

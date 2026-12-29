@@ -1,4 +1,4 @@
-import { build } from 'esbuild';
+import { build, transform } from 'esbuild';
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -52,7 +52,8 @@ if (pkg.sourceModule === 'unified-statusbar') {
     if (typeof cssText !== 'string') {
       throw new Error(`无法提取主题样式 ${style}CSS`);
     }
-    await writeFile(path.join(themesDir, `${style}.css`), cssText, 'utf8');
+    const minRes = await transform(cssText, { loader: 'css', minify: true });
+    await writeFile(path.join(themesDir, `${style}.css`), minRes.code, 'utf8');
   }
 }
 

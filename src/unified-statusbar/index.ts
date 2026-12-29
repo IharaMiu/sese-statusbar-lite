@@ -64,6 +64,7 @@ import { showMapPopup } from './renderers/map-panel';
 import { setNotifyBeautifyEnabled } from './styles/notify-base';
 import {
   advanceWorldbookProjectionScope,
+  ensureWorldbookProjectedForGeneration,
   initializeWorldbookProjectionRuntime,
   refreshAllWorldbookProjections,
   registerExternalWorldbookProjection,
@@ -72,10 +73,10 @@ import {
   setWorldbookProjectionEnabled,
   unregisterExternalWorldbookProjection,
 } from './core/worldbook-projection-runtime';
+import { syncAllDynamicExtensionPrompts } from './core/extension-prompt-runtime';
 import { requestWorldbookProjection } from './core/worldbook-projection-events';
 import { registerStorageRelocationCopier, unregisterStorageRelocationCopier } from './core/storage-relocation-bridge';
 import { syncCharacterRelationWorldbook } from './core/character-relation-worldbook';
-import { MAP_BASE_CSS, buildMapThemeVarsCss } from './styles/map-base';
 import {
   initPortraitSystem,
   refreshPortraitDebounced,
@@ -346,29 +347,10 @@ function injectWarehouseCSS(): void {
 }
 
 
-// 注入地图面板 CSS（主题变量 + 共享基底）；内容不变时不触发 CSS 重解析
-let _mapCssCacheStyle: StyleType | null = null;
-let _mapCssCacheText = '';
+// 仅在关闭地图时清理已注入的地图样式（首次打开地图弹窗时在 map-panel.ts 内惰性注入）
 function injectMapCSS(enabled = getConfig().mapEnabled): void {
-  const existing = document.getElementById('statusbar-map-style');
-  if (!enabled) {
-    if (existing) existing.remove();
-    return;
-  }
-  if (_mapCssCacheStyle !== currentStyle) {
-    _mapCssCacheStyle = currentStyle;
-    _mapCssCacheText = buildMapThemeVarsCss(currentStyle) + '\n' + MAP_BASE_CSS;
-  }
-  const cssText = _mapCssCacheText;
-  if (existing) {
-    if (existing.textContent === cssText) return;
-    existing.textContent = cssText;
-    return;
-  }
-  const style = document.createElement('style');
-  style.id = 'statusbar-map-style';
-  style.textContent = cssText;
-  document.head.appendChild(style);
+  if (enabled) return;
+  document.getElementById('statusbar-map-style')?.remove();
 }
 
 // 注入立绘面板 CSS（共享基底，5 主题通用）；内容不变时复用现有节点
@@ -2334,6 +2316,7 @@ setConfigChangeCallback(() => {
   lastWardrobeEnabled = newConfig.wardrobeEnabled;
   if (newConfig.dsCacheOptimize !== lastDsCacheOptimize) {
     lastDsCacheOptimize = newConfig.dsCacheOptimize;
+    syncAllDynamicExtensionPrompts();
     void repositionManagedWbEntries();
     // 外部注册投影（如小手机消息记录）不在 MANAGED 名单里，靠自身 reconcile 的 dsCachePos 重定位——全量刷新一遍
     void refreshAllWorldbookProjections();
@@ -2602,6 +2585,7 @@ function showPopupOrToggle(popupId: string, showFn: () => void): void {
 function handleReinject(): void {
   flushIntimatePanelPersist();
   resetIntimateStoreCache();
+  syncAllDynamicExtensionPrompts();
   advanceWardrobeProjectionEpoch();
   // F47(第十二轮)：wrapper 可能刚被 loader 重建（跟随底部切聊清空 #chat 等），
   // 萦绕主题的「内容没变就不写 DOM」哨兵必须归零，否则新壳停在模板默认值。
@@ -2900,6 +2884,8 @@ async function init(): Promise<void> {
       // 切卡屏障：先排空数据库写回队列，防跨卡串数据（队列批次按旧卡 row_id 寻址）
       void flushDbWrites();
       advanceWardrobeProjectionEpoch();
+      resetIntimateStoreCache();
+      syncAllDynamicExtensionPrompts();
       const readyChatKey = getCurrentStoryChatKey();
       if (readyChatKey) {
         void initStoryBackupSystem(readyChatKey);
@@ -2919,11 +2905,16 @@ async function init(): Promise<void> {
       } else if (!isRefillMode()) {
         void reconcileWardrobeStateAndProjection();
       }
-      // 切换到新角色卡：重注入切卡时缺失的世界书条目（地图节点/概览、日历WB）。
-      // 地图/立绘刷新与玩法WB已分别由 runReadyStoryAutomation / handleReinject 负责，此处不重跑，避免重复劳动。
-      // 覆盖「欢迎页面 → 选角色卡」（init 时因无 chatKey 跳过的初始化在此补做）与卡间切换。
-      // 用 requestIdleCallback 延后（B2）：进卡首屏 DB 数据已渲染后再做世界书同步，不阻塞首屏。
-      if (!isRefillMode()) scheduleIdle(() => reapplyCharacterCardWorldbooks());
+      // 切换到新角色卡/新对话：标记绿灯世界书待重刷，并刷新/清空主世界书中的绿灯条目。
+      // 覆盖「欢迎页面 → 选角色卡」（init 时因无 chatKey 跳过的初始化在此补做）与卡间/对话间切换。
+      // 用 requestIdleCallback 延后（B2）：若玩家在重刷完成前点发送，GENERATION_AFTER_COMMANDS 守卫会 await 兜底。
+      if (!isRefillMode()) {
+        advanceWorldbookProjectionScope();
+        scheduleIdle(() => {
+          void refreshAllWorldbookProjections();
+          reapplyCharacterCardWorldbooks();
+        });
+      }
     });
   }
   const initialStoragePromise = initializeStatusbarStorage();
@@ -3470,6 +3461,13 @@ async function doInitRender(): Promise<void> {
       const st: any = typeof rawSt?.getContext === 'function' ? rawSt.getContext() : rawSt;
       const eventSource = st?.eventSource;
       const eventTypes = st?.eventTypes;
+      if (eventSource && typeof eventSource.on === 'function' && !(window as any).__ub_gen_after_commands_guard_bound) {
+        const genAfterCmd = (eventTypes?.GENERATION_AFTER_COMMANDS as string | undefined) || 'GENERATION_AFTER_COMMANDS';
+        eventSource.on(genAfterCmd, async () => {
+          await ensureWorldbookProjectedForGeneration();
+        });
+        (window as any).__ub_gen_after_commands_guard_bound = true;
+      }
       const msgReceived = eventTypes?.MESSAGE_RECEIVED as string | undefined;
       if (eventSource && typeof eventSource.on === 'function' && msgReceived) {
         eventSource.on(msgReceived, function (_message_id: number, type: string) {
@@ -3512,8 +3510,10 @@ async function doInitRender(): Promise<void> {
   initStoryImageAutoTrigger();
   // 一次性静默清理旧版已移除模块（技能/货币）残留的全局正则脚本
   void cleanupRetiredRegexScriptsOnce();
-  // 外置玩法库后台预热 + 酒馆 SmartTheme 实时变量联动（生理面板 CSS 已改为首次打开时惰性注入）
-  void ensureBundledPlayDataLoaded();
+  // 外置玩法库仅在启用时后台空闲预热 + 酒馆 SmartTheme 实时变量联动（生理/日历/地图 CSS 均已改为首次开窗惰性注入）
+  if (getConfig().nsfwPlayEnabled) {
+    scheduleIdle(() => { void ensureBundledPlayDataLoaded(); });
+  }
   initTavernSmartThemeSync();
   // 楼层「重新生成插图」按钮：宿主 #chat 变化持续注入（幂等；内部由 storyImageEnabled 开关守卫）
   initStoryImageFloorButton();
@@ -3524,7 +3524,6 @@ async function doInitRender(): Promise<void> {
 
   // 注入功能 CSS（纯样式，与角色卡无关，欢迎页面也要先就位以便切卡后立即可用）
   const _mapCfg = getConfig();
-  if (_mapCfg.mapEnabled) injectMapCSS();
   if (_mapCfg.portraitEnabled) injectPortraitCSS();
   injectStoryImageCSS();
   // 地图角色标记点击 → 弹窗（一次性全局监听，map-system 通过 CustomEvent 触发）

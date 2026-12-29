@@ -7,6 +7,7 @@ import { deleteStoryFeature, getCurrentStoryChatKey, hasStoryFeature, readStoryF
 import { dsCachePos, registerManagedWbEntry } from './wb-position';
 import { hasWorldbookProjectionDispatcher, requestWorldbookProjection } from './worldbook-projection-events';
 import { buildTodayBirthdayLine, collectCharacterBirthdays } from './birthday';
+import { syncCalendarExtensionPrompts } from './extension-prompt-runtime';
 import {
   CALENDAR_HOLIDAYS_STORY_KEY,
   buildTodayHolidayLine,
@@ -395,7 +396,20 @@ function computeCalendarProjectionSignature(): string {
   return `${getCurrentStoryChatKey()}|${calendarContent}|${ambient}`;
 }
 
-export async function projectCalendarToWorldbook(input?: CalendarStoryData): Promise<boolean> {
+/** 供 extension-prompt-runtime 调用：构建今日日历提示词文本（含日期、天气、生日、今日节假日与事件）。 */
+export function buildCalendarTodayPromptText(input?: CalendarStoryData): string {
+  const data = input || normalizeCalendarStory(readStoryFeature(CALENDAR_STORY_KEY, emptyCalendarStory()));
+  return buildTodayProjectionContent(data, getTodayDateKey());
+}
+
+/** 供 extension-prompt-runtime 调用：构建未来日历提示词文本（含临近 7 天节假日预告与未来事件）。 */
+export function buildCalendarFuturePromptText(input?: CalendarStoryData): string {
+  const data = input || normalizeCalendarStory(readStoryFeature(CALENDAR_STORY_KEY, emptyCalendarStory()));
+  return buildFutureProjectionContent(data.future, getTodayDateKey());
+}
+
+export async function projectCalendarToWorldbook(_input?: CalendarStoryData): Promise<boolean> {
+  // 动静分离：日历常驻提示已迁至 SillyTavern 原生 setExtensionPrompt 内存槽（零世界书文件 I/O）
   if (hasWorldbookProjectionDispatcher()) {
     const signature = computeCalendarProjectionSignature();
     if (signature === _lastCalendarProjSig) return true;
@@ -403,61 +417,8 @@ export async function projectCalendarToWorldbook(input?: CalendarStoryData): Pro
     requestWorldbookProjection('calendar', 'data-change');
     return true;
   }
-  const th = getTavernHelper();
-  const wbName = await getStorageWorldbookName();
-  if (!th) return false;
-  if (!wbName) {
-    return false;
-  }
-  const data = input || normalizeCalendarStory(readStoryFeature(CALENDAR_STORY_KEY, emptyCalendarStory()));
-  try {
-    const wb = await th.getWorldbook(wbName);
-    if (!Array.isArray(wb)) return false;
-    const todayKey = getTodayDateKey();
-    const calendarEnabled = getConfig().calendarEnabled !== false;
-    const todayContent = buildTodayProjectionContent(data, todayKey);
-    const futureContent = buildFutureProjectionContent(data.future, todayKey);
-    const todayEntry = {
-      name: WB_TODAY_NAME, comment: WB_TODAY_NAME,
-      enabled: calendarEnabled && !!todayContent,
-      content: todayContent,
-      strategy: { type: 'constant', keys: [] },
-      position: dsCachePos({ type: 'at_depth', depth: 0, role: 'system', order: 199 }),
-      recursion: STANDARD_RECURSION,
-      addMemo: true, triggers: [],
-    };
-    const futureEntry = {
-      name: WB_FUTURE_NAME, comment: WB_FUTURE_NAME,
-      enabled: calendarEnabled && !!futureContent,
-      content: futureContent,
-      strategy: { type: 'constant', keys: [] },
-      position: dsCachePos({ type: 'before_character_definition', role: 'system', depth: 0, order: 100 }),
-      recursion: STANDARD_RECURSION,
-      addMemo: true, triggers: [],
-    };
-
-    let changed = false;
-    for (const entry of [todayEntry, futureEntry]) {
-      const idx = wbEntryIndexByName(wb, entry.name);
-      // 没有可投影内容时不新建空条目；已有条目则保留并关闭，便于后续无损恢复。
-      if (idx < 0 && !entry.content) continue;
-      if (idx < 0) {
-        wb.push(entry);
-        changed = true;
-      } else if (!projectionEntryMatches(wb[idx], entry)) {
-        wb[idx] = { ...wb[idx], ...entry };
-        changed = true;
-      }
-    }
-
-    const projected = wb.filter((e: any) => wbEntryName(e) !== WB_PAST_NAME);
-    if (projected.length !== wb.length) changed = true;
-    if (changed) await th.replaceWorldbook(wbName, projected);
-    return true;
-  } catch (e) {
-    console.warn('[日历] 世界书投影失败:', e);
-    return false;
-  }
+  syncCalendarExtensionPrompts(true);
+  return true;
 }
 
 export async function loadCalendarData(): Promise<{ past: CalendarWBData; future: CalendarWBData }> {
@@ -657,6 +618,8 @@ export async function deleteCalendarWBEntries(): Promise<{ deleted: number; erro
     return { deleted: 0, error: '聊天楼层保存失败，未删除日历数据' };
   }
   await deleteStoryFeature(CALENDAR_LAST_DATE_KEY);
+  _lastCalendarProjSig = null;
+  syncCalendarExtensionPrompts(true);
   let deleted = hadStory ? 1 : 0;
   const th = getTavernHelper();
   const wbName = await getStorageWorldbookName();
