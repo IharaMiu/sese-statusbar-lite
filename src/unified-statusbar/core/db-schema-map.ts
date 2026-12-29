@@ -9,7 +9,7 @@
 // 物理名以数据库插件实际物理表为准（zhujuexinxibiao/ero_power 等，
 // 与 gacha/shop/skill 各模块既有硬编码一致——本表只是把既有事实收敛到一处）。
 
-import { parseSheetDdl, resolveSheetByLogicalName } from './shujuku-adapter';
+import { getColumnAliases, parseSheetDdl, resolveSheetByLogicalName } from './shujuku-adapter';
 
 export interface DbSchemaTable {
   /** 物理表名（真数据库后端 SQL 用） */
@@ -44,23 +44,23 @@ export const DB_SCHEMA_MAP: Record<string, DbSchemaTable> = {
     },
   },
   '瑟瑟任务表': {
-    physical: 'seserenwubiao',
+    physical: 'quests',
     columns: {
-      '任务名称': 'mission_name',
-      '任务描述': 'mission_desc',
-      '任务目标': 'mission_objective',
-      '完成情况': 'completion_status',
+      '任务名称': 'quest_name',
+      '任务描述': 'quest_desc',
+      '任务目标': 'target_desc',
+      '完成情况': 'status_tag',
     },
   },
   '备忘录': {
-    physical: 'beiwanglu',
+    physical: 'memo',
     columns: {
-      '备忘标题': 'memo_title',
-      '类型': 'memo_type',
-      '相关角色': 'related_character',
-      '详细内容': 'detail_desc',
-      '当前状态': 'current_status',
-      '记录时间': 'start_time',
+      '备忘标题': 'title',
+      '类型': 'category',
+      '相关角色': 'involved_objects',
+      '详细内容': 'content',
+      '当前状态': 'archive_status',
+      '记录时间': 'record_date',
       '约定时间': 'appointed_time',
       '后续结果': 'result_note',
     },
@@ -150,7 +150,12 @@ export function sqlTableName(tableName: string): string {
 export function sqlColumnName(tableName: string, column: string): string | null {
   if (isLedgerBackend()) return column;
   const dynamic = resolveDynamicDdl(tableName);
-  if (dynamic?.logicalToPhysical[column]) return dynamic.logicalToPhysical[column];
+  if (dynamic) {
+    if (dynamic.logicalToPhysical[column]) return dynamic.logicalToPhysical[column];
+    for (const alias of getColumnAliases(column)) {
+      if (dynamic.logicalToPhysical[alias]) return dynamic.logicalToPhysical[alias];
+    }
+  }
   return DB_SCHEMA_MAP[tableName]?.columns[column] ?? null;
 }
 

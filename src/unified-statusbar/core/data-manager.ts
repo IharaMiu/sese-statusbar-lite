@@ -484,8 +484,15 @@ interface SqlPilotTableDescriptor {
 const SQL_PILOT_TABLES: Readonly<Record<SqlPilotTableName, SqlPilotTableDescriptor>> = {
   '物品表': { sheetKey: 'sheet_inventory' },
   '备忘录': { sheetKey: 'sheet_memo' },
-  '瑟瑟任务表': { sheetKey: 'sheet_k7gp2gbw7' },
+  '瑟瑟任务表': { sheetKey: 'sheet_quests' },
 };
+
+function resolvePilotSheetKey(tableName: SqlPilotTableName): string {
+  const sheet = getSheetByName(tableName);
+  const uid = String(sheet?.uid || '').trim();
+  if (uid) return uid;
+  return SQL_PILOT_TABLES[tableName].sheetKey;
+}
 
 export function isSqlPilotTableName(tableName: string): tableName is SqlPilotTableName {
   return Object.prototype.hasOwnProperty.call(SQL_PILOT_TABLES, tableName);
@@ -542,19 +549,19 @@ export async function insertContentRowSqlFirst(
 ): Promise<boolean> {
   return withDbWriteTiming('db-write:insertSqlFirst', async () => {
     if (!isSqlPilotTableName(tableName)) return false;
-    const descriptor = SQL_PILOT_TABLES[tableName];
     const statement = buildPilotInsert(tableName, data);
     if (!statement) return false;
     const api = getAutoCardAPI();
     if (!api) return false;
     if (!isSqliteMode()) return false;
+    const targetSheetKey = resolvePilotSheetKey(tableName);
 
     if (typeof api.executeSqlMutation === 'function') {
       try {
         const result = await api.executeSqlMutation(
           statement.parameterizedSql,
           statement.params,
-          { targetSheetKeys: [descriptor.sheetKey] },
+          { targetSheetKeys: [targetSheetKey] },
         );
         if (!mutationChangedExactlyOneRow(result)) return false;
         invalidateCache();
@@ -569,7 +576,7 @@ export async function insertContentRowSqlFirst(
       try {
         const result = await api.executeSqlBatch({
           sql: statement.batchSql,
-          targetSheetKeys: [descriptor.sheetKey],
+          targetSheetKeys: [resolvePilotSheetKey(tableName)],
         });
         if (result?.success !== true) return false;
         invalidateCache();
@@ -676,7 +683,7 @@ export async function deleteContentRowSqlFirstDetailed(
       if (!Number.isInteger(rowId) || rowId <= 0) return fail('invalid_row_id', `无法解析第 ${rowIndex} 行的 row_id`, `cell=${String(row[rowIdColumn] ?? '')}`);
       context.rowId = rowId;
 
-      const descriptor = SQL_PILOT_TABLES[tableName];
+      const targetSheetKey = resolvePilotSheetKey(tableName);
       const api = getAutoCardAPI();
       context.api = api;
       if (!api) return fail('api_unavailable', '表格后端不可用（台账可能尚未装载）');
@@ -687,7 +694,7 @@ export async function deleteContentRowSqlFirstDetailed(
         const result = await api.executeSqlMutation(
           parameterizedSql,
           [rowId],
-          { targetSheetKeys: [descriptor.sheetKey] },
+          { targetSheetKeys: [targetSheetKey] },
         );
         if (mutationChangedExactlyOneRow(result)) {
           invalidateCache();
@@ -714,7 +721,7 @@ export async function deleteContentRowSqlFirstDetailed(
       if (typeof api.executeSqlBatch === 'function') {
         const result = await api.executeSqlBatch({
           sql: `DELETE FROM ${sqlTableName(tableName)} WHERE row_id = ${rowId}`,
-          targetSheetKeys: [descriptor.sheetKey],
+          targetSheetKeys: [resolvePilotSheetKey(tableName)],
         });
         if (result?.success === true) {
           invalidateCache();
@@ -813,7 +820,7 @@ export async function applyBatchDeleteToTable(
     try {
       const result = await api.executeSqlBatch({
         sql,
-        targetSheetKeys: [SQL_PILOT_TABLES[tableName].sheetKey],
+        targetSheetKeys: [resolvePilotSheetKey(tableName)],
       });
       if (result?.success !== true) return { ok: false, deleted: 0, skipped };
       invalidateCache();
@@ -840,7 +847,7 @@ export async function batchInsertRows(
     try {
       const result = await api.executeSqlBatch({
         sql,
-        targetSheetKeys: [SQL_PILOT_TABLES[tableName].sheetKey],
+        targetSheetKeys: [resolvePilotSheetKey(tableName)],
       });
       if (result?.success !== true) return false;
       invalidateCache();

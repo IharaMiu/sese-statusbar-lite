@@ -71,10 +71,10 @@ export const SHUJUKU_TABLE_ALIAS_GROUPS: readonly (readonly string[])[] = [
   ['重要角色表', '恋爱对象表', '角色里程碑表', '人物性格偏移表', '性格演变表', 'important_npc', 'sheet_important_npc', 'zhongyaojiaosebiao', 'lianaiduixiangbiao', 'jiaoselichengbeibiao', 'xinggeyanbianbiao'],
   ['技能表', '主角技能表', 'protagonist_skills', 'sheet_protagonist_skills', 'jinengbiao'],
   ['重要物品表', '物品表', 'inventory', 'sheet_inventory', 'wupinbiao'],
-  ['备忘录表', '恋爱日记表', 'memo', 'sheet_memo', 'beiwanglubiao', 'lianairijibiao'],
+  ['备忘录表', '备忘录', '恋爱日记表', 'memo', 'sheet_memo', 'beiwanglubiao', 'beiwanglu', 'lianairijibiao'],
   ['势力表', 'factions', 'sheet_factions', 'shilibiao'],
   ['地点表', 'world_map_points', 'sheet_world_map_points', 'didianbiao'],
-  ['任务表', 'quests', 'sheet_quests', 'renwubiao'],
+  ['任务表', '瑟瑟任务表', 'quests', 'sheet_quests', 'renwubiao', 'seserenwubiao'],
   ['纪要表', '总结表', 'chronicle', 'sheet_chronicle', 'sheet_summary', 'jiyaobiao'],
   ['检定建议表', '选项栏', 'check_suggestions', 'sheet_check_suggestions', 'xuanxianglan'],
   ['在场角色表', '即时生理反应表', '即时生理状态表', 'present_characters', 'sheet_chars', 'sheet_status_bar', 'zaichangjiaosebiao', 'jishishenglizhuangtaibiao'],
@@ -85,7 +85,7 @@ export const SHUJUKU_TABLE_ALIAS_GROUPS: readonly (readonly string[])[] = [
 
 /** V4.0 <-> V3.3.4 双向列名别名组。 */
 export const SHUJUKU_COLUMN_ALIAS_GROUPS: readonly (readonly string[])[] = [
-  ['所在地点(具体位置)', '当前详细地点', '所在地点', 'current_location', 'location_name'],
+  ['所在地点(具体位置)', '当前详细地点', '当前位置', '所在地点', 'current_location', 'location_name'],
   ['当前时间', '时间', 'cur_time'],
   ['天数', '第几天', 'day_count'],
   ['上轮场景时间', 'prev_scene_time'],
@@ -119,7 +119,7 @@ export const SHUJUKU_COLUMN_ALIAS_GROUPS: readonly (readonly string[])[] = [
   ['优先级', 'priority_level'],
   ['目标', '任务目标', 'target_desc'],
   ['进度(%)', '进度', 'progress_text'],
-  ['状态标签', '任务状态', 'status_tag'],
+  ['状态标签', '任务状态', '完成情况', 'status_tag', 'completion_status'],
   ['来源', '任务来源', 'source_text'],
   ['奖励', '任务奖励', 'reward_text'],
   ['任务描述', 'quest_desc'],
@@ -131,6 +131,16 @@ export const SHUJUKU_COLUMN_ALIAS_GROUPS: readonly (readonly string[])[] = [
   ['编码索引', '编码', 'code_index'],
   ['展示文本', '选项文本', 'display_text'],
   ['骰子命令', '检定命令', 'dice_command'],
+  ['目前经历', '过往经历', 'current_experience', 'past_experience'],
+  ['标题', '备忘标题', 'title', 'memo_title'],
+  ['分类', '类型', '备忘类型', 'category', 'memo_type'],
+  ['归档状态', '当前状态', 'archive_status', 'current_status'],
+  ['记录日期', '记录时间', '发生时间', 'record_date', 'start_time'],
+  ['记录内容', '详细内容', '日记内容', 'content', 'detail_desc'],
+  ['涉及对象', '相关角色', '写作角色', 'involved_objects', 'related_character'],
+  ['关键词', 'keywords'],
+  ['约定时间', 'appointed_time'],
+  ['后续结果', 'result_note'],
 ];
 
 const _tableAliasIndex = new Map<string, readonly string[]>();

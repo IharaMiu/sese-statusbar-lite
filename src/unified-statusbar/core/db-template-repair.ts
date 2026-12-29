@@ -195,7 +195,11 @@ export function analyzeLengthOverflows(currentSheet: any, stdSheet: any): Length
 
 /** 角色相关表：其 sendRowsSqlTemplate 用 `<if seed="角色名">` 做"角色过滤"（仅当剧情提到该角色名才把该角色数据发给填表 AI）。
  *  无角色过滤版 = 标准模板副本 + 删除这些表的 sendRowsSqlTemplate（回退到插件最原始的"按最新行数发整表"），兼容不支持该过滤的老版本数据库插件。 */
-const NO_FILTER_SHEET_KEYS = ['sheet_romance_targets', 'sheet_important_non_romance', 'sheet_nsfw_info', 'sheet_tqa6vvmad', 'sheet_character_milestones'];
+const NO_FILTER_SHEET_KEYS = [
+  'sheet_char_relations', 'sheet_memo', 'sheet_world_map_points',
+  // 旧版 V3.3.4 兼容键
+  'sheet_romance_targets', 'sheet_important_non_romance', 'sheet_nsfw_info', 'sheet_tqa6vvmad', 'sheet_character_milestones',
+];
 let _noFilterTemplate: any = null;
 export function getNoFilterTemplate(): any {
   if (_noFilterTemplate) return _noFilterTemplate;

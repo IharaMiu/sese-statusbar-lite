@@ -7,6 +7,7 @@
 // 语义（2026-09-12 用户拍板）：会话型不持久化——刷新/切卡重锚，存量不计新增；
 // 任务保留状态型（已完成未结算持续显示直到结算删除，只反映当前卡）；既有行修改不触发。
 import { getSheetByName, getSheetCacheChatKey } from '../core/data-manager';
+import { resolveColumnIndex } from '../core/shujuku-adapter';
 import { getCurrentStoryChatKey } from '../core/story-floor-store';
 import { type StyleType } from '../core/constants';
 
@@ -89,8 +90,9 @@ function recomputeMission(): void {
   const rows = sheet ? sheet.content : [];
   if (rows.length < 2) return;
   const headers = rows[0] || [];
-  const nameIdx = headers.indexOf('任务名称');
-  const statusIdx = headers.indexOf('完成情况');
+  const ddl = (sheet as any)?.sourceData?.ddl;
+  const nameIdx = resolveColumnIndex(headers, '任务名称', ddl);
+  const statusIdx = resolveColumnIndex(headers, '完成情况', ddl);
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
     if (!row) continue;
@@ -189,7 +191,7 @@ export function isNewMission(name: string): boolean {
   return _missionNames.has(name);
 }
 export function isNewMemo(name: string): boolean {
-  if (!_hlNamesCache.memo) _hlNamesCache.memo = unreadHighlightNames('备忘录', ['备忘标题', '事件名称', '名称'], '未命名', _unread.memo.highlight);
+  if (!_hlNamesCache.memo) _hlNamesCache.memo = unreadHighlightNames('备忘录', ['标题', '备忘标题', '事件名称', '名称'], '未命名', _unread.memo.highlight);
   return _hlNamesCache.memo.has(name);
 }
 

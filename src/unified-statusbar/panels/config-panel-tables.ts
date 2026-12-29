@@ -63,12 +63,12 @@ export function renderTablesTab(): string {
   // 分组模式切换（分组版 / 非分组版）
   const groupMode = getConfig().tableGroupMode;
   html += '<div class="tbl-mode-row">';
-  html += '<span class="tbl-mode-label">表格分组模式' + (helpTipButton('表格分组模式：\\n分组版：每张表使用各自预设分组（部分表分组1、部分表分组2），按不同节奏更新。\\n非分组版：所有未关闭的表统一归到分组1。\\n已关闭的表（更新频率为0）不参与切换。\\n切换只改分组，不改更新频率。') ) + '</span>';
+  html += '<span class="tbl-mode-label">表格分组模式' + (helpTipButton('表格分组模式：\\n非分组版：全部 13 张表统一默认同组（分组 -1），单次请求同时更新，跨表规则完全可见。\\n分组版：角色与关系 4 表（主角信息/重要角色表/在场角色表/人物关系表）归分组 2，其余 9 张世界与剧情表归分组 1，可按不同节奏更新。\\n已关闭的表（更新频率为0）不参与切换。\\n切换只改分组，不改更新频率。') ) + '</span>';
   html += '<div class="tbl-mode-seg">';
   html += '<button class="tbl-mode-btn' + (groupMode === 'grouped' ? ' active' : '') + '" data-mode="grouped">分组版</button>';
   html += '<button class="tbl-mode-btn' + (groupMode === 'flat' ? ' active' : '') + '" data-mode="flat">非分组版</button>';
   html += '</div>';
-  html += `<span class="tbl-mode-desc">当前模板版本号：${DB_TEMPLATE_VERSION}，非分组版：所有表归分组1；分组版：恢复各表预设分组。已关闭的表不参与。</span>`;
+  html += `<span class="tbl-mode-desc">当前模板版本号：${DB_TEMPLATE_VERSION}，非分组版：全部 13 张表统一默认同组（-1）；分组版：角色与关系 4 表归分组 2、世界与剧情 9 表归分组 1。已关闭的表不参与。</span>`;
   html += '</div>';
 
   // 模板导入（纯导入全局预设，不做修复、不碰当前对话数据）——与下方修复区块严格区分
@@ -84,7 +84,7 @@ export function renderTablesTab(): string {
   html += '<div style="font-size:11px;font-weight:600;color:var(--danger,#e53935);margin-bottom:6px;">' + ubIcon('warning') + ' 数据库模板修复 —— 会覆盖并迁移当前对话数据，不可撤销</div>';
   html += '<div style="display:flex;flex-wrap:wrap;gap:6px">';
   html += `<button class="tbl-repair-btn" id="ubDbRepairBtn" style="font-size:11px;padding:5px 12px;border:1px solid var(--divider,var(--sweet-border,#e0e0e0));border-radius:6px;cursor:pointer;background:var(--card,var(--sweet-card,var(--jade-surface-1,#fff)));color:var(--text,var(--sweet-text,#111));" title="以标准模板（${DB_TEMPLATE_VERSION}）为基准比对当前数据库并迁移数据，覆盖当前对话。角色过滤功能仅定制版和8.8.2以上版本支持">${ubIcon('wrench')} 标准修复（带角色过滤）</button>`;
-  html += `<button class="tbl-repair-btn" id="ubDbRepairNoFilterBtn" style="font-size:11px;padding:5px 12px;border:1px solid var(--divider,var(--sweet-border,#e0e0e0));border-radius:6px;cursor:pointer;background:var(--card,var(--sweet-card,var(--jade-surface-1,#fff)));color:var(--text,var(--sweet-text,#111));" title="以无角色过滤版模板为基准比对迁移（清空恋爱对象/重要角色/NSFW信息/人物性格偏移/角色里程碑的发送模板，兼容老版插件）；其他版本选择此表；修复后把无角色过滤版模板存为全局默认预设">${ubIcon('wrench')} 无角色过滤修复（8.9.2以下适配）</button>`;
+  html += `<button class="tbl-repair-btn" id="ubDbRepairNoFilterBtn" style="font-size:11px;padding:5px 12px;border:1px solid var(--divider,var(--sweet-border,#e0e0e0));border-radius:6px;cursor:pointer;background:var(--card,var(--sweet-card,var(--jade-surface-1,#fff)));color:var(--text,var(--sweet-text,#111));" title="以无角色过滤版模板为基准比对迁移（清空备忘录/地点/人物关系表及旧版角色表的发送模板，兼容老版插件）；修复后把无角色过滤版模板存为全局默认预设">${ubIcon('wrench')} 无角色过滤修复（8.9.2以下适配）</button>`;
   html += `<button class="tbl-repair-btn" id="ubDbRepairImportBtn" style="font-size:11px;padding:5px 12px;border:1px solid var(--divider,var(--sweet-border,#e0e0e0));border-radius:6px;cursor:pointer;background:var(--card,var(--sweet-card,var(--jade-surface-1,#fff)));color:var(--text,var(--sweet-text,#111));" title="从本地 JSON 文件或已有模板预设导入任意模板作为修复标准，覆盖当前对话数据库（仅当前对话，不改全局默认）">${ubIcon('wrench')} 导入任意模板修复</button>`;
   html += '</div>';
   html += '</div>';
@@ -102,17 +102,18 @@ export function renderTablesTab(): string {
   html += '<div class="group-title">数据库表格状态</div>';
   html += '<div class="tbl-list">';
   for (const r of rows) {
-    const lightClass = r.groupId === 1 ? 'green' : r.groupId === 2 ? 'yellow' : 'red';
-    const lightTitle = '分组 ' + r.groupId + (r.isClosed ? '（已关闭）' : '');
+    const lightClass = r.isClosed ? 'red' : r.groupId === 2 ? 'yellow' : 'green';
+    const groupText = r.isClosed ? '分组 3（已关闭）' : r.groupId === -1 ? '默认同组(-1)' : '分组 ' + r.groupId;
+    const freqText = r.updateFrequency === -1 ? '默认' : String(r.updateFrequency);
     html += '<div class="tbl-row" data-sheet-key="' + _escAttr(r.sheetKey) + '">';
-    html += '<span class="tbl-light tbl-light-' + lightClass + '" title="' + _escAttr(lightTitle) + '">●</span>';
+    html += '<span class="tbl-light tbl-light-' + lightClass + '" title="' + _escAttr(groupText) + '">●</span>';
     if (r.isInconsistent) {
       html += '<span class="tbl-warn-emoji" data-sheet-key="' + _escAttr(r.sheetKey) + '" title="状态不一致，点击修正">' + ubIcon('warning') + '</span>';
     } else {
       html += '<span class="tbl-warn-placeholder"></span>';
     }
     html += '<span class="tbl-name">' + _escAttr(r.name) + '</span>';
-    html += '<span class="tbl-meta">分组 ' + r.groupId + ' · 频率 ' + r.updateFrequency + '</span>';
+    html += '<span class="tbl-meta">' + _escAttr(groupText) + ' · 频率 ' + _escAttr(freqText) + '</span>';
     if (r.isClosed) {
       html += '<button class="tbl-toggle tbl-toggle-on" data-action="open" data-sheet-key="' + _escAttr(r.sheetKey) + '">开启</button>';
     } else {

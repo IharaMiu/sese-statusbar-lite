@@ -23,6 +23,7 @@ if (pkg.sourceModule === 'unified-statusbar') {
     'dist/data/worldbook-plays.json',
     'dist/data/achievements.json',
     'dist/data/db-template-v4.json',
+    'dist/data/db-template-v4-grouped.json',
     'dist/themes/ancient.css',
     'dist/themes/flirtatious.css',
     'dist/themes/minimal.css',

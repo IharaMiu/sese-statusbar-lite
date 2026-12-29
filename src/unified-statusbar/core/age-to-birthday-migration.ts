@@ -85,10 +85,14 @@ export async function convertResidualAgeToBirthday(): Promise<AgeToBirthdayResul
     };
   }
 
+  const seenSheets = new Set<string>();
   for (const table of AGE_MIGRATION_TABLES) {
     let sheet: ReturnType<typeof getSheetByName>;
     try { sheet = getSheetByName(table); } catch (_e) { continue; }
     if (!sheet || !Array.isArray(sheet.content) || sheet.content.length < 2) continue;
+    const sheetIdentity = String((sheet as any).uid || sheet.name || table);
+    if (seenSheets.has(sheetIdentity)) continue;
+    seenSheets.add(sheetIdentity);
     if (sheet.content[0].indexOf('生日') === -1) continue; // 无生日列（未跑模板修复的旧库）整表跳过
 
     for (let row = 1; row < sheet.content.length; row++) {

@@ -17,7 +17,7 @@ async function loadTs(entry) {
 
 const adapter = await loadTs('src/unified-statusbar/core/shujuku-adapter.ts');
 const coc7 = await loadTs('src/unified-statusbar/core/coc7-dice.ts');
-const v41Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.1.json', import.meta.url), 'utf8'));
+const v41Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.2.json', import.meta.url), 'utf8'));
 
 test('V4.1 模板精简为 13 张表：完整保留用户 11 张基础表、{[sql]} 宏及合并后的在场角色表/人物关系表', () => {
   const sheetKeys = Object.keys(v41Tpl).filter(k => k !== 'mate');
@@ -130,15 +130,17 @@ test('V4.1 所有表的 DDL 符合 shujuku 严格校验（无注释内逗号、r
   }
 });
 
-test('V4.1 sheet_chars 包含角色动态、装束 7 项与生理状态 5 项常驻每回合更新规范', () => {
+test('V4.2 sheet_chars 包含装束简述去冗余、生理 5 项非色色免刷、姓名唯一约束与清理残留句', () => {
   const note = String(v41Tpl.sheet_chars.sourceData?.note || '');
   const updateNode = String(v41Tpl.sheet_chars.sourceData?.updateNode || '');
+  const ddl = String(v41Tpl.sheet_chars.sourceData?.ddl || '');
   assert.ok(note.includes('角色动态常驻每轮必更'));
-  assert.ok(note.includes('装束 7 项常驻每轮更新'));
-  assert.ok(note.includes('生理状态 5 项常驻每轮更新'));
+  assert.ok(note.includes('禁止逐项重复展开'));
+  assert.ok(note.includes('允许在 UPDATE 中省略这 5 列'));
   assert.ok(note.includes('未变化'));
-  assert.ok(!note.includes('日常轮保持留空或原样'));
-  assert.ok(updateNode.includes('未变化'));
+  assert.ok(updateNode.includes('允许在 UPDATE 中省略'));
+  assert.ok(!updateNode.includes('射入/灌入体积'));
+  assert.match(ddl, /name\s+TEXT\s+NOT\s+NULL\s+UNIQUE/i);
 });
 
 test('日历时间解析兼容无周几中文日期、故事纪年、古风中文月日及架空季节纪年', async () => {
@@ -223,4 +225,112 @@ test('V4.1 模板提示词、SQL 宏与关键字段更新规范自洽（含主�
     !memoNote.includes("category 仅允许 ('秘密线索类','阶段节点类','大事件类','多子项成果类','约定承诺类')"),
     '备忘录表 note 强约束应包含 角色日记类',
   );
+});
+
+test('V4.2 优化项校验：版本号、全表同组、关系表主角常驻发送、任务/全局/物品/角色 CHECK 约束、路线B自包含、备忘录精简', () => {
+  assert.equal(v41Tpl.mate.templateName, '色色灵感数据库模板V4.2');
+  assert.equal(v41Tpl.mate.templateVersion, '4.2.0');
+
+  for (const key of Object.keys(v41Tpl).filter(k => k.startsWith('sheet_'))) {
+    assert.equal(v41Tpl[key].updateConfig?.groupId, -1, `${key} 应统一为 groupId: -1`);
+  }
+
+  const relTpl = String(v41Tpl.sheet_char_relations.updateConfig?.sendRowsSqlTemplate || '');
+  assert.ok(relTpl.includes('protagonist_info'), '人物关系表主角行应常驻发送');
+  assert.ok(relTpl.includes('group_concat'), '人物关系表 sendRowsSqlTemplate 应聚合输出');
+
+  const protNote = String(v41Tpl.sheet_protagonist_info.sourceData?.note || '');
+  for (const kw of ['内射=', '亲密=', '宫腔排出=']) {
+    assert.ok(protNote.includes(kw), `主角信息表 note 应自包含路线B规则字段 ${kw}`);
+  }
+
+  const qDdl = String(v41Tpl.sheet_quests.sourceData?.ddl || '');
+  assert.ok(qDdl.includes('CHECK(quest_type IN'), '任务表 DDL 应包含 quest_type CHECK');
+  assert.ok(qDdl.includes('CHECK(status_tag IN'), '任务表 DDL 应包含 status_tag CHECK');
+  assert.ok(String(v41Tpl.sheet_global_state.sourceData?.ddl || '').includes("CHECK(is_lewd IN ('是', '否'))"));
+  assert.ok(String(v41Tpl.sheet_inventory.sourceData?.ddl || '').includes('CHECK(quality IN'));
+  assert.ok(String(v41Tpl.sheet_inventory.sourceData?.ddl || '').includes('CHECK(equipment_status IN'));
+  assert.ok(String(v41Tpl.sheet_important_npc.sourceData?.ddl || '').includes('CHECK(character_role IS NULL OR character_role IN'));
+
+  assert.ok(!String(v41Tpl.sheet_chars.sourceData?.updateNode || '').includes("chest_state = '未变化'"));
+
+  const memoNote = String(v41Tpl.sheet_memo.sourceData?.note || '');
+  assert.ok(memoNote.length < 3000, `备忘录表 note 应精简至 3000 字内，当前 ${memoNote.length}`);
+  const memoNodesLen =
+    String(v41Tpl.sheet_memo.sourceData?.initNode || '').length +
+    String(v41Tpl.sheet_memo.sourceData?.insertNode || '').length +
+    String(v41Tpl.sheet_memo.sourceData?.updateNode || '').length;
+  assert.ok(memoNodesLen < 2200, `备忘录表 init/insert/update 应精简至 2200 字内，当前 ${memoNodesLen}`);
+  assert.ok(!memoNote.includes('300 token'), '备忘录表 note 不应再出现 300 token 冲突说明');
+  assert.ok(!String(v41Tpl.sheet_protagonist_info.sourceData?.updateNode || '').includes('射入/灌入体积'));
+});
+
+test('V4.2 分组版模板与设置页表格管理适配校验', async () => {
+  const groupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V4.2-分组版.json', import.meta.url), 'utf8'));
+  assert.equal(groupedTpl.mate.templateName, '色色灵感数据库模板V4.2（分组版）');
+  assert.equal(groupedTpl.mate.templateVersion, '4.2.0');
+
+  const expectedGroup2 = new Set(['sheet_protagonist_info', 'sheet_important_npc', 'sheet_chars', 'sheet_char_relations']);
+  let g1Count = 0;
+  let g2Count = 0;
+  for (const key of Object.keys(groupedTpl).filter(k => k.startsWith('sheet_'))) {
+    const gid = groupedTpl[key].updateConfig?.groupId;
+    if (expectedGroup2.has(key)) {
+      assert.equal(gid, 2, `${key} 在分组版中应为 groupId: 2`);
+      g2Count += 1;
+    } else {
+      assert.equal(gid, 1, `${key} 在分组版中应为 groupId: 1`);
+      g1Count += 1;
+    }
+  }
+  assert.equal(g2Count, 4);
+  assert.equal(g1Count, 9);
+
+  const tmSrc = await readFile(new URL('../src/unified-statusbar/core/table-manager.ts', import.meta.url), 'utf8');
+  for (const key of Object.keys(v41Tpl).filter(k => k.startsWith('sheet_'))) {
+    const name = v41Tpl[key].name;
+    assert.ok(tmSrc.includes(`'${name}':`), `table-manager.ts 缺少 V4.2 表名 ${name}`);
+  }
+
+  const panelTablesSrc = await readFile(new URL('../src/unified-statusbar/panels/config-panel-tables.ts', import.meta.url), 'utf8');
+  assert.ok(panelTablesSrc.includes("r.isClosed ? 'red' : r.groupId === 2 ? 'yellow' : 'green'"), '表格页状态灯应把 groupId=-1 视作正常而非红灯');
+});
+
+test('备忘录/瑟瑟任务表/旧列名别名与 memo-goals V4.2 写入约束校验', async () => {
+  assert.equal(adapter.resolveSheetByLogicalName(v41Tpl, '备忘录')?.sheetId, 'sheet_memo');
+  assert.equal(adapter.resolveSheetByLogicalName(v41Tpl, '瑟瑟任务表')?.sheetId, 'sheet_quests');
+
+  const memoHeaders = v41Tpl.sheet_memo.content[0];
+  const memoDdl = v41Tpl.sheet_memo.sourceData.ddl;
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '备忘标题', memoDdl), memoHeaders.indexOf('标题'));
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '类型', memoDdl), memoHeaders.indexOf('分类'));
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '当前状态', memoDdl), memoHeaders.indexOf('归档状态'));
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '记录时间', memoDdl), memoHeaders.indexOf('记录日期'));
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '详细内容', memoDdl), memoHeaders.indexOf('记录内容'));
+  assert.equal(adapter.resolveColumnIndex(memoHeaders, '相关角色', memoDdl), memoHeaders.indexOf('涉及对象'));
+
+  const qHeaders = v41Tpl.sheet_quests.content[0];
+  const qDdl = v41Tpl.sheet_quests.sourceData.ddl;
+  assert.equal(adapter.resolveColumnIndex(qHeaders, '完成情况', qDdl), qHeaders.indexOf('状态标签'));
+
+  const gsHeaders = v41Tpl.sheet_global_state.content[0];
+  const gsDdl = v41Tpl.sheet_global_state.sourceData.ddl;
+  assert.equal(adapter.resolveColumnIndex(gsHeaders, '当前位置', gsDdl), gsHeaders.indexOf('所在地点(具体位置)'));
+
+  const npcHeaders = v41Tpl.sheet_important_npc.content[0];
+  const npcDdl = v41Tpl.sheet_important_npc.sourceData.ddl;
+  assert.equal(adapter.resolveColumnIndex(npcHeaders, '过往经历', npcDdl), npcHeaders.indexOf('目前经历'));
+
+  const memoGoals = await loadTs('src/unified-statusbar/core/memo-goals.ts');
+  const rec = memoGoals.buildMemoRecord({
+    kind: '长期目标',
+    title: '查明三号温室霜斑',
+    targetDate: '2026-06-20',
+    relatedChar: '',
+    detail: 'a'.repeat(700),
+  }, '');
+  assert.equal(rec['分类'], '阶段节点类');
+  assert.equal(rec['归档状态'], '未归档');
+  assert.ok(rec['记录日期'] && rec['记录日期'].length > 0);
+  assert.ok(rec['记录内容'].length <= 600);
 });

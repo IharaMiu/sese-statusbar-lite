@@ -1730,7 +1730,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
 
   // ===== 上下文标签剥离（仅 MANUAL 模式：地图 / 立绘 / 瑟瑟指导）=====
   html += '<details class="settings-section">';
-  html += '<summary class="settings-section-summary" style="font-size:12px;font-weight:600;cursor:pointer;padding:4px 0;">' + ubIcon('scissors') + ' 上下文标签剥离' + helpTipButton('上下文标签剥离说明：\\n各功能生成时先取最近若干段 AI 回复（或正文）作上下文，再注入提示词。\\n若上下文里混入 <image>…</image> 等富媒体标签，会污染提示词、浪费 token。\\n\\n本配置在「取上下文后、注入提示词前」剥离指定的标签对（含内容、最短匹配、大小写不敏感、全部出现处、含自闭合）。\\n\\n【仅作用于】各功能读取「剧情上下文」的位置：地图、立绘、瑟瑟指导、正文插图，以及大调查、大采访、日历、剧情特卖、技能树、世界演化的资料块与触发正文。\\n【不作用于】宅仙问答等其余功能。\\n\\n每行一个标签名，不含尖括号，例如 image。留空（清空全部）= 关闭剥离。') + '</summary>';
+  html += '<summary class="settings-section-summary" style="font-size:12px;font-weight:600;cursor:pointer;padding:4px 0;">' + ubIcon('scissors') + ' 上下文标签剥离' + helpTipButton('上下文标签剥离说明：\\n各功能生成时先取最近若干段 AI 回复（或正文）作上下文，再注入提示词。\\n若上下文里混入 <image>…</image> 等富媒体标签，会污染提示词、浪费 token。\\n\\n本配置在「取上下文后、注入提示词前」剥离指定的标签对（含内容、最短匹配、大小写不敏感、全部出现处、含自闭合）。\\n\\n【仅作用于】各功能读取「剧情上下文」的位置：地图、立绘、瑟瑟指导、正文插图，以及大调查、大采访、日历、世界演化的资料块与触发正文。\\n【不作用于】其余功能。\\n\\n每行一个标签名，不含尖括号，例如 image。留空（清空全部）= 关闭剥离。') + '</summary>';
   html += '<div style="padding-top:8px;">';
   html += '<div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">';
   html += '<span class="settings-label" style="font-size:11px;">待剥离标签（每行一个）</span>';
@@ -1741,7 +1741,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   html += '<div style="font-size:10px;color:var(--text-soft,var(--sweet-text-soft,#999));line-height:1.5;padding:2px 0;">';
   html += '说明：每行一个标签名（不含尖括号），例如 <code>image</code>。';
   html += '将剥离成对的 <code>&lt;tag&gt;…&lt;/tag&gt;</code>（含内容、最短匹配、大小写不敏感、含自闭合 <code>&lt;tag/&gt;</code>）。';
-  html += '<br>仅作用于各功能读取「剧情上下文」的位置：地图、立绘、瑟瑟指导、正文插图，以及大调查/大采访/日历/剧情特卖/技能树/世界演化的资料块与触发正文。';
+  html += '<br>仅作用于各功能读取「剧情上下文」的位置：地图、立绘、瑟瑟指导、正文插图，以及大调查/大采访/日历/世界演化的资料块与触发正文。';
   html += '<br>留空（清空全部）= 关闭剥离。';
   html += '</div>';
   html += '<div style="display:flex;gap:6px;padding-top:4px;">';
@@ -1753,7 +1753,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
 
   // ===== 条目黑名单（1A 类 AI 请求的世界书条目过滤，正则模式） =====
   html += '<details class="settings-section">';
-  html += '<summary class="settings-section-summary" style="font-size:12px;font-weight:600;cursor:pointer;padding:4px 0;">' + ubIcon('scissors') + ' 条目黑名单' + helpTipButton('条目黑名单说明：\\n条目名称（备注名）命中关键词的世界书条目，会在 1A 类 AI 请求的世界书装载中被剔除——不进提示词、不参与绿灯扫描，蓝灯常亮条目一并剔除；世界书底账不改，仅在请求期间一次性生效，不影响填表等并发请求。\\n\\n【正则模式】每行一个正则表达式（默认忽略英文大小写）：普通字符即普通子串（如「杂鱼」命中名称含「杂鱼」的条目），也可用 ^、| 等正则能力（如 ^UBS-地图- 一次性剔除全部地图条目）。写错的正则会跳过并控制台警告。\\n\\n【仅作用于】大调查、大采访、日历、剧情特卖、世界演化、技能树、角色世界书，以及小手机的微信/电话（共享本设置）。\\n【不作用于】宅仙问答、地图、立绘、瑟瑟指导等其余功能。\\n\\n留空 = 关闭。') + '</summary>';
+  html += '<summary class="settings-section-summary" style="font-size:12px;font-weight:600;cursor:pointer;padding:4px 0;">' + ubIcon('scissors') + ' 条目黑名单' + helpTipButton('条目黑名单说明：\\n条目名称（备注名）命中关键词的世界书条目，会在 1A 类 AI 请求的世界书装载中被剔除——不进提示词、不参与绿灯扫描，蓝灯常亮条目一并剔除；世界书底账不改，仅在请求期间一次性生效，不影响填表等并发请求。\\n\\n【正则模式】每行一个正则表达式（默认忽略英文大小写）：普通字符即普通子串（如「杂鱼」命中名称含「杂鱼」的条目），也可用 ^、| 等正则能力（如 ^UBS-地图- 一次性剔除全部地图条目）。写错的正则会跳过并控制台警告。\\n\\n【仅作用于】大调查、大采访、日历、世界演化、角色世界书等 1A 类请求。\\n【不作用于】地图、立绘、瑟瑟指导等其余功能。\\n\\n留空 = 关闭。') + '</summary>';
   html += '<div style="padding-top:8px;">';
   html += '<div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">';
   html += '<span class="settings-label" style="font-size:11px;">黑名单关键词（每行一个正则，仅 1A 类请求生效）</span>';
@@ -1764,7 +1764,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   html += '<div style="font-size:10px;color:var(--text-soft,var(--sweet-text-soft,#999));line-height:1.5;padding:2px 0;">';
   html += '说明：当前为<strong>正则模式</strong>——每行一个正则表达式（默认忽略英文大小写），普通字符即普通子串匹配，也可用 <code>^</code>、<code>|</code>、字符类等正则能力，例如 <code>^UBS-地图-</code> 一次性剔除全部地图条目。';
   html += '<br>条目<strong>名称</strong>（备注名）命中即剔除：不进提示词、不参与绿灯扫描，蓝灯常亮一并剔除；世界书底账不改。';
-  html += '<br>仅作用于 1A 类请求（大调查/大采访/日历/剧情特卖/世界演化/技能树/角色世界书 + 小手机微信/电话），其余功能不受影响。';
+  html += '<br>仅作用于 1A 类请求（大调查/大采访/日历/世界演化/角色世界书），其余功能不受影响。';
   html += '<br>写错的正则会跳过（控制台警告）；留空 = 关闭。';
   html += '</div>';
   html += '<div style="display:flex;gap:6px;padding-top:4px;">';
@@ -1776,7 +1776,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   ensureCardEntryBlacklistStyles();
   const ceHasCard = hasCharacterCardContext();
   html += '<div class="ub-cebl-entry">';
-  html += '<div class="ub-cebl-entry-title">角色卡黑名单（按条目勾选）' + helpTipButton('角色卡黑名单说明：\\n从当前角色卡绑定的世界书里勾选**不参与 1A 类 AI 请求**的条目，点弹窗里的「保存」一次性写入角色卡并生效：被勾条目在请求装载世界书时被剔除——不进提示词、不参与绿灯扫描（蓝灯常亮一并剔除），世界书底账不改，也不影响填表等并发请求。\\n\\n命中口径＝条目名精确相等（勾哪个名字就排除哪个名字）；与上面的全局正则名单并行叠加，两者任一命中即剔除。\\n\\n名单保存在角色卡自身（角色卡变量）：随角色卡同步、删除角色卡即随卡消失，不占本项目存储。\\n\\n数据库（TavernDB）/瑟瑟台账（SeseLedger）/本项目（UBS）/小手机（[UBS手机]）条目不会出现在勾选列表里。\\n适用于大调查/大采访/日历/剧情特卖/世界演化/技能树/角色世界书 + 小手机微信/电话；群聊与未打开角色卡时不生效。') + '</div>';
+  html += '<div class="ub-cebl-entry-title">角色卡黑名单（按条目勾选）' + helpTipButton('角色卡黑名单说明：\\n从当前角色卡绑定的世界书里勾选**不参与 1A 类 AI 请求**的条目，点弹窗里的「保存」一次性写入角色卡并生效：被勾条目在请求装载世界书时被剔除——不进提示词、不参与绿灯扫描（蓝灯常亮一并剔除），世界书底账不改，也不影响填表等并发请求。\\n\\n命中口径＝条目名精确相等（勾哪个名字就排除哪个名字）；与上面的全局正则名单并行叠加，两者任一命中即剔除。\\n\\n名单保存在角色卡自身（角色卡变量）：随角色卡同步、删除角色卡即随卡消失，不占本项目存储。\\n\\n数据库（TavernDB）/本项目（UBS）条目不会出现在勾选列表里。\\n适用于大调查/大采访/日历/世界演化/角色世界书；群聊与未打开角色卡时不生效。') + '</div>';
   html += '<div class="ub-cebl-entry-meta">' + (ceHasCard
     ? '当前角色卡：<b>' + _escAttr(getCurrentCardName() || '（未命名角色卡）') + '</b>'
     : '未打开角色卡 —— 本名单按角色卡保存，请先进入某个角色卡的聊天') + '</div>';
@@ -1784,7 +1784,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   html += '<button class="settings-btn" id="cardEntryBlacklistPickBtn"' + (ceHasCard ? '' : ' disabled style="opacity:.5;cursor:not-allowed"') + '>选择条目…</button>';
   html += '<span class="ub-cebl-entry-count" id="cardEntryBlacklistCount">' + _escAttr(cardEntryBlacklistSummaryText()) + '</span>';
   html += '</div>';
-  html += '<div class="ub-cebl-entry-hint">从当前角色卡绑定的世界书里勾选不参与 1A 类 AI 请求的条目，点「保存」一次性写入并生效（弹窗里勾选只是暂存，关闭不点保存不生效）；名单保存在角色卡自身，随卡同步、删卡即消失。数据库/瑟瑟台账/本项目/小手机条目不出现在勾选列表里。</div>';
+  html += '<div class="ub-cebl-entry-hint">从当前角色卡绑定的世界书里勾选不参与 1A 类 AI 请求的条目，点「保存」一次性写入并生效（弹窗里勾选只是暂存，关闭不点保存不生效）；名单保存在角色卡自身，随卡同步、删卡即消失。数据库/本项目条目不出现在勾选列表里。</div>';
   html += '</div>';
   html += '</div>';
   html += '</details>'; // end 条目黑名单
@@ -2930,7 +2930,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       if (r.ok) {
         setConfig('tableGroupMode', mode);
         getToastr()?.success(
-          mode === 'flat' ? '已切换为非分组版（所有表归分组1）' : '已切换为分组版（恢复预设分组）',
+          mode === 'flat' ? '已切换为非分组版（全部表统一默认同组）' : '已切换为分组版（角色与关系4表分组2 / 世界与剧情9表分组1）',
           '表格',
         );
         // 数据库插件切换分组已重建聊天表单指南（chat_override 钉当前聊天）；若再重填模板/指南层，

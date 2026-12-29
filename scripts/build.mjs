@@ -24,8 +24,12 @@ if (pkg.sourceModule === 'unified-statusbar') {
     path.join(dataDir, 'achievements.json'),
   );
   await copyFile(
-    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V4.1.json'),
+    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V4.2.json'),
     path.join(dataDir, 'db-template-v4.json'),
+  );
+  await copyFile(
+    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V4.2-分组版.json'),
+    path.join(dataDir, 'db-template-v4-grouped.json'),
   );
   await copyFile(
     path.join(root, 'src/unified-statusbar/docs/intimate-womb-images.json'),
@@ -74,7 +78,7 @@ const externalAssetsPlugin = {
       path: args.path,
       namespace: 'ub-stub-empty-json',
     }));
-    b.onResolve({ filter: /色色灵感数据库模板V4\.[01]\.json$/ }, (args) => ({
+    b.onResolve({ filter: /色色灵感数据库模板V4\.\d+\.json$/ }, (args) => ({
       path: args.path,
       namespace: 'ub-stub-empty-json',
     }));

@@ -18,24 +18,34 @@ import { getStandardSheetByName, getStandardDbTemplate, getStandardDbTemplateOrN
 import { prepareTableDataForPersistentImport } from './db-import-compat';
 
 /** 表名 → 初始 groupId（「分组版」切换时各表恢复到此预设分组；缺失兜底为 1）
- *  本映射保留 1/2 划分以使「分组版/非分组版」切换有可见差异，与模板 updateConfig.groupId
- *  （标准模板出厂全为 1）刻意解耦——勿因模板改版而同步覆盖本映射。 */
+ *  V4.2 分组划分：角色与关系 4 张归分组 2，世界与剧情 9 张归分组 1；
+ *  同时保留旧版 V3.3.4 表名兼容老存档。 */
 const INITIAL_GROUP_ID: Record<string, number> = {
+  // V4.2 角色与关系组（4 张）
+  '主角信息': 2,
+  '重要角色表': 2,
+  '在场角色表': 2,
+  '人物关系表': 2,
+  // V4.2 世界与剧情组（9 张）
+  '全局数据表': 1,
+  '技能表': 1,
+  '重要物品表': 1,
+  '备忘录表': 1,
+  '势力表': 1,
+  '地点表': 1,
+  '任务表': 1,
+  '纪要表': 1,
+  '检定建议表': 1,
+  // 旧版 V3.3.4 兼容别名
   '主角信息表': 2,
   '恋爱对象表': 2,
-  '重要角色表': 2,
-  '人物关系表': 2,
   '角色里程碑表': 2,
   'NSFW信息表': 2,
   '人物性格偏移表': 2,
-  '在场角色表': 2,
   '即时生理反应表': 2,
   '恋爱日记表': 2,
-  '全局数据表': 1,
   '备忘录': 1,
   '物品表': 1,
-  '检定建议表': 1,
-  '纪要表': 1,
   '瑟瑟任务表': 1,
 };
 
@@ -50,6 +60,9 @@ let _groupedTemplate: any = null;
 export function buildGroupedStandardTemplate(): any {
   if (_groupedTemplate) return _groupedTemplate;
   const clone = plainClone(getStandardDbTemplate());
+  if (clone.mate && typeof clone.mate.templateName === 'string' && !clone.mate.templateName.includes('分组版')) {
+    clone.mate.templateName = `${clone.mate.templateName}（分组版）`;
+  }
   for (const key of Object.keys(clone)) {
     if (!key.startsWith('sheet_')) continue;
     const uc = clone[key]?.updateConfig;
@@ -63,10 +76,10 @@ export function buildGroupedStandardTemplate(): any {
 }
 
 /** 当前分组模式下，某张表「开启态」应落入的 groupId。
- *  flat 模式恒为 1；grouped 模式为该表预设分组（getInitialGroupId）。
+ *  flat 模式恒为 -1（全部默认同组）；grouped 模式为该表预设分组（getInitialGroupId）。
  *  供 setTableClosed 开启、setAllTableGroups 分组版恢复共用。 */
 function resolveOpenGroupId(name: string): number {
-  return getConfig().tableGroupMode === 'flat' ? 1 : getInitialGroupId(name);
+  return getConfig().tableGroupMode === 'flat' ? -1 : getInitialGroupId(name);
 }
 
 /** 该表在标准模板里的默认「注入到世界书条目」状态。
@@ -81,11 +94,43 @@ function isDefaultInjected(name: string): boolean {
 
 /** 关闭某张表后影响的功能列表（关闭确认弹窗 + 警告 emoji 悬停共用） */
 const CLOSE_IMPACT: Record<string, string[]> = {
+  '主角信息': [
+    '状态栏主角卡（姓名/近况/资源）与生理监测将空白',
+    '日历/地图/经期孕期生成缺少主角身份信息',
+    '相关成就（主角维度）无法统计',
+  ],
   '主角信息表': [
     '状态栏主角卡（姓名/近况/瑟瑟能量）将空白',
     '抽卡系统无法消耗/获得瑟瑟能量',
     '日历/地图/经期孕期生成缺少主角身份信息',
     '相关成就（主角维度）无法统计',
+  ],
+  '技能表': [
+    '主角技能与专长列表不再更新',
+    '检定建议表无法引用新习得的技能',
+  ],
+  '重要物品表': [
+    '状态栏物品徽章归零，物品弹窗不再更新',
+    '抽卡获得的物品无法写入',
+    '相关成就（物品维度）无法计算',
+  ],
+  '备忘录表': [
+    '状态栏备忘录与角色日记（分类=角色日记类）不再更新',
+    '日历生成失去约定时间/标题提醒',
+    '经期孕期事件无法写入备忘录',
+  ],
+  '势力表': [
+    '势力世界书注入不再更新',
+    '剧情可能忘记已登记的组织关系与领袖信息',
+  ],
+  '地点表': [
+    '地图系统失去地点表上下文',
+    '地点描述与现状不再更新',
+  ],
+  '任务表': [
+    '状态栏任务徽章归零，任务列表不再更新',
+    '任务进度/完成/失败状态无法推进',
+    '相关成就（任务完成统计）无法计算',
   ],
   '恋爱对象表': [
     '状态栏角色卡无恋爱对象介绍/生日（年龄）/态度数据',
@@ -202,7 +247,7 @@ export function readTableStatuses(): TableStatusRow[] {
     const sheet = data[key];
     const uc = sheet?.updateConfig;
     if (!uc) continue;
-    const groupId = Number(uc.groupId ?? 1);
+    const groupId = Number(uc.groupId ?? -1);
     const freq = Number(uc.updateFrequency ?? -1);
     const isClosed = groupId === 3;
     const isInconsistent = (groupId === 3 && freq !== 0) || (freq === 0 && groupId !== 3);
@@ -376,7 +421,7 @@ export async function fixInconsistent(sheetKey: string): Promise<{ ok: boolean; 
 
 /** 批量切换所有「未关闭」表的分组模式。
  *
- * - flat：所有 updateFrequency≠0 的表 groupId 设为 1
+ * - flat：所有 updateFrequency≠0 的表 groupId 设为 -1（统一默认同组）
  * - grouped：所有 updateFrequency≠0 的表 groupId 恢复为各自预设（getInitialGroupId）
  *
  * 只改 groupId，不动 updateFrequency；频率为 0（已关闭）的表整表跳过、不参与切换。
@@ -410,7 +455,7 @@ export async function setAllTableGroups(mode: 'grouped' | 'flat'): Promise<{ ok:
     const freq = Number(uc.updateFrequency ?? -1);
     if (freq === 0) continue;
     const name = sheet.name || key;
-    const targetGroupId = mode === 'flat' ? 1 : getInitialGroupId(name);
+    const targetGroupId = mode === 'flat' ? -1 : getInitialGroupId(name);
     if (Number(uc.groupId) !== targetGroupId) {
       uc.groupId = targetGroupId;
       changed++;

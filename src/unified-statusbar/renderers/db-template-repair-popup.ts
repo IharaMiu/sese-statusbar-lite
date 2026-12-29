@@ -240,7 +240,7 @@ export function showTemplateImportPresetPopup(
           <button class="ub-imp-btn${grouped ? '' : ' active'}" data-grouped="0">非分组版</button>
           <button class="ub-imp-btn${grouped ? ' active' : ''}" data-grouped="1">分组版</button>
         </div>
-        <div class="ub-imp-desc">非分组版：所有表归分组1，按同一节奏更新。分组版：角色相关表（主角/恋爱对象/重要角色等9张）归分组2、其余归分组1，按不同节奏更新。</div>
+        <div class="ub-imp-desc">非分组版：全部 13 张表统一默认同组（-1），按同一节奏单次请求更新。分组版：角色与关系 4 表（主角信息/重要角色表/在场角色表/人物关系表）归分组 2、其余 9 张世界与剧情表归分组 1，按不同节奏更新。</div>
       </div>
       <div>
         <div class="ub-imp-label">兼容版本</div>
@@ -248,7 +248,7 @@ export function showTemplateImportPresetPopup(
           <button class="ub-imp-btn${noFilter ? '' : ' active'}" data-nofilter="0">标准版</button>
           <button class="ub-imp-btn${noFilter ? ' active' : ''}" data-nofilter="1">8.9.2以下适配版</button>
         </div>
-        <div class="ub-imp-desc">标准版带角色过滤（仅定制版和8.8.2以上插件支持）。适配版清空5张角色相关表的发送模板（回退为整表发送），兼容不支持角色过滤的老版本插件；不确定时选这个。</div>
+        <div class="ub-imp-desc">标准版带 SQL 过滤模板（备忘录/地点/人物关系表，仅定制版和 8.8.2 以上插件支持）。适配版清空这些表的发送模板（回退为整表发送），兼容老版本插件；不确定时选这个。</div>
       </div>
       <div class="ub-imp-note">仅把所选模板存为数据库「全局模板预设」并设为当前默认，<b>不影响当前对话的任何数据</b>，也不改动状态栏设置。新开对话才会使用新模板。</div>
     </div>

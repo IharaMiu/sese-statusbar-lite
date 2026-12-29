@@ -3,6 +3,7 @@
 // 资料块（after_system，不参与扫描）= 最近 20 条纪要（免名过滤）+ 最近 1 段处理后正文；
 // 设置项组合成规则段；输出 <MEMO_GOALS_JSON> 由前端解析，用户勾选后写入备忘录表。
 // API 走 'nsfwGuidance' scope（与瑟瑟指导共用独立预设，不设独立 scope）。
+import { getSheetByName } from './data-manager';
 import { readStoryClockRaw } from './calendar-core';
 import { extractFencedJson } from './text-fence';
 import { STANDARD_PROMPT_MIDDLE, STANDARD_MAX_CHAT_HISTORY } from './ai-request-pipeline';
@@ -193,17 +194,41 @@ export function parseMemoGoalsResult(
 
 // ── 写入映射 ──
 
-/** 候选 → 备忘录表行（记录时间=前端生成的游戏内日期 YYYY-MM-DD，可空）。 */
+/** 候选 → 备忘录表行。默认适配 V4.2 备忘录表结构与 CHECK 约束，若检测到旧版 V3.3.4 表头则回退旧列名。 */
 export function buildMemoRecord(goal: MemoGoalCandidate, recordTime: string): Record<string, string> {
+  let headers: string[] = [];
+  try {
+    const sheet = getSheetByName('备忘录表');
+    headers = Array.isArray(sheet?.content?.[0]) ? sheet.content[0].map(String) : [];
+  } catch { /* ignore */ }
+  const isLegacyMemo = headers.includes('备忘标题') && !headers.includes('标题');
+  if (isLegacyMemo) {
+    const legacy: Record<string, string> = {
+      '备忘标题': goal.title,
+      '类型': goal.kind,
+      '详细内容': goal.detail,
+      '当前状态': '未开始',
+    };
+    if (goal.kind === '人物目标' && goal.relatedChar) legacy['相关角色'] = goal.relatedChar;
+    if (goal.targetDate) legacy['约定时间'] = goal.targetDate;
+    if (recordTime) legacy['记录时间'] = recordTime;
+    return legacy;
+  }
+
+  const safeDate = String(recordTime || '').trim() || new Date().toISOString().slice(0, 16).replace('T', ' ');
+  const contentText = `【${goal.kind}】${goal.detail}`.trim().slice(0, 580);
+  const kwParts = [goal.title.slice(0, 16)];
+  if (goal.kind === '人物目标' && goal.relatedChar) kwParts.push(goal.relatedChar);
   const record: Record<string, string> = {
-    '备忘标题': goal.title,
-    '类型': goal.kind,
-    '详细内容': goal.detail,
-    '当前状态': '未开始',
+    '标题': goal.title.slice(0, 40),
+    '分类': '阶段节点类',
+    '归档状态': '未归档',
+    '记录日期': safeDate,
+    '记录内容': contentText,
+    '涉及对象': goal.kind === '人物目标' && goal.relatedChar ? goal.relatedChar : '',
+    '关键词': kwParts.filter(Boolean).join(','),
   };
-  if (goal.kind === '人物目标' && goal.relatedChar) record['相关角色'] = goal.relatedChar;
   if (goal.targetDate) record['约定时间'] = goal.targetDate;
-  if (recordTime) record['记录时间'] = recordTime;
   return record;
 }
 
