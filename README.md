@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.4.0-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.5.0-blue" alt="Version">
   <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-green" alt="License">
   <img src="https://img.shields.io/badge/SillyTavern-%3E%3D1.13.0-orange" alt="SillyTavern">
   <img src="https://img.shields.io/badge/TauriTavern-%3E%3D2.4.0-purple" alt="TauriTavern">
@@ -84,18 +84,23 @@
 
 ---
 
-### 4. 跨对话零串档 · 动静分离注入架构
+### 4. 跨对话零串档 · 极简世界书写入与动静分离注入架构
 
-为彻底解决同一张角色卡新建/切换对话时动态条目相互污染的问题，扩展将提示词拆分为两层管理：
+为彻底解决同一张角色卡新建/切换对话时动态条目相互污染以及世界书条目冗余的问题，扩展将提示词拆分为清晰三层：
 
-1. **高频常驻动态层（蓝灯 → `setExtensionPrompt` 内存槽）**
+1. **高频常驻动态层（蓝灯 → `setExtensionPrompt` 内存槽，零世界书写入）**
    - `ubs_intimate_monitor`：当前在场女性/可孕角色生理体感与六维 era 引导。
    - `ubs_calendar_today`：今日日期、天气、角色生日、今日节假日与今日事件。
    - `ubs_calendar_future`：临近 7 天节假日预告与未来事件。
-   - 带 `(value, position, depth)` 签名去重，切聊或无数据时瞬间置空 `""`；升级后首次刷新自动回收主世界书中遗留的旧静态条目（`UBS-生理孕程与私密开发`、`UBS-日历-*`）。
-2. **关键词扫描触发层（绿灯 → 角色卡主世界书）**
-   - 保留人物关系（`A×B` `and_any` 与触发）、地图节点、衣柜、视觉档案、世界演化等绿灯条目以利用酒馆原生扫描。
-   - 维护 `lastProjectedChatKey`，配合 `STATUSBAR_STORAGE_READY_EVENT` 即时重刷与 `GENERATION_AFTER_COMMANDS` 发送前异步阻塞守卫，确保刚切对话立刻发送也不会携带旧对话残留。
+   - `ubs_nsfw_play` / `ubs_item_use`：当前已选瑟瑟玩法指南与物品使用提示。
+   - 带 `(value, position, depth)` 签名去重，切聊或无数据时瞬间置空 `""`。
+2. **数据库插件托管层（`AlbusKen/shujuku` V5.1 表格导出）**
+   - 角色档案（`恋爱对象表` / `重要角色表`）、在场状态与穿搭（`在场角色表`）、人物关系（`人物关系表`，按 `人物A,人物B` 关键词拆行导出）与世界地点（`世界地图点`，按 `详细地点` 关键词拆行导出 + 地点索引）统一交由数据库插件负责。
+   - 状态栏衣柜与视觉档案仅服务前端展示与生图，不再写世界书；用户在衣柜手动换装时会最佳努力回写数据库穿搭列。
+3. **必要世界书写入层（仅 2 项）**
+   - **世界演化**（`UBS-世界演化-世界动态` / `角色动态-*`）：唯一后台自动世界书投影项，配合 `lastProjectedChatKey` 与 `GENERATION_AFTER_COMMANDS` 发送前阻塞守卫确保跨对话零串档。
+   - **大调查手动归档**（`大调查档案-*`）：仅在用户主动点击「写入世界书」按钮时写入。
+   - 升级后首次刷新自动回收旧版与已迁出的 `UBS-生理孕程与私密开发`、`UBS-日历-*`、`UBS-玩法-*`、`UBS-关系-*`、`UBS-地图-*`、`UBS-衣柜-*`、`UBS-视觉档案-*`、`UBS-档案-*` 残留条目。
 
 ---
 

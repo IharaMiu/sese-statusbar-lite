@@ -189,13 +189,13 @@ export const API_MODE_DEFAULT: ApiMode = 'tavern';
 //     core/summary-merge.ts，同样使用自己的每段重试。
 export type AiRetryScope =
   | 'investigation' | 'calendar' | 'shopStory' | 'map' | 'imageGeneration'
-  | 'wardrobeExtract' | 'nsfwGuidance' | 'skillTree' | 'characterWorldbook'
+  | 'wardrobeExtract' | 'nsfwGuidance' | 'skillTree'
   | 'world' | 'assistant' | 'intimateBackfill';
 
 /** 重试作用域清单（顺序即「按功能独立分配」列表顺序）；键名与 ApiScope 对齐。 */
 export const AI_RETRY_SCOPE_KEYS: readonly AiRetryScope[] = [
   'investigation', 'calendar', 'shopStory', 'map', 'imageGeneration',
-  'wardrobeExtract', 'nsfwGuidance', 'skillTree', 'characterWorldbook', 'world', 'assistant', 'intimateBackfill',
+  'wardrobeExtract', 'nsfwGuidance', 'skillTree', 'world', 'assistant', 'intimateBackfill',
 ];
 
 /** 重试通知里显示的功能名（与设置面板「按功能独立分配」行标签一致）。 */
@@ -208,7 +208,6 @@ export const AI_RETRY_SCOPE_LABELS: Record<AiRetryScope, string> = {
   wardrobeExtract: '衣柜提炼',
   nsfwGuidance: '瑟瑟指导',
   skillTree: '技能天赋树',
-  characterWorldbook: '角色世界书',
   world: '世界演化',
   assistant: '宅仙小助手',
   intimateBackfill: '生理开发补档',

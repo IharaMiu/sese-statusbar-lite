@@ -91,14 +91,18 @@ test('map renderer spreads overlapping character positions', () => {
   assert.match(rendererSrc, /return spreadOverlappingPositions\(positions, mapSize\)/);
 });
 
-test('map worldbook inject projects explored overview when legacy misc sheet is absent', () => {
-  const wbSrc = fs.readFileSync(
-    path.join(rootDir, 'src/unified-statusbar/core/map-worldbook-inject.ts'),
-    'utf8',
-  );
-  assert.match(wbSrc, /UBS-地图-已探索地点概览/);
-  assert.match(wbSrc, /hasLegacyMiscSheet/);
-  assert.match(wbSrc, /type: 'constant'/);
+test('V5.1 world map exportConfig uses keyword split-by-row and explored index instead of statebar worldbook injection', () => {
+  for (const tplName of ['色色灵感数据库模板V5.1.json', '色色灵感数据库模板V5.1-分组版.json']) {
+    const tpl = JSON.parse(
+      fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
+    );
+    const ec = tpl.sheet_world_map?.exportConfig;
+    assert.equal(ec?.enabled, true);
+    assert.equal(ec?.splitByRow, true);
+    assert.equal(ec?.entryType, 'keyword');
+    assert.equal(ec?.keywords, '详细地点');
+    assert.equal(ec?.extraIndexEnabled, true);
+  }
 });
 
 test('map prompts include multi-genre auto style, safe margin, shared-wall doors, and lighting continuity', () => {
@@ -132,22 +136,6 @@ test('location prompts use positive hierarchy guidance without prohibition entri
     assert.match(locSection, /望月家-主卧-卫生间/);
     assert.doesNotMatch(locSection, /禁止|严禁|勿用|不要/);
   }
-
-  const wbSrc = fs.readFileSync(
-    path.join(rootDir, 'src/unified-statusbar/core/map-worldbook-inject.ts'),
-    'utf8',
-  );
-  assert.match(wbSrc, /写全“父级-子级”链条/);
-  assert.match(wbSrc, /附属小间/);
-  assert.doesNotMatch(wbSrc, /禁止|勿用/);
-
-  const overviewSrc = fs.readFileSync(
-    path.join(rootDir, 'src/unified-statusbar/core/map-overview-sync.ts'),
-    'utf8',
-  );
-  assert.match(overviewSrc, /合生汇-B1层商业区-牛New寿喜烧/);
-  assert.match(overviewSrc, /以半角“-”拼出完整链条/);
-  assert.doesNotMatch(overviewSrc, /禁写|勿用/);
 
   const organizeSrc = fs.readFileSync(
     path.join(rootDir, 'src/unified-statusbar/core/map-organize.ts'),

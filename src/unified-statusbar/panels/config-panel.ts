@@ -46,9 +46,6 @@ import {
 import { resetAchievements as resetAchievementStore } from '../core/achievement-store';
 import { resetSession as resetAchievementSession } from '../core/achievement-engine';
 import { readTableStatuses, setTableClosed, fixInconsistent, getCloseImpact, setAllTableGroups } from '../core/table-manager';
-import { ensureMiscTable } from '../core/misc-table-ensure';
-import { syncMapOverviewToMiscTable } from '../core/map-overview-sync';
-import { syncMapNodeWorldbookEntries } from '../core/map-worldbook-inject';
 import {
   STATUSBAR_CONTENT_FONT_SCALE_DEFAULT,
   applyStatusbarContentFontScale,
@@ -72,11 +69,6 @@ import {
 import { getStoryFloorDiagnostics, hasRealCharacterContext } from '../core/story-floor-store';
 import { renderStorageMigrationPanel, type StorageHardResetUiState } from './storage-migration-panel';
 import { runStorageHardReset } from '../core/storage-hard-reset';
-import {
-  nextCharacterWorldbookTemplateId,
-  removeCharacterWorldbookTemplate,
-  type CharacterWorldbookTemplate,
-} from '../core/character-worldbook-config';
 
 import {
   setConfigChangeCallback,
@@ -1295,11 +1287,6 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   }
   html += '</select>';
   html += '</div>';
-  // ===== 触发关键词排除项 =====
-  html += '<div class="settings-row" id="mapExcludePatternRow" style="flex-direction:column;align-items:flex-start;gap:4px;">';
-  html += '<span class="settings-label" style="font-size:11px;">触发关键词排除项（半角/全角逗号或顿号分隔，命中则关键词回退上一节点）</span>';
-  html += '<textarea id="mapExcludePatternInput" rows="2" placeholder="例如 客厅、餐厅、厨房" style="width:100%;padding:6px 8px;font-size:11px;font-family:monospace;border:1px solid var(--divider,var(--sweet-border,#e0e0e0));background:var(--card,var(--sweet-card,var(--jade-surface-1,#fff)));color:var(--text,var(--sweet-text,#111));border-radius:4px;resize:vertical;min-width:0;line-height:1.4;">' + _escAttr(config.mapExcludePattern) + '</textarea>';
-  html += '</div>';
   html += '</div>'; // feature-body
   html += '</details>'; // end 地图生成 section
 
@@ -1378,10 +1365,10 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   html += '<div class="summary-row1">';
   html += '<span><span class="ub-18-badge">18+</span> 瑟瑟玩法</span>';
   html += '<span class="feature-status ' + (config.nsfwPlayEnabled ? 'on' : 'off') + '">' + (config.nsfwPlayEnabled ? '已开启' : '已关闭') + '</span>';
-  html += '' + helpTipButton('瑟瑟玩法说明：\\n开启后，状态栏会显示瑟瑟玩法面板，包含体位、多人体位、侍奉、场景、附加玩法等分类。\\n选中玩法后会自动拼装成单个世界书条目注入当前角色卡绑定世界书（顺序固定 801），无需手动导入世界书。') + '';
+  html += '' + helpTipButton('瑟瑟玩法说明：\\n开启后，状态栏会显示瑟瑟玩法面板，包含体位、多人体位、侍奉、场景、附加玩法等分类。\\n选中玩法后会通过酒馆原生扩展提示槽（setExtensionPrompt）动态注入正文提示词，不写入角色世界书文件。') + '';
   html += '<button class="settings-toggle' + (config.nsfwPlayEnabled ? ' on' : '') + '" id="nsfwPlayToggle"></button>';
   html += '</div>';
-  html += '<div class="summary-desc">玩法面板（按选注入角色卡世界书）</div>';
+  html += '<div class="summary-desc">玩法面板（按选经内存槽动态注入提示词，零世界书写入）</div>';
   html += '</summary>';
   html += '<div id="nsfw-play-detail" class="' + (config.nsfwPlayEnabled ? '' : 'ub-disabled') + '">';
   // 玩法条目注入位置（用户可调；默认系统深度 0）
@@ -1448,39 +1435,19 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   html += '</div>';
   html += '</details>'; // end 时间锚定 section
 
-  // ===== 角色世界书模板库（默认折叠；下拉选模板，原地替换编辑器） =====
-  const _wbActiveCreateId = config.characterWorldbookCreateTemplateId;
-  const _wbActiveCreateName = (config.characterWorldbookTemplates.find(t => t.id === _wbActiveCreateId) || config.characterWorldbookTemplates[0])?.name || '';
-  html += '<details class="settings-section character-worldbook-settings" id="characterWorldbookTemplateLibrary">';
-  html += '<summary class="settings-section-summary">';
-  html += '<div class="summary-row1">';
-  html += '<span>' + ubIcon('book') + ' 角色世界书模板</span>';
-  html += '<span class="feature-status on">当前默认：' + _escAttr(_wbActiveCreateName) + '</span>';
-  html += (config.showHelpTips ? helpTipButton('创建角色档案时使用的全局模板。下拉切换查看与编辑某个模板；「设为默认」把当前查看的模板设为创建时默认预选（创建对话框里仍可临时改）。内置模板可复制为自定义版本后编辑。') : '');
-  html += '</div>';
-  html += '<div class="summary-desc">创建角色档案时使用的全局模板；选择模板查看与编辑</div>';
-  html += '</summary>';
-  html += '<div class="feature-body character-worldbook-template-library" id="characterWorldbookTemplateBody">';
-  html += '</div>';
-  html += '</details>'; // end 角色世界书模板 section
-
   // ===== 人物关系（人物网） =====
   html += '<details class="settings-section">';
   html += '<summary class="settings-section-summary">';
   html += '<div class="summary-row1">';
   html += '<span>' + ubIcon('book') + ' 人物关系网</span>';
-  html += '<span class="feature-status ' + (config.charRelationWorldbook !== false ? 'on' : 'off') + '">' + (config.charRelationWorldbook !== false ? '世界书注入已开启' : '世界书注入已关闭') + '</span>';
-  html += (config.showHelpTips ? helpTipButton('人物关系功能说明：\\n人物关系表（数据库模板 V3.1.0+）记录人物之间的成对关系，一行一对人物，主角也可以是关系主体。\\n\\n【世界书注入】开启后（默认），把每对关系以「姓名A+姓名B」同时在场才触发的关键词条目注入角色主世界书（AI 只在两人同场时看到这段关系，节省上下文）。\\n关闭后移除全部注入条目；数据表与人物网可视化不受影响。\\n\\n【人物网】角色中枢目录页的「人物关系网」横幅，或角色详情页「关系与经历」的「在关系网中查看」，打开力导向关系图：节点融入立绘、连线按关系类别配色、可点选/拖拽/筛选。') : '');
+  html += '<span class="feature-status on">数据库接管</span>';
+  html += (config.showHelpTips ? helpTipButton('人物关系功能说明：\\n人物关系表记录人物之间的成对关系，一行一对人物，主角也可以是关系主体。\\n\\n【世界书注入】已交由数据库插件 V5.1 表格的「按行关键词（人物A,人物B）」注入统一管理，状态栏不再额外写入 UBS-关系-* 条目。\\n\\n【人物网】角色中枢目录页的「人物关系网」横幅，或角色详情页「关系与经历」的「在关系网中查看」，打开力导向关系图：节点融入立绘、连线按关系类别配色、可点选/拖拽/筛选。') : '');
   html += '</div>';
-  html += '<div class="summary-desc">成对关系数据表、世界书与触发注入与人物网可视化</div>';
+  html += '<div class="summary-desc">成对关系数据表（由数据库插件注入世界书）与人物网可视化</div>';
   html += '</summary>';
   html += '<div class="feature-body">';
-  html += '<div class="settings-row">';
-  html += '<span class="settings-label">世界书注入' + helpTipButton('把人物关系表的每对关系注入世界书；条目采用双关键词与触发——只有当两个人物姓名都出现在近期上下文时才注入，AI 恰好在两人同场时获得这段关系背景。') + '</span>';
-  html += '<button class="settings-toggle' + (config.charRelationWorldbook !== false ? ' on' : '') + '" id="charRelationWorldbookToggle"></button>';
-  html += '</div>';
   html += '<div class="settings-row" style="flex-direction:column;align-items:flex-start;gap:4px;">';
-  html += '<span class="settings-label" style="font-size:11px;color:var(--text-muted,var(--secondary-text,#888));">数据来源：人物关系表（每对人物一行，禁止删除；关系质变时 AI 填表自动更新）。旧「人际关系」文本列已随新模板迁出——在 设置 → 表格 运行「数据库模板修复」即可完成升级。</span>';
+  html += '<span class="settings-label" style="font-size:11px;color:var(--text-muted,var(--secondary-text,#888));">人物关系表的世界书关键词注入由数据库插件（设置 → 表格）统一控制，状态栏不再写入 UBS-关系-* 条目。</span>';
   html += '</div>';
   html += '</div>';
   html += '</details>'; // end 人物关系网 section
@@ -1618,7 +1585,6 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
     { id: 'wardrobeExtractApiPresetSelect', label: '衣柜提炼', cfgKey: 'wardrobeExtractApiPresetId', tip: '衣柜 AI 提炼服饰所用独立 API 预设；不影响统一生图 API。', retryScope: 'wardrobeExtract' },
     { id: 'nsfwGuidanceApiPresetSelect', label: '瑟瑟指导', cfgKey: 'nsfwGuidanceApiPresetId', tip: '瑟瑟指导扩充输入与备忘录「AI 规划目标」共用的独立 API 预设；留空走酒馆主 API。', retryScope: 'nsfwGuidance' },
     { id: 'chronicleMergeApiPresetSelect', label: '纪要合并', cfgKey: 'chronicleMergeApiPresetId', tip: '纪要合并 AI 压缩所用 API 预设；留空走酒馆主 API。' },
-    { id: 'characterWorldbookApiPresetSelect', label: '角色世界书', cfgKey: 'characterWorldbookApiPresetId', tip: '创建角色世界书条目和更新已有条目共用此 API 预设；留空走酒馆主 API。', retryScope: 'characterWorldbook' },
     { id: 'worldApiPresetSelect', label: '世界演化', cfgKey: 'worldApiPresetId', tip: '世界演化 AI 生成所用 API 预设；留空走酒馆主 API。', retryScope: 'world' },
     { id: 'intimateBackfillApiPresetSelect', label: '生理开发补档', cfgKey: 'intimateBackfillApiPresetId', tip: '生理·孕程·淫纹·私密开发监测面板中「AI 补档」按钮所用的独立 API 预设；留空走酒馆主 API。', retryScope: 'intimateBackfill' },
   ];
@@ -1891,136 +1857,6 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   overlay.innerHTML = html;
   overlay.classList.add('show');
   if (wasShowing) _restoreSettingsState(priorState, restoreToken);
-
-  const persistCharacterWorldbookTemplates = (
-    templates: CharacterWorldbookTemplate[],
-    activeCreateTemplateId = config.characterWorldbookCreateTemplateId,
-  ): void => {
-    config.characterWorldbookTemplates = templates;
-    config.characterWorldbookCreateTemplateId = activeCreateTemplateId;
-    setConfig('characterWorldbookTemplates', templates);
-    setConfig('characterWorldbookCreateTemplateId', activeCreateTemplateId);
-  };
-  const currentCharacterWorldbookLibrary = () => ({
-    templates: config.characterWorldbookTemplates,
-    activeCreateTemplateId: config.characterWorldbookCreateTemplateId,
-  });
-  const renderCharacterWorldbookEditor = (viewId: string): void => {
-    const container = document.getElementById('characterWorldbookTemplateBody');
-    if (!container) return;
-    const templates = config.characterWorldbookTemplates;
-    const effectiveId = templates.some(t => t.id === viewId) ? viewId : (templates[0]?.id || 'cw-create-default');
-    const activeCreateId = config.characterWorldbookCreateTemplateId;
-    const options = templates.map(t => '<option value="' + _escAttr(t.id) + '"' + (t.id === effectiveId ? ' selected' : '') + '>'
-      + _escAttr(t.name) + (t.builtIn ? '（内置）' : '') + '</option>').join('');
-    const current = templates.find(t => t.id === effectiveId) || templates[0];
-    if (!current) { container.innerHTML = ''; return; }
-    const readOnly = current.builtIn ? ' readonly' : '';
-    const disabled = current.builtIn ? ' disabled' : '';
-    const isDefault = current.id === activeCreateId;
-    const editorHtml = ''
-      + '<div class="settings-row" style="gap:8px;align-items:center;">'
-      + '<select class="character-worldbook-template-input" id="characterWorldbookTemplateViewSelect">' + options + '</select>'
-      + '<button type="button" class="settings-action-btn" data-character-worldbook-template-add>＋新增模板</button>'
-      + '</div>'
-      + '<div class="settings-row character-worldbook-template-editor" data-character-worldbook-template-id="' + _escAttr(current.id) + '" style="flex-direction:column;align-items:stretch;gap:6px;margin-top:6px;">'
-      + '<div class="character-worldbook-template-name-row" style="display:flex;align-items:center;gap:8px;">'
-      + '<input class="character-worldbook-template-input" type="text" data-character-worldbook-template-name="' + _escAttr(current.id) + '" value="' + _escAttr(current.name) + '"' + readOnly + ' style="flex:1;">'
-      + '<span class="character-worldbook-template-kind">' + (current.builtIn ? '内置' : '自定义') + (isDefault ? ' · 当前默认' : '') + '</span>'
-      + '</div>'
-      + '<textarea class="character-worldbook-template-input character-worldbook-template-body" data-character-worldbook-template-body="' + _escAttr(current.id) + '"' + readOnly + ' style="min-height:180px;width:100%;box-sizing:border-box;font-family:inherit;">' + _escAttr(current.body) + '</textarea>'
-      + '<div class="character-worldbook-template-actions" style="display:flex;gap:8px;flex-wrap:wrap;">'
-      + '<button type="button" class="settings-action-btn" data-character-worldbook-template-set-default="' + _escAttr(current.id) + '"' + (isDefault ? ' disabled' : '') + '>设为默认</button>'
-      + '<button type="button" class="settings-action-btn" data-character-worldbook-template-duplicate="' + _escAttr(current.id) + '">复制并编辑</button>'
-      + '<button type="button" class="settings-action-btn" data-character-worldbook-template-delete="' + _escAttr(current.id) + '"' + disabled + '>删除</button>'
-      + '</div>'
-      + '</div>';
-    container.innerHTML = editorHtml;
-    bindCharacterWorldbookEditorControls();
-  };
-  const bindCharacterWorldbookEditorControls = (): void => {
-    const overlayEl = document.getElementById('panelOverlay');
-    const container = document.getElementById('characterWorldbookTemplateBody');
-    if (!overlayEl || !container) return;
-    const viewSelect = document.getElementById('characterWorldbookTemplateViewSelect') as HTMLSelectElement | null;
-    if (viewSelect) viewSelect.addEventListener('change', function () {
-      renderCharacterWorldbookEditor(this.value);
-    });
-    container.querySelectorAll<HTMLButtonElement>('[data-character-worldbook-template-set-default]').forEach(button => {
-      button.addEventListener('click', () => {
-        const id = String(button.dataset.characterWorldbookTemplateSetDefault || '');
-        persistCharacterWorldbookTemplates(config.characterWorldbookTemplates, id);
-        renderCharacterWorldbookEditor(id);
-        const summaryStatus = overlayEl.querySelector<HTMLElement>('#characterWorldbookTemplateLibrary .summary-row1 .feature-status');
-        if (summaryStatus) {
-          const name = config.characterWorldbookTemplates.find(t => t.id === id)?.name || '';
-          summaryStatus.textContent = '当前默认：' + name;
-        }
-      });
-    });
-    container.querySelectorAll<HTMLInputElement>('[data-character-worldbook-template-name]').forEach(input => {
-      input.addEventListener('change', function () {
-        saveTemplateField(String(this.dataset.characterWorldbookTemplateName || ''), 'name', this.value, this);
-      });
-    });
-    container.querySelectorAll<HTMLTextAreaElement>('[data-character-worldbook-template-body]').forEach(input => {
-      input.addEventListener('change', function () {
-        saveTemplateField(String(this.dataset.characterWorldbookTemplateBody || ''), 'body', this.value, this);
-      });
-    });
-    container.querySelectorAll<HTMLButtonElement>('[data-character-worldbook-template-add]').forEach(button => {
-      button.addEventListener('click', () => {
-        const library = currentCharacterWorldbookLibrary();
-        const id = nextCharacterWorldbookTemplateId(library);
-        const template: CharacterWorldbookTemplate = {
-          id,
-          name: '新建角色档案模板',
-          body: '<NPC_Generation_Output>\n[在此编写模板]\n</NPC_Generation_Output>',
-          builtIn: false,
-        };
-        persistCharacterWorldbookTemplates([...library.templates, template], id);
-        renderCharacterWorldbookEditor(id);
-      });
-    });
-    container.querySelectorAll<HTMLButtonElement>('[data-character-worldbook-template-duplicate]').forEach(button => {
-      button.addEventListener('click', () => {
-        const source = config.characterWorldbookTemplates.find(template => template.id === button.dataset.characterWorldbookTemplateDuplicate);
-        if (!source) return;
-        const library = currentCharacterWorldbookLibrary();
-        const id = nextCharacterWorldbookTemplateId(library);
-        const copy: CharacterWorldbookTemplate = { ...source, id, name: source.name + '（副本）', builtIn: false };
-        persistCharacterWorldbookTemplates([...library.templates, copy]);
-        renderCharacterWorldbookEditor(id);
-      });
-    });
-    container.querySelectorAll<HTMLButtonElement>('[data-character-worldbook-template-delete]').forEach(button => {
-      button.addEventListener('click', async () => {
-        const id = String(button.dataset.characterWorldbookTemplateDelete || '');
-        const result = removeCharacterWorldbookTemplate(currentCharacterWorldbookLibrary(), id);
-        if (!result.ok) {
-          getToastr()?.warning(result.error || '无法删除模板', '角色世界书模板');
-          return;
-        }
-        if (!await showConfirmDialog({ message: '确认删除此自定义角色世界书模板？', danger: true })) return;
-        persistCharacterWorldbookTemplates(result.library.templates, result.library.activeCreateTemplateId);
-        renderCharacterWorldbookEditor('cw-create-default');
-      });
-    });
-  };
-  const saveTemplateField = (id: string, field: 'name' | 'body', rawValue: string, input: HTMLInputElement | HTMLTextAreaElement): void => {
-    const value = field === 'name' ? rawValue.trim() : rawValue;
-    if (!value.trim()) {
-      const existing = config.characterWorldbookTemplates.find(template => template.id === id);
-      if (existing) input.value = existing[field];
-      getToastr()?.warning('模板名称和内容都不能为空', '角色世界书模板');
-      return;
-    }
-    persistCharacterWorldbookTemplates(config.characterWorldbookTemplates.map(template => template.id === id
-      ? { ...template, [field]: value }
-      : template));
-    renderCharacterWorldbookEditor(id);
-  };
-  renderCharacterWorldbookEditor(config.characterWorldbookCreateTemplateId);
 
   // 提示词串预设下拉：走 change 监听（overlay.onclick 在 select 打开点击时触发并同步重建面板，会摧毁原生下拉框且收不到 change）
   const presetSelectEl = document.getElementById('portraitPresetSelect') as HTMLSelectElement | null;
@@ -3311,22 +3147,12 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
     if (id === 'mapToggle' || el.closest('#mapToggle')) {
       config.mapEnabled = !config.mapEnabled;
       setConfig('mapEnabled', config.mapEnabled);
-      void setWorldbookProjectionEnabled('map-nodes', config.mapEnabled);
       const btn = document.getElementById('mapToggle');
       if (btn) btn.classList.toggle('on', config.mapEnabled);
       // 原地联动子区禁用态 + 徽标，避免 showConfigPanel 整体重建导致面板重置/跳顶
       setFeatureBodyEnabled('mapToggle', config.mapEnabled);
       const _card = document.getElementById('mapToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.mapEnabled);
-      // 开启地图时：兜底建杂表 + 同步地图概览行 + 注入节点世界书条目
-      if (config.mapEnabled) {
-        void ensureMiscTable({ promptOnMissing: true }).then((ok) => {
-          if (ok) {
-            void syncMapOverviewToMiscTable();
-            void syncMapNodeWorldbookEntries();
-          }
-        });
-      }
       if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
@@ -3807,25 +3633,6 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       return;
     }
     // ===== end 立绘生图 =====
-
-    // 人物关系网：世界书注入开关（开→建/更条目族；关→移除条目族）
-    if (id === 'charRelationWorldbookToggle' || el.closest('#charRelationWorldbookToggle')) {
-      const next = config.charRelationWorldbook === false;
-      config.charRelationWorldbook = next;
-      setConfig('charRelationWorldbook', next);
-      void setWorldbookProjectionEnabled('char-relations', next);
-      const btn2 = document.getElementById('charRelationWorldbookToggle');
-      if (btn2) btn2.classList.toggle('on', next);
-      const _rcard = btn2?.closest('details.settings-section');
-      const _rbadge = _rcard?.querySelector('.feature-status');
-      if (_rbadge) {
-        _rbadge.classList.toggle('on', next);
-        _rbadge.classList.toggle('off', !next);
-        _rbadge.textContent = next ? '世界书注入已开启' : '世界书注入已关闭';
-      }
-      if (hasConfigChangeCallback()) notifyConfigChanged();
-      return;
-    }
 
     // 时间锚定开关
     if (id === 'timeAnchorToggle' || el.closest('#timeAnchorToggle')) {

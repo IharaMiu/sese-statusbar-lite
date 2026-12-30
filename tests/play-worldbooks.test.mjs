@@ -66,14 +66,15 @@ test('新分类可隐藏恢复，单项隐藏和收藏可用，导出后仍可�
   assert.equal(library.previewPlayImport(parsed).playsToAdd,0);
 });
 
-test('实际投影只放选中条目，保持顺序与自定义修改，清空后撤去且不改其他世界书',()=>{
+test('动态提示词只放选中条目，保持顺序与自定义修改，清空归零且零世界书写入',()=>{
   const f=fixture();const [a,b]=raw.plays;f.selected=[b.name,a.name];
   const selected=library.getSelectedPlays();assert.deepEqual(selected.map(x=>x.name),[b.name,a.name]);
-  const entries=[{uid:22,name:'别的条目',content:'保留'}];const input={data:projection.getPlayData(),position:'before_character_definition',depth:2};
-  assert(projection.reconcilePlayWorldbookEntries(entries,selected,input));assert.equal(entries.length,2);
-  assert.equal(entries[1].content,['',b.content,a.content,''].join('\n'));assert.equal(entries[0].content,'保留');
-  assert(!projection.reconcilePlayWorldbookEntries(entries,selected,input));
-  assert(projection.reconcilePlayWorldbookEntries(entries,[],input));assert.equal(entries.length,1);
+  const text=projection.buildPlayPromptText(selected,projection.getPlayData());
+  assert.equal(text,['',b.content,a.content,''].join('\n'));
+  assert.equal(projection.buildPlayPromptText([],projection.getPlayData()),'');
+  const withItem=projection.buildItemUsePromptText(true,{plays:[],markers:{positionStart:'',positionEnd:'',itemHead:'ITEM-HEAD',itemTail:'ITEM-TAIL'}});
+  assert.equal(withItem,'ITEM-HEAD\nITEM-TAIL');
+  assert.equal(projection.buildItemUsePromptText(false,projection.getPlayData()),'');
 });
 
 test('真实选择器显示693条和来源分类，管理页可隐藏并恢复新增分类',async()=>{

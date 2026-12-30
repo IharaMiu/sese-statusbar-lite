@@ -17,7 +17,6 @@ async function moduleAt(entry) {
 const model = await moduleAt('src/visual/model.ts');
 const service = await moduleAt('src/visual/service.ts');
 const ai = await moduleAt('src/visual/ai.ts');
-const projection = await moduleAt('src/visual/projection.ts');
 const panel = await moduleAt('src/visual/panel.ts');
 const lifecycle = await moduleAt('src/visual/lifecycle.ts');
 const portrait = await moduleAt('src/unified-statusbar/core/portrait-prompts.ts');
@@ -104,14 +103,6 @@ test('新回合不继续注入旧位置与姿态，固定外貌和穿搭仍保�
   assert(!context.includes('旧书店'));assert(!context.includes('坐在椅子上'));assert(context.includes('黑发'));assert(context.includes('灰色外套：正在穿戴'));
   assert.equal(f.features[model.VISUAL_KEY].records[key].fields.scene['当前活动'].value,'坐在椅子上');
 });
-test('世界书按人物姓名触发，关闭后清理；保留其他条目和原uid且重复同步零改动',()=>{
-  const f=fixture(),r=savedRecord(f);const other={uid:7,name:'用户自己的条目',content:'不要动',extra:{x:1}}, entries=[structuredClone(other)];
-  assert(projection.reconcileVisualEntries(entries,f.features[model.VISUAL_KEY],f.wardrobe));assert.deepEqual(entries[0],other);assert.equal(entries[1].strategy.type,'selective');
-  entries[1].uid=99;entries[1].unknown='keep';entries[1].strategy.scan_depth='same_as_global';entries[1].strategy.keys_secondary={logic:'and_any',keys:[]};
-  assert.equal(projection.reconcileVisualEntries(entries,f.features[model.VISUAL_KEY],f.wardrobe),false);
-  r.fields={scene:{当前活动:{value:'站立',source:'manual',evidence:'',floor:0}}};assert(projection.reconcileVisualEntries(entries,f.features[model.VISUAL_KEY],f.wardrobe));assert.equal(entries[1].uid,99);assert.equal(entries[1].unknown,'keep');
-  r.enabled=false;assert(projection.reconcileVisualEntries(entries,f.features[model.VISUAL_KEY],f.wardrobe));assert.deepEqual(entries,[other]);
-});
 test('分析一次只发一个请求，结果只作为建议；编造证据、无授权设计和坏JSON被拒绝',async()=>{
   const f=fixture(),record=savedRecord(f), args={record,scope:service.visualScope(key),style:'universal',source:'Rin 是黑发。',requirements:'',signal:new AbortController().signal};
   const changes=await ai.analyzeVisualRecord(args);assert.equal(changes.length,1);assert.equal(f.requests.length,1);assert.equal(f.writes.length,0);assert.equal(f.activityEnded,1);
@@ -161,7 +152,10 @@ test('UI安全显示、可编辑保存，资料变化后阻止旧面板继续保
   }finally{Object.assign(globalThis,old);dom.window.close();}
 });
 const UB_STORY_INVALIDATED='ub-story-state-invalidated';
-test('原生回复事件监听幂等注册、触发清理投影并可全部解绑',async()=>{
-  const f=fixture(),dom=new JSDOM();const old=globalThis.window;globalThis.window=dom.window;
-  try{lifecycle.initVisualLifecycle();lifecycle.initVisualLifecycle();assert.equal(f.events.get('MESSAGE_SWIPED').size,1);await f.context.eventSource.emit('MESSAGE_SWIPED');assert(f.projections.includes('visual-archive'));dom.window.__ub_visual_lifecycle.dispose();assert.equal(f.events.get('MESSAGE_SWIPED').size,0);}finally{globalThis.window=old;dom.window.close();}
+test('原生回复事件监听幂等注册、触发缓存刷新事件并可全部解绑',async()=>{
+  const f=fixture(),dom=new JSDOM();const old={window:globalThis.window,Event:globalThis.Event};globalThis.window=dom.window;globalThis.Event=dom.window.Event;
+  let cacheEvents=0;
+  const onCache=()=>{cacheEvents++;};
+  dom.window.addEventListener('ub-story-cache-changed',onCache);
+  try{lifecycle.initVisualLifecycle();lifecycle.initVisualLifecycle();assert.equal(f.events.get('MESSAGE_SWIPED').size,1);await f.context.eventSource.emit('MESSAGE_SWIPED');assert.equal(cacheEvents,1);assert.equal(f.projections.length,0);dom.window.__ub_visual_lifecycle.dispose();assert.equal(f.events.get('MESSAGE_SWIPED').size,0);}finally{dom.window.removeEventListener('ub-story-cache-changed',onCache);Object.assign(globalThis,old);dom.window.close();}
 });

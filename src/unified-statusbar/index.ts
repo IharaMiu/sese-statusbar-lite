@@ -47,8 +47,6 @@ import { setAiActivityChatKeyReader, subscribeAiActivities } from './core/ai-act
 import { advanceWardrobeProjectionEpoch, handleWardrobeAutomationTick, initWardrobeOrchestration, invalidateWardrobePanelOpen, openWardrobePanel, reconcileWardrobeStateAndProjection, setupWardrobeActionBridge } from './wardrobe-orchestration';
 import { initMapSystem, refreshMapDebounced, navigateToNode } from './core/map-system';
 import { readTreeIndex } from './core/map-tree-store';
-import { syncMapOverviewToMiscTable } from './core/map-overview-sync';
-import { syncMapNodeWorldbookEntries } from './core/map-worldbook-inject';
 import { resolveMapLocation } from './core/map-location-resolver';
 import {
   getCurrentStoryChatKey,
@@ -82,7 +80,6 @@ import {
 import { syncAllDynamicExtensionPrompts } from './core/extension-prompt-runtime';
 import { requestWorldbookProjection } from './core/worldbook-projection-events';
 import { registerStorageRelocationCopier, unregisterStorageRelocationCopier } from './core/storage-relocation-bridge';
-import { syncCharacterRelationWorldbook } from './core/character-relation-worldbook';
 import {
   initPortraitSystem,
   refreshPortraitDebounced,
@@ -2963,8 +2960,6 @@ async function init(): Promise<void> {
       // 日历/衣柜投影，则跳过重复投影（flush 落盘紧跟 ready 级联，投影已完成）。
       // swipe/delete/sync 等非入场场景落在冷却窗外，照常重投影。render(true) 始终执行。
       const _withinReadyCooldown = Date.now() - _lastReadyAutomationAt <= STORY_PROJECTION_COOLDOWN_MS;
-      // 人物外观随所有楼层回放/删除恢复；不受衣柜功能开关或入场冷却影响。
-      requestWorldbookProjection('visual-archive', 'data-change');
       // 重填模式：跳过这一整块自动写入（决策队列/日历投影/衣柜协调），仅保留 render(true)。
       if (!_withinReadyCooldown && !isRefillMode()) {
         flushSystemDecisionQueue();
@@ -3292,11 +3287,6 @@ async function registerUpdateListener(): Promise<void> {
           perfStart('tick-timeanchor');
           handleTableUpdate(latestTableData);
           perfEnd('tick-timeanchor');
-          // 主角技能表变更 → 同步派生常亮条目「主角当前技能」（强化后描述喂给 AI）。
-          // 人物关系表变更 → 与触发世界书条目同步（签名幂等；配置关/表缺失/签名未变零开销早退）
-          perfStart('tick-charrelation');
-          if (getCurrentStoryChatKey()) syncCharacterRelationWorldbook();
-          perfEnd('tick-charrelation');
           // 生理 · 孕程 · 淫纹 · era 开发引擎（路线 B：搭 shujuku 填表顺风车，幂等去重）
           if (_hasSnapshot && getConfig().intimateMonitorMode !== 'off') {
             try {
@@ -3368,8 +3358,6 @@ async function initCharacterCardFeatures(): Promise<void> {
   if (cfg.mapEnabled) {
     // 起地图系统
     void initMapSystem();
-    void syncMapOverviewToMiscTable();
-    void syncMapNodeWorldbookEntries();
   }
   if (cfg.portraitEnabled) {
     // 读当前角色卡世界书索引到内存缓存（按 chatKey）
@@ -3403,11 +3391,6 @@ function reapplyCharacterCardWorldbooks(): void {
   // 关闭后下一次表格更新/切卡时照常调用本函数。
   if (isRefillMode()) return;
   advanceWorldbookProjectionScope();
-  const cfg = getConfig();
-  if (cfg.mapEnabled) {
-    void syncMapOverviewToMiscTable();
-    void syncMapNodeWorldbookEntries();
-  }
   projectCalendarToWorldbook();
   void refreshAllWorldbookProjections();
 }

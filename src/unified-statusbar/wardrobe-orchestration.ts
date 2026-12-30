@@ -5,7 +5,7 @@
 import { getConfig } from './core/config-store';
 import { UB_EVENT } from './core/events';
 import { getToastr } from './core/env';
-import { getCellByHeader, getSheetByName } from './core/data-manager';
+import { findRowByColumn, getCellByHeader, getSheetByName, updateCell } from './core/data-manager';
 import { getAiReplyContext } from './core/chat-context';
 import { getCurrentStoryChatKey } from './core/story-floor-store';
 import { getTodayDateKey } from './core/calendar-core';
@@ -22,6 +22,7 @@ import {
 import { getWardrobeContentRev, getWardrobeSnapshot, isSafeStoredImagePath } from './core/wardrobe-store';
 import { resolveWardrobeItems, wardrobeService } from './core/wardrobe-service';
 import {
+  buildActorOutfitItems,
   createWardrobePanelOpenCoordinator,
   createWardrobeProjectionCoordinator,
   createWardrobeProjectionOrchestrator,
@@ -144,8 +145,34 @@ const runWardrobeProjectionOrchestration = createWardrobeProjectionOrchestrator(
   ),
 });
 
-/** 穿戴/换装等用户操作后的投影结果反馈：无角色世界书 → 每卡一次绑定提示 + 正常成功反馈，
- *  其余失败 → 世界书同步失败警告。stale 已由调用方早退，此处不处理。 */
+/** 用户在衣柜手动换装/卸装/随机换装后，最佳努力回写数据库角色表/在场角色表的穿搭列。
+ *  仅由用户显式动作触发，不在 300ms 被动自动化 tick 中调用，避免覆盖 AI 填表的实时剧情穿脱。 */
+async function syncActorOutfitToDatabase(actor: WardrobeRosterEntry): Promise<void> {
+  try {
+    const state = getWardrobeSnapshot();
+    const profile = state.actorProfiles?.[actor.actorKey];
+    const summary = buildActorOutfitItems(state, profile) || '无';
+    if (actor.kind === 'protagonist') {
+      const sheet = getSheetByName('主角信息表');
+      if (sheet?.content && sheet.content.length > 1) {
+        await updateCell('主角信息表', 1, '当前穿搭', summary);
+      }
+      return;
+    }
+    const targetName = String(actor.displayName || '').trim();
+    if (!targetName) return;
+    for (const tableName of ['恋爱对象表', '重要角色表'] as const) {
+      const row = findRowByColumn(tableName, '姓名', targetName);
+      if (row >= 1) await updateCell(tableName, row, '穿着打扮', summary);
+    }
+    const presentRow = findRowByColumn('在场角色表', '姓名', targetName);
+    if (presentRow >= 1) await updateCell('在场角色表', presentRow, '当前穿搭', summary);
+  } catch {
+    /* best-effort：数据库回写失败不阻断衣柜操作 */
+  }
+}
+
+/** 穿戴/换装等用户操作后的结果反馈。stale 已由调用方早退，此处不处理。 */
 function reportWardrobeProjectionOutcome(
   syncResult: { ok: boolean; error?: string },
   successText: string,
@@ -171,7 +198,7 @@ export async function reconcileWardrobeStateAndProjection(
   getToastr()?.warning(
     result.error === '衣柜保存失败'
       ? '衣柜名单协调保存失败；后续将自动重试'
-      : '衣柜世界书同步失败；后续将自动重试',
+      : '衣柜状态同步失败；后续将自动重试',
     '衣柜',
   );
   return result;
@@ -277,10 +304,11 @@ export async function handleWardrobeActionEvent(event: Event): Promise<void> {
       originChatKey,
     );
     if (syncResult.stale) return;
+    await syncActorOutfitToDatabase(actor);
     reportWardrobeProjectionOutcome(
       syncResult,
       `已更新${actor.displayName}当前穿搭`,
-      '穿搭已保存，但世界书同步失败；下次重载时会重试',
+      '穿搭已保存，但状态同步失败',
     );
     if (actor.actorKey === PROTAGONIST_ACTOR_KEY) {
       try {
@@ -324,10 +352,11 @@ export async function handleWardrobeActionEvent(event: Event): Promise<void> {
       originChatKey,
     );
     if (syncResult.stale) return;
+    await syncActorOutfitToDatabase(actor);
     reportWardrobeProjectionOutcome(
       syncResult,
       unwear ? '已卸下服饰' : `已清空${actor.displayName}当前穿搭`,
-      '穿搭已保存，但世界书同步失败；下次重载时会重试',
+      '穿搭已保存，但状态同步失败',
     );
     deps.render(true);
     return;
@@ -352,10 +381,11 @@ export async function handleWardrobeActionEvent(event: Event): Promise<void> {
       originChatKey,
     );
     if (syncResult.stale) return;
+    await syncActorOutfitToDatabase(actor);
     reportWardrobeProjectionOutcome(
       syncResult,
       `已为${actor.displayName}随机换装`,
-      '换装已保存，但世界书同步失败；下次重载时会重试',
+      '换装已保存，但状态同步失败',
     );
     deps.render(true);
     return;

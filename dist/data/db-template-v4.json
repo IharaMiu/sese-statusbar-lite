@@ -16,7 +16,7 @@
       }
     },
     "templateName": "色色灵感数据库模板V5.1",
-    "templateVersion": "5.1.1"
+    "templateVersion": "5.1.2"
   },
   "sheet_global_data": {
     "uid": "sheet_global_data",
@@ -128,36 +128,46 @@
       "groupId": -1
     },
     "exportConfig": {
-      "enabled": false,
+      "enabled": true,
       "splitByRow": true,
       "entryName": "世界地图点",
       "entryType": "keyword",
-      "keywords": "",
+      "keywords": "详细地点",
       "preventRecursion": true,
-      "injectionTemplate": "",
-      "extraIndexEnabled": false,
+      "injectionTemplate": "<world_location>\n$1\n</world_location>",
+      "extraIndexEnabled": true,
       "extraIndexEntryName": "世界地图点索引",
-      "extraIndexColumns": [],
-      "extraIndexColumnModes": {},
-      "extraIndexInjectionTemplate": "",
+      "extraIndexColumns": [
+        "详细地点",
+        "次要地区",
+        "主要地区",
+        "地点类型"
+      ],
+      "extraIndexColumnModes": {
+        "详细地点": "both",
+        "次要地区": "both",
+        "主要地区": "both",
+        "地点类型": "both"
+      },
+      "extraIndexInjectionTemplate": "以下为已探索/已登记的世界地点（移动或复用已有地点时保持路径一致）：\n<已探索地点索引>\n$1\n</已探索地点索引>",
       "entryPlacement": {
         "position": "at_depth_as_system",
-        "depth": 2,
-        "order": 10000
+        "depth": 10000,
+        "order": 10020
       },
       "extraIndexPlacement": {
         "position": "at_depth_as_system",
-        "depth": 2,
-        "order": 10010
+        "depth": 10000,
+        "order": 8020
       },
       "fixedEntryPlacement": {
         "position": "at_depth_as_system",
-        "depth": 2,
+        "depth": 10000,
         "order": 99990
       },
       "fixedIndexPlacement": {
         "position": "at_depth_as_system",
-        "depth": 2,
+        "depth": 10000,
         "order": 99991
       },
       "sqlInjectionTemplate": ""
@@ -696,39 +706,39 @@
       "groupId": -1
     },
     "exportConfig": {
-      "enabled": false,
+      "enabled": true,
+      "injectIntoWorldbook": true,
       "splitByRow": true,
       "entryName": "人物关系表",
       "entryType": "keyword",
-      "keywords": "人物A",
+      "keywords": "人物A,人物B",
       "preventRecursion": true,
-      "injectionTemplate": "",
+      "injectionTemplate": "<character_relation>\n$1\n</character_relation>",
       "extraIndexEnabled": false,
       "extraIndexEntryName": "人物关系表-索引",
       "extraIndexColumns": [],
       "extraIndexColumnModes": {},
       "extraIndexInjectionTemplate": "",
       "entryPlacement": {
-        "position": "before_character_definition",
+        "position": "at_depth_as_system",
         "depth": 10000,
-        "order": 8006
+        "order": 10005
       },
       "extraIndexPlacement": {
-        "position": "before_character_definition",
+        "position": "at_depth_as_system",
         "depth": 10000,
         "order": 8006
       },
       "fixedEntryPlacement": {
-        "position": "before_character_definition",
+        "position": "at_depth_as_system",
         "depth": 10000,
-        "order": 8006
+        "order": 99986
       },
       "fixedIndexPlacement": {
-        "position": "before_character_definition",
+        "position": "at_depth_as_system",
         "depth": 10000,
-        "order": 8006
+        "order": 99986
       },
-      "injectIntoWorldbook": false,
       "sqlInjectionTemplate": ""
     },
     "orderNo": 8,

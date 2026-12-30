@@ -22,9 +22,9 @@ const v50GroupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusba
 
 test('V5.1 模板精简为 15 张表且 DDL 严格可解析', () => {
   assert.equal(v50Tpl.mate.templateName, '色色灵感数据库模板V5.1');
-  assert.equal(v50Tpl.mate.templateVersion, '5.1.1');
+  assert.equal(v50Tpl.mate.templateVersion, '5.1.2');
   assert.equal(v50GroupedTpl.mate.templateName, '色色灵感数据库模板V5.1（分组版）');
-  assert.equal(v50GroupedTpl.mate.templateVersion, '5.1.1');
+  assert.equal(v50GroupedTpl.mate.templateVersion, '5.1.2');
 
   const sheetKeys = Object.keys(v50Tpl).filter(k => k.startsWith('sheet_'));
   assert.equal(sheetKeys.length, 15);
@@ -56,6 +56,27 @@ test('V5.1 模板精简为 15 张表且 DDL 严格可解析', () => {
   assert.ok(v50Tpl.sheet_check_suggestions.sourceData.note.includes('第 4 条：推进性行为'));
   assert.ok(v50GroupedTpl.sheet_check_suggestions.sourceData.note.includes('第 3 条：亲密试探'));
   assert.ok(v50GroupedTpl.sheet_check_suggestions.sourceData.note.includes('第 4 条：推进性行为'));
+});
+
+test('V5.1 模板已启用人物关系表与世界地图点按行关键词导出世界书', () => {
+  for (const tpl of [v50Tpl, v50GroupedTpl]) {
+    const relEc = tpl.sheet_char_relations.exportConfig;
+    assert.equal(relEc.enabled, true);
+    assert.equal(relEc.injectIntoWorldbook, true);
+    assert.equal(relEc.splitByRow, true);
+    assert.equal(relEc.entryType, 'keyword');
+    assert.equal(relEc.keywords, '人物A,人物B');
+    assert.ok(String(relEc.injectionTemplate || '').includes('$1'));
+
+    const mapEc = tpl.sheet_world_map.exportConfig;
+    assert.equal(mapEc.enabled, true);
+    assert.equal(mapEc.splitByRow, true);
+    assert.equal(mapEc.entryType, 'keyword');
+    assert.equal(mapEc.keywords, '详细地点');
+    assert.equal(mapEc.extraIndexEnabled, true);
+    assert.ok(String(mapEc.injectionTemplate || '').includes('$1'));
+    assert.ok(String(mapEc.extraIndexInjectionTemplate || '').includes('$1'));
+  }
 });
 
 test('V5.0 分组版模板与设置页表格管理适配校验', async () => {

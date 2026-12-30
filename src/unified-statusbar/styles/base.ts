@@ -747,23 +747,6 @@ body[data-ub-dark="1"].dark-mode .settings-section-summary::-webkit-details-mark
 .ub-fold-arrow{display:inline-block;font-size:10px;opacity:.7;margin-left:auto;transition:transform .18s ease;}
 details[open]>summary .ub-fold-arrow{transform:rotate(180deg);}
 
-/* === 角色世界书模板库：使用所有主题共享的设置控件变量，避免内联色值绕过主题 === */
-.character-worldbook-settings .character-worldbook-template-library{display:flex;flex-direction:column;gap:10px;}
-.character-worldbook-settings .character-worldbook-template-picker,
-.character-worldbook-settings .character-worldbook-template-editor{flex-direction:column;align-items:stretch;gap:6px;}
-.character-worldbook-settings .character-worldbook-template-picker{align-items:flex-start;gap:5px;}
-.character-worldbook-settings .character-worldbook-template-editor{padding:8px 0;border-top:1px solid var(--divider,var(--sweet-border,var(--jade-border,rgba(128,128,128,.24))));}
-.character-worldbook-settings .character-worldbook-template-input{width:100%;box-sizing:border-box;min-width:0;padding:6px 8px;border:1px solid var(--divider,var(--sweet-border,var(--jade-border,rgba(128,128,128,.4))));border-radius:4px;background:var(--card,var(--sweet-card,var(--jade-surface-1,transparent)));color:var(--text,var(--sweet-text,var(--jade-text,inherit)));font:inherit;font-size:var(--ub-ui-font-12,12px);line-height:1.45;}
-.character-worldbook-settings .character-worldbook-template-input:focus{outline:none;border-color:var(--accent,var(--sweet-pink,var(--jade-deep,currentColor)));box-shadow:0 0 0 1px var(--accent,var(--sweet-pink,var(--jade-deep,currentColor)));}
-.character-worldbook-settings .character-worldbook-template-input:read-only{opacity:.78;cursor:default;}
-.character-worldbook-settings .character-worldbook-template-body{min-height:110px;resize:vertical;font-size:var(--ub-ui-font-11,11px);}
-.character-worldbook-settings .character-worldbook-template-name-row{display:flex;align-items:center;gap:6px;min-width:0;}
-.character-worldbook-settings .character-worldbook-template-kind{flex:0 0 auto;color:var(--text-muted,var(--sweet-text-muted,var(--jade-text-muted,#999)));font-size:var(--ub-ui-font-10,10px);}
-.character-worldbook-settings .character-worldbook-template-actions{display:flex;gap:6px;flex-wrap:wrap;}
-.character-worldbook-settings .settings-action-btn{display:inline-flex;align-items:center;justify-content:center;padding:5px 12px;border:1px solid var(--divider,var(--sweet-border,var(--jade-border,rgba(128,128,128,.4))));border-radius:4px;background:var(--card,var(--sweet-card,var(--jade-surface-1,transparent)));color:var(--text,var(--sweet-text,var(--jade-text,inherit)));font:inherit;font-size:var(--ub-ui-font-11,11px);line-height:1;cursor:pointer;white-space:nowrap;transition:all .15s;}
-.character-worldbook-settings .settings-action-btn:hover:not(:disabled){border-color:var(--accent,var(--sweet-pink,var(--jade-deep,currentColor)));color:var(--accent,var(--sweet-pink,var(--jade-deep,currentColor)));}
-.character-worldbook-settings .settings-action-btn:disabled{opacity:.5;cursor:not-allowed;}
-
 /* === 功能未开启时灰显（卡片仍可展开查看参数，但设置不可操作） === */
 .ub-disabled{opacity:0.4;pointer-events:none;filter:grayscale(0.5);}
 .dark .ub-disabled,body[data-ub-dark="1"].dark-mode .ub-disabled{opacity:0.35;}

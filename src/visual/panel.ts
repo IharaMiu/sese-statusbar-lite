@@ -67,12 +67,12 @@ export function mountVisualPanel(host: HTMLElement, person: VisualPanelPerson): 
     editToggle.addEventListener('click', () => editToggle.setAttribute('aria-pressed', String(editing)));
     head.append(el('h3', `${person.name} · 外观详情`), el('span', `${count} / 59 项`, 'vv-note'), editToggle); root.append(head);
     status = el('p', notices.pop() || '', 'vv-status'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite'); root.append(status);
-    if (incompatible) status.textContent = '已切换到另一条回复，旧档案已暂停用于立绘和正文，本页从空白重新整理。衣柜本身不随切回复回退，请先核对当前穿搭。切回原回复仍可查看尚未覆盖的原档案。';
-    if (originalAvsIsActive()) status.textContent = '检测到旧 AVS Core 正在运行，融合档案暂不用于立绘与正文。请停用旧 Core 并刷新后再启用。';
+    if (incompatible) status.textContent = '已切换到另一条回复，旧档案已暂停用于立绘与插图，本页从空白重新整理。衣柜本身不随切回复回退，请先核对当前穿搭。切回原回复仍可查看尚未覆盖的原档案。';
+    if (originalAvsIsActive()) status.textContent = '检测到旧 AVS Core 正在运行，融合档案暂不用于立绘与插图。请停用旧 Core 并刷新后再启用。';
     editor = el('fieldset'); editor.style.cssText = 'border:0;padding:0;margin:0;min-width:0'; root.append(editor);
     const tools = el('div', '', 'vv-tools'), enableLabel = el('label');
     enabled = el('input'); enabled.type = 'checkbox'; enabled.checked = record.enabled;
-    enableLabel.append(enabled, el('span', '供立绘与正文使用')); tools.append(enableLabel);
+    enableLabel.append(enabled, el('span', '供立绘与插图使用')); tools.append(enableLabel);
     const styleLabel = el('label', '设计风格'); style = el('select'); style.setAttribute('aria-label', '设计风格');
     for (const [v, label] of [['universal', '通用 · 所有人物'], ['avs', 'AVS 美学 · 可选']]) { const o = el('option', label); o.value = v; style.append(o); }
     style.value = record.style; styleLabel.append(style); tools.append(styleLabel); editor.append(tools);

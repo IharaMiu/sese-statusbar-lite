@@ -1,6 +1,5 @@
 import { getCurrentStoryChatKey, isStoryStorageReady, readStoryFeature, writeStoryFeatures } from '../unified-statusbar/core/story-floor-store';
 import { wardrobeStore, withWardrobeMutationLock, WARDROBE_PROFILES_STORY_KEY } from '../unified-statusbar/core/wardrobe-store';
-import { requestWorldbookProjection } from '../unified-statusbar/core/worldbook-projection-events';
 import { sillyTavernContext } from '../unified-statusbar/core/env';
 import { fnv1a36 } from '../unified-statusbar/core/stable-hash';
 import { isRefillMode } from '../unified-statusbar/core/refill-mode';
@@ -109,7 +108,6 @@ export async function saveVisualDraft(draft: VisualSaveDraft): Promise<void> {
     archive.records[draft.actorKey] = next;
     if (!await writeStoryFeatures({ [VISUAL_KEY]: archive })) throw new Error('外观档案保存尚未确认，请检查存储状态后重新打开核对');
     if (getCurrentStoryChatKey() !== owner) return;
-    requestWorldbookProjection('visual-archive', 'data-change');
   });
 }
 
@@ -129,8 +127,6 @@ export async function saveVisualItem(actorKey: string, name: string, scope: stri
     }
     if (getCurrentStoryChatKey() !== owner) return;
     wardrobeStore.adoptExternal({ ...wardrobe, actorProfiles: next.profiles });
-    requestWorldbookProjection('wardrobe', 'data-change');
-    requestWorldbookProjection('visual-archive', 'data-change');
   });
 }
 

@@ -82,13 +82,20 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
     },
   };
 
-  // 主世界书初始包含用户无关条目 + 升级前遗留的旧静态蓝灯条目
+  // 主世界书初始包含用户无关条目 + 升级前遗留的旧静态蓝灯与已迁出/移除的 UBS-* 条目
   let worldbookEntries = [
     { name: '用户自定义设定', comment: '用户自定义设定', enabled: true, content: '保留内容', strategy: { type: 'constant', keys: [] } },
     { name: 'UBS-生理孕程与私密开发', comment: 'UBS-生理孕程与私密开发', enabled: true, content: '旧静态生理条目', strategy: { type: 'constant', keys: [] } },
     { name: 'UBS-日历-今日', comment: 'UBS-日历-今日', enabled: true, content: '旧静态日历今日', strategy: { type: 'constant', keys: [] } },
     { name: 'UBS-日历-未发生', comment: 'UBS-日历-未发生', enabled: true, content: '旧静态日历未发生', strategy: { type: 'constant', keys: [] } },
     { name: 'UBS-日历-已发生', comment: 'UBS-日历-已发生', enabled: true, content: '旧静态日历已发生', strategy: { type: 'constant', keys: [] } },
+    { name: 'UBS-玩法-清单（请勿手动开启）', comment: 'UBS-玩法-清单（请勿手动开启）', enabled: true, content: '旧玩法条目', strategy: { type: 'constant', keys: [] } },
+    { name: 'UBS-关系-abc123', comment: 'UBS-关系-苏晚晴×林知夏', enabled: true, content: '旧关系条目', strategy: { type: 'selective', keys: ['苏晚晴'] } },
+    { name: 'UBS-地图-已探索地点概览', comment: 'UBS-地图-已探索地点概览', enabled: true, content: '旧地图概览', strategy: { type: 'constant', keys: [] } },
+    { name: 'UBS-衣柜-主角当前穿搭', comment: '主角当前穿搭', enabled: true, content: '旧主角穿搭', strategy: { type: 'constant', keys: [] } },
+    { name: 'UBS-衣柜-角色当前穿搭-xyz', comment: '苏晚晴当前穿搭', enabled: true, content: '旧角色穿搭', strategy: { type: 'selective', keys: ['苏晚晴'] } },
+    { name: 'UBS-视觉档案-xyz', comment: '苏晚晴视觉档案', enabled: true, content: '旧视觉档案', strategy: { type: 'selective', keys: ['苏晚晴'] } },
+    { name: 'UBS-档案-苏晚晴', comment: 'UBS-档案-苏晚晴', enabled: true, content: '旧角色档案', strategy: { type: 'selective', keys: ['苏晚晴'] } },
   ];
 
   const promptCalls = [];
@@ -134,9 +141,13 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
       EXT_PROMPT_KEY_INTIMATE,
       EXT_PROMPT_KEY_CALENDAR_TODAY,
       EXT_PROMPT_KEY_CALENDAR_FUTURE,
+      EXT_PROMPT_KEY_PLAY,
+      EXT_PROMPT_KEY_ITEM_USE,
       syncAllDynamicExtensionPrompts,
       getDynamicExtensionPromptSnapshot,
     } from './src/unified-statusbar/core/extension-prompt-runtime';
+    export { syncPlayWorldbook } from './src/unified-statusbar/core/play-worldbook';
+    export { saveWorldState } from './src/unified-statusbar/core/world-engine/world-store';
     export {
       initializeWorldbookProjectionRuntime,
       advanceWorldbookProjectionScope,
@@ -158,15 +169,18 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
     } from './src/unified-statusbar/core/story-floor-store';
   `);
 
+  globalThis.__ub_play_data = {
+    plays: [{ name: '测试玩法', category: '体位', content: '玩法指南正文' }],
+    markers: { positionStart: '<play>', positionEnd: '</play>', itemHead: '', itemTail: '' },
+  };
   mod.setConfig({
     intimateMonitorMode: 'on',
     calendarEnabled: true,
     calendarBirthdayEnabled: false,
-    charRelationWorldbook: true,
     wardrobeEnabled: false,
     mapEnabled: false,
-    worldEnabled: false,
-    nsfwPlayEnabled: false,
+    worldEnabled: true,
+    nsfwPlayEnabled: true,
     itemUseEnabled: false,
     dsCacheOptimize: false,
   });
@@ -227,6 +241,24 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
     ],
   });
 
+  mod.syncPlayWorldbook([{ name: '测试玩法', category: '体位' }]);
+  await mod.saveWorldState({
+    version: 1,
+    lastEvolveDateKey: '2026-06-15',
+    frontDigest: '学院举办夏日祭典筹备会。',
+    profiles: {
+      '苏晚晴': {
+        name: '苏晚晴',
+        activity: '整理祭典名单',
+        plans: '晚上去找主角商量摊位',
+        hiddenGoal: '',
+        updatedAt: '2026-06-15',
+      },
+    },
+    rumors: [],
+    pendingIntrusions: [],
+  });
+
   // 在对话 A 触发 GENERATION_AFTER_COMMANDS 守卫
   await mod.ensureWorldbookProjectedForGeneration();
   assert.equal(mod.getLastProjectedChatKey(), 'chat-A');
@@ -235,12 +267,15 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
   assert.match(snapA[mod.EXT_PROMPT_KEY_INTIMATE], /苏晚晴/);
   assert.match(snapA[mod.EXT_PROMPT_KEY_CALENDAR_TODAY], /学院建校日/);
   assert.match(snapA[mod.EXT_PROMPT_KEY_CALENDAR_FUTURE], /夏日祭典/);
+  assert.match(snapA[mod.EXT_PROMPT_KEY_PLAY], /玩法指南正文/);
 
-  // 确认旧静态蓝灯条目已回收、绿灯关系条目已写入、用户条目保留
+  // 确认全部旧静态/已迁出/已移除 UBS-* 条目均已回收、世界演化绿灯条目已写入、用户条目保留
   assert.ok(worldbookEntries.some(e => e.name === '用户自定义设定'));
-  assert.ok(!worldbookEntries.some(e => e.comment === 'UBS-生理孕程与私密开发'));
-  assert.ok(!worldbookEntries.some(e => String(e.name || e.comment).startsWith('UBS-日历-')));
-  assert.ok(worldbookEntries.some(e => String(e.name || '').startsWith('UBS-关系-')));
+  for (const prefix of ['UBS-生理孕程与私密开发', 'UBS-日历-', 'UBS-玩法-', 'UBS-关系-', 'UBS-地图-', 'UBS-衣柜-', 'UBS-视觉档案-', 'UBS-档案-']) {
+    assert.ok(!worldbookEntries.some(e => String(e.name || '').startsWith(prefix) || String(e.comment || '').startsWith(prefix)), `应已回收 ${prefix}`);
+  }
+  assert.ok(!worldbookEntries.some(e => e.comment === '主角当前穿搭'));
+  assert.ok(worldbookEntries.some(e => String(e.name || '').startsWith('UBS-世界演化-角色动态-')));
 
   // 签名去重：无变化再次调用不重复写 setExtensionPrompt
   const callsAfterA = promptCalls.length;
@@ -263,7 +298,7 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
   await mod.ensureWorldbookProjectedForGeneration();
   assert.equal(mod.getLastProjectedChatKey(), 'chat-B');
   assert.ok(worldbookEntries.some(e => e.name === '用户自定义设定'));
-  assert.ok(!worldbookEntries.some(e => String(e.name || '').startsWith('UBS-关系-')));
+  assert.ok(!worldbookEntries.some(e => String(e.name || '').startsWith('UBS-世界演化-')));
 
   // 3. 切回对话 A -> 两个层级完整恢复
   await switchChat('chat-A');
@@ -273,5 +308,6 @@ test('跨对话零串档：动静分离双层注入、旧条目回收与切换�
   assert.match(snapARestored[mod.EXT_PROMPT_KEY_INTIMATE], /苏晚晴/);
   assert.match(snapARestored[mod.EXT_PROMPT_KEY_CALENDAR_TODAY], /学院建校日/);
   assert.match(snapARestored[mod.EXT_PROMPT_KEY_CALENDAR_FUTURE], /夏日祭典/);
-  assert.ok(worldbookEntries.some(e => String(e.name || '').startsWith('UBS-关系-')));
+  assert.match(snapARestored[mod.EXT_PROMPT_KEY_PLAY], /玩法指南正文/);
+  assert.ok(worldbookEntries.some(e => String(e.name || '').startsWith('UBS-世界演化-角色动态-')));
 });

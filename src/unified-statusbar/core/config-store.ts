@@ -29,8 +29,6 @@ import {
   UI_FONT_SCALE_DEFAULT,
   normalizeUiFontScale,
 } from './ui-font-scale';
-import { getDefaultCharacterWorldbookTemplates, normalizeCharacterWorldbookTemplateLibrary, type CharacterWorldbookTemplate } from './character-worldbook-config';
-import { DEFAULT_TRAIT_POOL_STATE, normalizeTraitPoolState, type CharacterWorldbookTraitPoolState } from './character-trait-pools';
 import type { ExternalObjectStore } from './external-object-store';
 import { redactExternalStorageSecrets } from './external-storage-secret-redaction';
 import { topWindowCandidates } from './cross-window';
@@ -192,9 +190,6 @@ export interface StatusBarConfig {
   cycleSexFormPrompt: 'always_ask' | 'assume_unprotected' | 'assume_withdrawal' | 'assume_protected';
   /** 状态栏周期进度条（经期条/孕期条）显隐；默认开。关时 cyclePhaseBar 不渲染（主角姓名旁 badge 不受影响）。仅 period/full 下生效。 */
   cycleShowBar: boolean;
-  // ===== 人物关系（人物网） =====
-  /** 人物关系表世界书注入开关（默认开）：把成对关系以「姓名A 与 姓名B」与触发的关键词条目注入角色主世界书；关闭时移除注入条目族。 */
-  charRelationWorldbook: boolean;
   // ===== 地图生成功能 =====
   mapEnabled: boolean;
   mapContextCount: number;
@@ -210,8 +205,6 @@ export interface StatusBarConfig {
   mapLocationConflictStrategy: 'always-ask' | 'prefer-existing' | 'prefer-current';
   /** 生成地图时是否自动跟随生成场景图；关时仅手动点场景图按钮可生成。默认关。 */
   mapAutoGenSceneImage: boolean;
-  /** 地图库节点注入世界书时排除的地点名（中文、顿号分隔）；这些地点不参与注入。 */
-  mapExcludePattern: string;
   // ===== 立绘功能 =====
   /** 立绘生图总开关；关时零渲染零请求 */
   portraitEnabled: boolean;
@@ -254,8 +247,6 @@ export interface StatusBarConfig {
   /** [LEGACY-MERGE · DB-ONLY] 状态栏纪要合并所用 AI 预设 id；仅数据库模式设置页可见。
    *  台账接管时合并跟随台账「填表 API」，本字段不再参与；后续移除状态栏合并时一并删除。 */
   chronicleMergeApiPresetId: string;
-  /** 角色世界书创建与更新共用的 API 预设 id；apiMode='per-feature' 时生效，空串=走酒馆主 API */
-  characterWorldbookApiPresetId: string;
   /** 世界演化（世界引擎 AI 生成）所用的 API 预设 id；apiMode='per-feature' 时生效，空串=走酒馆主 API */
   worldApiPresetId: string;
   /** 生理·孕程·淫纹·私密开发「AI 补档」所用的 API 预设 id；apiMode='per-feature' 时生效，空串=走酒馆主 API */
@@ -266,12 +257,6 @@ export interface StatusBarConfig {
   aiRetryMax: number;
   /** 按功能独立分配模式下的逐功能重试开关（稀疏表；键缺失=该功能不重试）。 */
   aiRetryScopes: Partial<Record<AiRetryScope, boolean>>;
-  characterWorldbookTemplates: CharacterWorldbookTemplate[];
-  characterWorldbookCreateTemplateId: string;
-  /** 角色世界书创建：性格池/NSFW特质池的抽取数量与当前已选标签（空标签=不启用该池）。 */
-  characterWorldbookTraitPools: CharacterWorldbookTraitPoolState;
-  /** 新人物创建的待相遇名单：主世界书名 → 姓名列表（角色中枢占位符数据源；深度归一见 character-pending-encounter）。 */
-  characterWorldbookPendingEncounters: Record<string, string[]>;
   // ===== 破限提示词自定义（破限头 / 尾部破限 同构两槽位 + 独立反八股）=====
   /** 破限头槽位：default=项目内置 / none=空（不发送）/ custom=用户段落列表。拼在请求最上端。 */
   jailbreakHead: JailbreakSlotState;
@@ -391,7 +376,6 @@ const DEFAULT_CONFIG: StatusBarConfig = {
   moveChatAutoOpen: false,
   shopEnabled: true,
   wardrobeEnabled: true,
-  charRelationWorldbook: true,
   imageGenerationIntervalSeconds: 45,
   imageGeneration: getDefaultImageGenerationConfig(),
   wardrobeModelTags: getDefaultWardrobeModelTags(),
@@ -458,7 +442,6 @@ const DEFAULT_CONFIG: StatusBarConfig = {
   mapAutoRedraw: true,
   mapLocationConflictStrategy: 'always-ask',
   mapAutoGenSceneImage: false,
-  mapExcludePattern: '客厅、餐厅、厨房、洗手间、卧室',
   // ===== 立绘功能默认值 =====
   portraitEnabled: false,
   portraitProtagonistEnabled: false,
@@ -481,16 +464,11 @@ const DEFAULT_CONFIG: StatusBarConfig = {
   wardrobeExtractApiPresetId: '',
   nsfwGuidanceApiPresetId: '',
   chronicleMergeApiPresetId: '',
-  characterWorldbookApiPresetId: '',
   worldApiPresetId: '',
   intimateBackfillApiPresetId: '',
   aiRetryEnabled: false,
   aiRetryMax: AI_RETRY_MAX_DEFAULT,
   aiRetryScopes: {},
-  characterWorldbookTemplates: getDefaultCharacterWorldbookTemplates(),
-  characterWorldbookCreateTemplateId: 'cw-create-default',
-  characterWorldbookTraitPools: { ...DEFAULT_TRAIT_POOL_STATE, personalityTags: [], nsfwTags: [] },
-  characterWorldbookPendingEncounters: {},
   jailbreakHead: createJailbreakSlotState(),
   jailbreakTail: createJailbreakSlotState(),
   antiClicheMode: 'default',
@@ -1076,10 +1054,6 @@ export function getConfig(): StatusBarConfig {
 
   const cfg = _readGlobalConfig();
   const imageGeneration = normalizeImageGenerationConfig(cfg.imageGeneration, cfg);
-  const characterWorldbookTemplates = normalizeCharacterWorldbookTemplateLibrary({
-    templates: cfg.characterWorldbookTemplates,
-    activeCreateTemplateId: cfg.characterWorldbookCreateTemplateId,
-  });
 
   _configCache = {
     style: normalizeStyle(cfg.style),
@@ -1124,7 +1098,6 @@ export function getConfig(): StatusBarConfig {
     moveChatAutoOpen: cfg.moveChatAutoOpen === true,
     shopEnabled: cfg.shopEnabled !== false,
     wardrobeEnabled: cfg.wardrobeEnabled !== false,
-    charRelationWorldbook: cfg.charRelationWorldbook !== false,
     imageGenerationIntervalSeconds: imageGeneration.intervalSeconds,
     imageGeneration,
     wardrobeModelTags: normalizeWardrobeModelTags(cfg.wardrobeModelTags),
@@ -1215,7 +1188,6 @@ export function getConfig(): StatusBarConfig {
       return 'always-ask';
     })(),
     mapAutoGenSceneImage: cfg.mapAutoGenSceneImage === true,
-    mapExcludePattern: typeof cfg.mapExcludePattern === 'string' ? cfg.mapExcludePattern : '客厅、餐厅、厨房、洗手间、卧室',
     // ===== 立绘功能 =====
     portraitEnabled: cfg.portraitEnabled === true,
     portraitProtagonistEnabled: cfg.portraitProtagonistEnabled === true,
@@ -1265,19 +1237,11 @@ export function getConfig(): StatusBarConfig {
     portraitApiPresetId: imageGeneration.imagePromptApiPresetId,
     nsfwGuidanceApiPresetId: typeof cfg.nsfwGuidanceApiPresetId === 'string' ? cfg.nsfwGuidanceApiPresetId : '',
     chronicleMergeApiPresetId: typeof cfg.chronicleMergeApiPresetId === 'string' ? cfg.chronicleMergeApiPresetId : '',
-    characterWorldbookApiPresetId: typeof cfg.characterWorldbookApiPresetId === 'string' ? cfg.characterWorldbookApiPresetId : '',
     worldApiPresetId: typeof cfg.worldApiPresetId === 'string' ? cfg.worldApiPresetId : '',
     intimateBackfillApiPresetId: typeof cfg.intimateBackfillApiPresetId === 'string' ? cfg.intimateBackfillApiPresetId : '',
     aiRetryEnabled: cfg.aiRetryEnabled === true,
     aiRetryMax: normalizeAiRetryMax(cfg.aiRetryMax),
     aiRetryScopes: normalizeAiRetryScopes(cfg.aiRetryScopes),
-    characterWorldbookTemplates: characterWorldbookTemplates.templates,
-    characterWorldbookCreateTemplateId: characterWorldbookTemplates.activeCreateTemplateId,
-    characterWorldbookTraitPools: normalizeTraitPoolState(cfg.characterWorldbookTraitPools),
-    characterWorldbookPendingEncounters: (function(): Record<string, string[]> {
-      const v = cfg.characterWorldbookPendingEncounters;
-      return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, string[]> : {};
-    })(),
     wardrobeExtractApiPresetId: typeof cfg.wardrobeExtractApiPresetId === 'string' ? cfg.wardrobeExtractApiPresetId : '',
     jailbreakHead: _readJailbreakSlot(cfg.jailbreakHead, cfg.jailbreakMode, cfg.jailbreakText),
     jailbreakTail: _readJailbreakSlot(cfg.jailbreakTail),

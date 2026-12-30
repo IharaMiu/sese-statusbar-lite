@@ -28,9 +28,6 @@ import { isInterviewing } from '../core/interview';
 import { getToastr } from '../core/env';
 import { showPortraitGalleryPopup } from './portrait-panel';
 import { showChronicleReaderPopup } from './chronicle-reader-popup';
-import { createDefaultCharacterWorldbookService } from '../core/character-worldbook';
-import { showCharacterWorldbookDialog } from './character-worldbook-dialog';
-import { dropPendingEncounter, listPendingEncounters } from '../core/character-pending-encounter';
 import { showConfirmDialog } from './confirm-dialog';
 import { bridgeWindowClass, closePanelOverlayOrReturn, guardGhostClick, markPopupShown, syncDarkClass, syncDarkClassMinimal } from './html-builder';
 import { bindLongPressDelegated } from './long-press';
@@ -319,7 +316,7 @@ function profilePage(record: CharacterHubRecord): string {
     proseCard('身份侧写', record.identity),
   ].join('');
   const speech = speechContrastHtml(record.speechStyle, record.nsfw?.voiceStyle || '');
-  return `<section class="char-hub-page char-hub-profile" data-char-hub-page="profile"><div class="char-hub-profile-facts">${facts}</div>${vitals}${lede}<div class="char-hub-profile-prose">${prose || empty('暂无更多人物档案')}</div>${speech}<section class="char-hub-worldbook" data-char-hub-worldbook="${escapeHtmlAttr(record.name)}"><header><span class="char-hub-section-kicker">角色世界书</span><small>仅读取当前角色卡的主世界书</small></header><p class="char-hub-worldbook-loading">正在检查关联条目…</p></section></section>`;
+  return `<section class="char-hub-page char-hub-profile" data-char-hub-page="profile"><div class="char-hub-profile-facts">${facts}</div>${vitals}${lede}<div class="char-hub-profile-prose">${prose || empty('暂无更多人物档案')}</div>${speech}</section>`;
 }
 
 function relationGraphTitle(style: StyleType): string {
@@ -489,7 +486,6 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
   let chronicleChar = 'all';
   let directoryScrollTop = 0;
   let detailScrollTop = 0;
-  let worldbookScanToken = 0;
   let disposeVisual: () => void = () => undefined;
   const popupClass = args.style === 'bridge'
     ? `${bridgeWindowClass('character', 'l')} char-info-popup char-hub-popup`
@@ -526,18 +522,10 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
   const bannerRowHtml = (chronicleBannerHtml || relationBannerHtml)
     ? `<div class="char-hub-banner-row">${chronicleBannerHtml}${relationBannerHtml}</div>`
     : '';
-  // 占位卡复用普通人物卡骨架（.char-hub-card），仅以虚线边框+灰化头像作「尚未出场」提示；
-  // 不带「查看档案」入口，× 仅移除占位（不删除世界书条目）
-  const pendingCard = (name: string): string => `<div class="char-hub-card char-hub-pending-card"><span class="char-hub-portrait"><span class="char-hub-initial">${escapeHtml(getInitials(name))}</span></span><span class="char-hub-card-copy"><b>${escapeHtml(name)}</b><small>待相遇</small><em>人物档案已就绪，等待剧情让 TA 亮相</em></span><button class="char-hub-pending-del" type="button" data-char-hub-pending-del="${escapeHtmlAttr(name)}" aria-label="移除待相遇占位" title="移除占位（不删除世界书条目）">&times;</button></div>`;
-  /** 目录页整体重建：初始挂载与「新人物创建写入后/占位移除后」复用，搜索/筛选状态原样恢复。 */
+  /** 目录页整体重建：初始挂载时使用，搜索/筛选状态原样恢复。 */
   const renderDirectory = (): void => {
-    // 每次重渲染都重读名册：恋爱对象表/重要角色表新增该姓名后，占位卡即让位真实卡片
     records = buildCharacterHubRoster();
-    const pendingNames = listPendingEncounters(records.map(item => item.name));
-    const pendingSection = pendingNames.length
-      ? `<section class="char-hub-pending"><header><span class="char-hub-section-kicker">待相遇</span><small>已预建人物档案 · 等待在故事中与 TA 相遇</small></header><div class="char-hub-pending-wall">${pendingNames.map(pendingCard).join('')}</div></section>`
-      : '';
-    replaceHtml(directoryRoot, `<form class="char-hub-search" data-char-hub-search-form><span aria-hidden="true">⌕</span><input data-char-hub-search placeholder="搜索人物、身份或简介"><button data-char-hub-search-submit type="submit">搜索</button></form><div class="char-hub-filter-row"><div class="char-hub-filter" role="tablist">${(['all', 'romance', 'important'] as const).map(key => `<button data-char-hub-filter="${key}" class="${key === 'all' ? 'active' : ''}" type="button">${key === 'all' ? '全部' : key === 'romance' ? '恋爱对象' : '重要角色'}</button>`).join('')}</div><button class="char-hub-new-character" data-char-hub-new-character type="button">${ubIcon('plus')} 新人物创建</button></div>${leadBannerHtml}${bannerRowHtml}<div class="char-hub-card-wall">${records.map(directoryCard).join('') || empty('暂无可展示的人物')}</div>${pendingSection}`);
+    replaceHtml(directoryRoot, `<form class="char-hub-search" data-char-hub-search-form><span aria-hidden="true">⌕</span><input data-char-hub-search placeholder="搜索人物、身份或简介"><button data-char-hub-search-submit type="submit">搜索</button></form><div class="char-hub-filter-row"><div class="char-hub-filter" role="tablist">${(['all', 'romance', 'important'] as const).map(key => `<button data-char-hub-filter="${key}" class="${key === 'all' ? 'active' : ''}" type="button">${key === 'all' ? '全部' : key === 'romance' ? '恋爱对象' : '重要角色'}</button>`).join('')}</div></div>${leadBannerHtml}${bannerRowHtml}<div class="char-hub-card-wall">${records.map(directoryCard).join('') || empty('暂无可展示的人物')}</div>`);
     const searchInput = directoryRoot.querySelector<HTMLInputElement>('[data-char-hub-search]');
     if (searchInput) searchInput.value = searchDraft;
     applyDirectoryFilters();
@@ -631,21 +619,6 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
     activatePage(activePage);
     setHubView('detail');
     body.scrollTop = 0;
-    const host = detailRoot.querySelector<HTMLElement>('[data-char-hub-worldbook]');
-    const scanToken = ++worldbookScanToken;
-    if (host) void (async () => {
-      try {
-        const status = await createDefaultCharacterWorldbookService().scanCharacterWorldbook(record.name);
-        if (scanToken !== worldbookScanToken || host.dataset.charHubWorldbook !== record.name) return;
-        const hits = status.hits.length
-          ? `<div class="char-hub-worldbook-hits">${status.hits.map(hit => `<span>${escapeHtml(hit.name || String(hit.uid))}</span>`).join('')}</div>`
-          : '<p>主世界书中未找到名称或关键词关联该角色的条目。</p>';
-        host.innerHTML = `<header><span class="char-hub-section-kicker">角色世界书</span><small>${escapeHtml(status.primaryName)}</small></header><div class="char-hub-worldbook-status ${status.hits.length ? 'is-green' : 'is-red'}"><i></i><b>${status.hits.length ? '已关联' : '未关联'}</b></div>${hits}<div class="char-hub-worldbook-actions"><button type="button" data-char-hub-worldbook-create="${escapeHtmlAttr(record.name)}">创建人物档案</button><button type="button" data-char-hub-worldbook-update="${escapeHtmlAttr(record.name)}"${status.hits.length ? '' : ' disabled'}>更新已有条目</button></div>`;
-      } catch (error) {
-        if (scanToken !== worldbookScanToken) return;
-        host.innerHTML = `<p class="char-hub-worldbook-error">${escapeHtml(error instanceof Error ? error.message : String(error))}</p><div class="char-hub-worldbook-actions"><button type="button" disabled>创建人物档案</button><button type="button" disabled>更新已有条目</button></div>`;
-      }
-    })();
   };
 
   const deleteMilestoneEntry = async (name: string, index: number, shown: MilestoneEntry): Promise<void> => {
@@ -801,29 +774,6 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
     if (target.closest('[data-char-hub-back]')) { setHubView('directory'); return; }
     const filterButton = target.closest<HTMLElement>('[data-char-hub-filter]');
     if (filterButton) { activeFilter = filterButton.dataset.charHubFilter as DirectoryFilter; applyDirectoryFilters(); return; }
-    if (target.closest('[data-char-hub-new-character]')) {
-      directoryScrollTop = body.scrollTop;
-      detachOverlayClick();
-      showCharacterWorldbookDialog({ mode: 'create', fresh: true, style: args.style, characterName: '', restoreHub: childRestore, onCommitted: () => { renderDirectory(); setHubView('directory'); } });
-      return;
-    }
-    const pendingDel = target.closest<HTMLElement>('[data-char-hub-pending-del]');
-    if (pendingDel) {
-      const name = pendingDel.dataset.charHubPendingDel || '';
-      if (!name) return;
-      void showConfirmDialog({
-        title: '移除待相遇占位',
-        message: `确定移除「${name}」的待相遇占位吗？这不会删除已写入世界书的人物档案条目。`,
-        okText: '移除',
-        cancelText: '取消',
-        danger: true,
-      }).then(confirmed => {
-        if (!confirmed) return;
-        dropPendingEncounter(name);
-        renderDirectory();
-      });
-      return;
-    }
     const tab = target.closest<HTMLElement>('[data-char-hub-tab]');
     if (tab) { activatePage(tab.dataset.charHubTab as HubPage); return; }
     const related = target.closest<HTMLElement>('[data-char-hub-related]');
@@ -843,20 +793,6 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
     }
     const gallery = target.closest<HTMLElement>('[data-char-hub-gallery]');
     if (gallery) { detachOverlayClick(); showPortraitGalleryPopup(gallery.dataset.charHubGallery || '', args.style, 'browse', undefined, childRestore); return; }
-    const createWorldbook = target.closest<HTMLElement>('[data-char-hub-worldbook-create]');
-    if (createWorldbook) {
-      detailScrollTop = body.scrollTop;
-      detachOverlayClick();
-      showCharacterWorldbookDialog({ mode: 'create', style: args.style, characterName: createWorldbook.dataset.charHubWorldbookCreate || '', restoreHub: childRestore, onCommitted: () => { const record = records.find(item => item.name === createWorldbook.dataset.charHubWorldbookCreate); if (record) showDetail(record); } });
-      return;
-    }
-    const updateWorldbook = target.closest<HTMLElement>('[data-char-hub-worldbook-update]');
-    if (updateWorldbook) {
-      detailScrollTop = body.scrollTop;
-      detachOverlayClick();
-      showCharacterWorldbookDialog({ mode: 'update', style: args.style, characterName: updateWorldbook.dataset.charHubWorldbookUpdate || '', restoreHub: childRestore, onCommitted: () => { const record = records.find(item => item.name === updateWorldbook.dataset.charHubWorldbookUpdate); if (record) showDetail(record); } });
-      return;
-    }
     const msDel = target.closest<HTMLElement>('[data-char-hub-ms-del]');
     if (msDel) {
       const index = Number(msDel.dataset.charHubMsDel);

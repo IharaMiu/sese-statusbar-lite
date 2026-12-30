@@ -3,6 +3,8 @@
 //   - ubs_intimate_monitor (原 UBS-生理孕程与私密开发)
 //   - ubs_calendar_today   (原 UBS-日历-今日)
 //   - ubs_calendar_future  (原 UBS-日历-未发生)
+//   - ubs_nsfw_play        (原 UBS-玩法-清单)
+//   - ubs_item_use         (原 UBS-玩法-物品使用)
 // 兼容原版 SillyTavern 与 TauriTavern；无 setExtensionPrompt 环境（单测等）静默记入内存快照 Map。
 
 import { getConfig } from './config-store';
@@ -11,13 +13,24 @@ import { isRefillMode } from './refill-mode';
 import { getCurrentStoryChatKey } from './story-floor-store';
 import { buildIntimateWorldbookText } from './intimate-engine/runtime';
 import { buildCalendarFuturePromptText, buildCalendarTodayPromptText, setCalendarExtensionPromptSyncer } from './calendar-core';
+import {
+  buildItemUsePromptText,
+  buildPlayPromptText,
+  getLatestItemUseWorldbookActive,
+  getLatestPlayWorldbookSelection,
+  getPlayData,
+  setPlayExtensionPromptSyncer,
+} from './play-worldbook';
 
 export const EXT_PROMPT_KEY_INTIMATE = 'ubs_intimate_monitor';
 export const EXT_PROMPT_KEY_CALENDAR_TODAY = 'ubs_calendar_today';
 export const EXT_PROMPT_KEY_CALENDAR_FUTURE = 'ubs_calendar_future';
+export const EXT_PROMPT_KEY_PLAY = 'ubs_nsfw_play';
+export const EXT_PROMPT_KEY_ITEM_USE = 'ubs_item_use';
 
 export const EXT_PROMPT_POSITION_BEFORE_PROMPT = 0;
 export const EXT_PROMPT_POSITION_IN_CHAT = 1;
+export const EXT_PROMPT_POSITION_IN_PROMPT = 2;
 export const EXT_PROMPT_ROLE_SYSTEM = 0;
 
 interface SlotMeta {
@@ -68,6 +81,20 @@ function handleChatSwitchForceFlag(curChatKey: string | null): boolean {
   return false;
 }
 
+function resolvePlayPromptPlacement(): { position: number; depth: number } {
+  const cfg = getConfig();
+  if (cfg.dsCacheOptimize || cfg.nsfwPlayWorldbookPosition === 'at_depth') {
+    return {
+      position: EXT_PROMPT_POSITION_IN_CHAT,
+      depth: cfg.dsCacheOptimize ? 0 : Math.max(0, Math.floor(Number(cfg.nsfwPlayWorldbookDepth) || 0)),
+    };
+  }
+  if (cfg.nsfwPlayWorldbookPosition === 'before_character_definition') {
+    return { position: EXT_PROMPT_POSITION_BEFORE_PROMPT, depth: 0 };
+  }
+  return { position: EXT_PROMPT_POSITION_IN_PROMPT, depth: 0 };
+}
+
 export function syncIntimateExtensionPrompt(force = false): void {
   const cfg = getConfig();
   const chatKey = resolveChatKey();
@@ -105,16 +132,48 @@ export function syncCalendarExtensionPrompts(force = false): void {
   );
 }
 
+export function syncPlayExtensionPrompts(force = false): void {
+  const cfg = getConfig();
+  const chatKey = resolveChatKey();
+  const disabled = !chatKey || isRefillMode() || cfg.nsfwPlayEnabled !== true;
+  const playPlacement = resolvePlayPromptPlacement();
+  const itemDepth = cfg.dsCacheOptimize ? 0 : 10000;
+  const data = disabled ? null : getPlayData();
+
+  const playValue = disabled ? '' : buildPlayPromptText(getLatestPlayWorldbookSelection(), data);
+  writeExtensionPrompt(
+    EXT_PROMPT_KEY_PLAY,
+    playValue,
+    playPlacement.position,
+    playPlacement.depth,
+    force,
+  );
+
+  const itemValue = disabled
+    ? ''
+    : buildItemUsePromptText(cfg.itemUseEnabled === true && getLatestItemUseWorldbookActive(), data);
+  writeExtensionPrompt(
+    EXT_PROMPT_KEY_ITEM_USE,
+    itemValue,
+    EXT_PROMPT_POSITION_IN_CHAT,
+    itemDepth,
+    force,
+  );
+}
+
 setCalendarExtensionPromptSyncer(syncCalendarExtensionPrompts);
+setPlayExtensionPromptSyncer(syncPlayExtensionPrompts);
 
 export function syncAllDynamicExtensionPrompts(): void {
   const force = handleChatSwitchForceFlag(resolveChatKey());
   syncIntimateExtensionPrompt(force);
   syncCalendarExtensionPrompts(force);
+  syncPlayExtensionPrompts(force);
 }
 
 export function clearAllDynamicExtensionPrompts(): void {
   const cfg = getConfig();
+  const playPlacement = resolvePlayPromptPlacement();
   _lastChatKey = null;
   writeExtensionPrompt(
     EXT_PROMPT_KEY_INTIMATE,
@@ -137,13 +196,29 @@ export function clearAllDynamicExtensionPrompts(): void {
     0,
     true,
   );
+  writeExtensionPrompt(
+    EXT_PROMPT_KEY_PLAY,
+    '',
+    playPlacement.position,
+    playPlacement.depth,
+    true,
+  );
+  writeExtensionPrompt(
+    EXT_PROMPT_KEY_ITEM_USE,
+    '',
+    EXT_PROMPT_POSITION_IN_CHAT,
+    cfg.dsCacheOptimize ? 0 : 10000,
+    true,
+  );
 }
 
-/** 供单测与 UI 预览读取当前 3 个动态槽位的注入文本快照。 */
+/** 供单测与 UI 预览读取当前 5 个动态槽位的注入文本快照。 */
 export function getDynamicExtensionPromptSnapshot(): Record<string, string> {
   return {
     [EXT_PROMPT_KEY_INTIMATE]: _slotCache.get(EXT_PROMPT_KEY_INTIMATE)?.value ?? '',
     [EXT_PROMPT_KEY_CALENDAR_TODAY]: _slotCache.get(EXT_PROMPT_KEY_CALENDAR_TODAY)?.value ?? '',
     [EXT_PROMPT_KEY_CALENDAR_FUTURE]: _slotCache.get(EXT_PROMPT_KEY_CALENDAR_FUTURE)?.value ?? '',
+    [EXT_PROMPT_KEY_PLAY]: _slotCache.get(EXT_PROMPT_KEY_PLAY)?.value ?? '',
+    [EXT_PROMPT_KEY_ITEM_USE]: _slotCache.get(EXT_PROMPT_KEY_ITEM_USE)?.value ?? '',
   };
 }

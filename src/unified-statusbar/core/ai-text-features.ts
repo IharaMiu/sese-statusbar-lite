@@ -8,7 +8,7 @@ export type AiTextFeature =
   | 'portraitPrompt' | 'portraitCharTags' | 'portraitFanTags' | 'storyImagePrompt'
   | 'skillTree' | 'wardrobeExtract' | 'wardrobeDesign'
   | 'nsfwGuidance' | 'memoGoals' | 'currencyProposal' | 'itemOverview'
-  | 'chronicleMerge' | 'characterWorldbook'
+  | 'chronicleMerge'
   | 'assistantPlanner' | 'assistantAnswer' | 'worldEvolution';
 
 export const AI_TEXT_FEATURE_LABEL: Record<AiTextFeature, string> = {
@@ -17,7 +17,7 @@ export const AI_TEXT_FEATURE_LABEL: Record<AiTextFeature, string> = {
   portraitPrompt: '立绘提示词', portraitCharTags: '人物 tag', portraitFanTags: '同人 tag', storyImagePrompt: '正文插图提示词',
   skillTree: '技能树', wardrobeExtract: '衣柜提炼', wardrobeDesign: '衣柜穿搭',
   nsfwGuidance: '瑟瑟指导', memoGoals: '备忘录目标', currencyProposal: '货币提案',
-  itemOverview: '仓库总览', chronicleMerge: '纪要合并', characterWorldbook: '角色世界书',
+  itemOverview: '仓库总览', chronicleMerge: '纪要合并',
   assistantPlanner: '宅仙规划', assistantAnswer: '宅仙回答', worldEvolution: '世界观演化',
 };
 

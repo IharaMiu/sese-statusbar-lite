@@ -56,7 +56,7 @@ export interface CustomApiConfig {
  * - 'wardrobeExtract' → config.wardrobeExtractApiPresetId
  * 不传（或 tavern/custom 模式下）则忽略，custom 模式统一用 activeApiPresetId。
  */
-export type ApiScope = 'investigation' | 'calendar' | 'map' | 'imageGeneration' | 'portrait' | 'nsfwGuidance' | 'chronicleMerge' | 'wardrobeExtract' | 'characterWorldbook' | 'world' | 'intimateBackfill';
+export type ApiScope = 'investigation' | 'calendar' | 'map' | 'imageGeneration' | 'portrait' | 'nsfwGuidance' | 'chronicleMerge' | 'wardrobeExtract' | 'world' | 'intimateBackfill';
 
 /**
  * 按 apiMode + scope 解析当前应使用的 customApiPreset id。
@@ -75,7 +75,6 @@ function resolveActivePresetId(scope?: ApiScope): string {
     if (scope === 'nsfwGuidance') return config.nsfwGuidanceApiPresetId;
     if (scope === 'chronicleMerge') return config.chronicleMergeApiPresetId;
     if (scope === 'wardrobeExtract') return config.wardrobeExtractApiPresetId;
-    if (scope === 'characterWorldbook') return config.characterWorldbookApiPresetId;
     if (scope === 'world') return config.worldApiPresetId;
     if (scope === 'intimateBackfill') return config.intimateBackfillApiPresetId;
     return '';

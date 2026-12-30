@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## 0.5.0 — 2026-12-31
+- 重构：大幅收敛状态栏对角色世界书的写入——**仅保留「世界演化」（唯一后台自动世界书投影）与「大调查手动写入世界书」**，其余全部迁入 SillyTavern 原生 `setExtensionPrompt` 内存槽或交由 `AlbusKen/shujuku` 数据库插件 V5.1 表格负责。
+- 变更细节：
+  - **瑟瑟玩法与物品使用**：迁入 `extension-prompt-runtime.ts` 内存槽（`ubs_nsfw_play`、`ubs_item_use`），保留注入位置/深度与 DS 缓存优化，不再写世界书文件。
+  - **V5.1 模板（`5.1.2`，标准版与分组版）**：开启 `人物关系表` 按行关键词（`人物A,人物B`）导出世界书（`injectIntoWorldbook: true`）；开启 `世界地图点` 按 `详细地点` 关键词拆行导出及已探索地点索引。
+  - **衣柜与视觉档案**：停写 `UBS-衣柜-*` 与 `UBS-视觉档案-*`，面板保留服务前端与生图；用户在衣柜手动换装/卸装/随机换装时最佳努力回写数据库角色表/在场角色表穿搭列（不在 300ms 被动 tick 中回写）。
+  - **旧条目回收**：`legacy-worldbook-entries.ts` 新增回收 `UBS-玩法-`、`UBS-关系-`、`UBS-地图-`、`UBS-衣柜-`、`UBS-视觉档案-`、`UBS-档案-`，并修复同时检查 `entry.name` 与 `entry.comment`（避免漏删 `comment` 为「主角当前穿搭」等旧条目）。
+  - **移除 13 个冗余源文件**：`character-worldbook*`（4 个）、`character-trait-pools.ts`、`character-pending-encounter.ts`、`text-diff.ts`、`character-worldbook-dialog.ts`、`character-relation-worldbook.ts`、`map-worldbook-inject.ts`、`map-overview-sync.ts`、`misc-table-ensure.ts`、`src/visual/projection.ts`。
+  - **UI 与配置清理**：移除角色中枢「角色世界书 / 新人物创建 / 待相遇」入口、设置面板「角色世界书模板 / API 预设」「地图触发关键词排除项」「人物关系世界书开关」；更新瑟瑟玩法与人物关系网说明文案。
+- 联动：已同步 `docs/色色灵感数据库模板V5.1*.json`、`core/{play-worldbook,extension-prompt-runtime,legacy-worldbook-entries,worldbook-projection-runtime,wardrobe-worldbook,config-store,constants,api-config,ai-text-features}.ts`、`wardrobe-orchestration.ts`、`src/visual/{lifecycle,service,panel}.ts`、`renderers/character-hub-popup.ts`、`panels/{config-panel,config-panel-tabs/api-tab}.ts`、`styles/base.ts`、`index.ts`、测试（`shujuku-adapter`、`play-worldbooks`、`worldbook-chat-isolation`、`visual-archive`、`map-optimizations`）、版本号 4 处、`README.md`、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：旧存档 JSON 中残留的已删配置键自动忽略；旧世界书条目在下一次投影刷新时自动清理；已有对话在「设置 → 表格」运行一次模板修复即可同步 V5.1 `5.1.2` 导出配置。
+
 ## 0.4.0 — 2026-12-30
 - 优化：落地「方案 C」构建瘦身——内联 CSS 构建期压缩 + `esbuild` ESM 代码分割（`splitting: true`）+ 重型弹窗/设置面板按需懒加载，`dist/index.js` 入口包从 **`2.88 MB` 降至 `0.51 MB`（`524.3 KB`，降幅 `82%`）**，其余按需模块拆分为 `dist/chunks/`（77 个分块，合计 `2.37 MB`）。
 - 变更细节：

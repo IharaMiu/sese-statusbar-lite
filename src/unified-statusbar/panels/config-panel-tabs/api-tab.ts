@@ -10,7 +10,6 @@ import { PROMPT_POST_PROCESSING_DEFAULT, normalizeAiRetryMax, type ApiMode, type
 import { fetchModelList, showPersistentError, generatePresetId } from '../../core/api-config';
 import { fetchSceneModels, saveSecretToTavern, applyScene, validateSceneProfile, saveSceneApiPreset, deleteSceneApiPreset, injectSceneApiDirectly, listPromptPresets } from '../../core/scene-switcher';
 import { ubIcon } from '../../core/icons';
-import { syncMapNodeWorldbookEntries } from '../../core/map-worldbook-inject';
 import { showConfirmDialog, showPromptDialog } from '../../renderers/confirm-dialog';
 import { escAttr as _escAttr, bindModelCombobox } from '../config-panel-shared';
 import { mountJailbreakSlots } from './jailbreak-slot-ui';
@@ -151,16 +150,6 @@ export function bindApiTab(config: StatusBarConfig, notifyChanged: () => void): 
   if (cardEntryBlacklistPickBtn && !cardEntryBlacklistPickBtn.hasAttribute('disabled')) {
     cardEntryBlacklistPickBtn.addEventListener('click', function () {
       showCardEntryBlacklistPopup(getConfig().style);
-    });
-  }
-
-  // 地图触发关键词排除项 textarea（change 时保存 + 重新注入节点世界书条目）
-  const mapExcludePatternInput = document.getElementById('mapExcludePatternInput') as HTMLTextAreaElement | null;
-  if (mapExcludePatternInput) {
-    mapExcludePatternInput.addEventListener('change', function () {
-      config.mapExcludePattern = this.value;
-      setConfig('mapExcludePattern', this.value);
-      void syncMapNodeWorldbookEntries();
     });
   }
 
@@ -370,7 +359,6 @@ export function bindApiTab(config: StatusBarConfig, notifyChanged: () => void): 
       { selId: 'wardrobeExtractApiPresetSelect', cfgKey: 'wardrobeExtractApiPresetId' },
       { selId: 'nsfwGuidanceApiPresetSelect', cfgKey: 'nsfwGuidanceApiPresetId' },
       { selId: 'chronicleMergeApiPresetSelect', cfgKey: 'chronicleMergeApiPresetId' },
-      { selId: 'characterWorldbookApiPresetSelect', cfgKey: 'characterWorldbookApiPresetId' },
       { selId: 'worldApiPresetSelect', cfgKey: 'worldApiPresetId' },
       { selId: 'intimateBackfillApiPresetSelect', cfgKey: 'intimateBackfillApiPresetId' },
     ];
@@ -422,7 +410,6 @@ export function bindApiTab(config: StatusBarConfig, notifyChanged: () => void): 
     { selId: 'wardrobeExtractApiPresetSelect', cfgKey: 'wardrobeExtractApiPresetId' },
     { selId: 'nsfwGuidanceApiPresetSelect', cfgKey: 'nsfwGuidanceApiPresetId' },
     { selId: 'chronicleMergeApiPresetSelect', cfgKey: 'chronicleMergeApiPresetId' },
-    { selId: 'characterWorldbookApiPresetSelect', cfgKey: 'characterWorldbookApiPresetId' },
     { selId: 'worldApiPresetSelect', cfgKey: 'worldApiPresetId' },
     { selId: 'intimateBackfillApiPresetSelect', cfgKey: 'intimateBackfillApiPresetId' },
   ];
@@ -515,7 +502,6 @@ export function bindApiTab(config: StatusBarConfig, notifyChanged: () => void): 
       if (config.wardrobeExtractApiPresetId === presetId) { config.wardrobeExtractApiPresetId = ''; setConfig('wardrobeExtractApiPresetId', ''); }
       if (config.nsfwGuidanceApiPresetId === presetId) { config.nsfwGuidanceApiPresetId = ''; setConfig('nsfwGuidanceApiPresetId', ''); }
       if (config.chronicleMergeApiPresetId === presetId) { config.chronicleMergeApiPresetId = ''; setConfig('chronicleMergeApiPresetId', ''); }
-      if (config.characterWorldbookApiPresetId === presetId) { config.characterWorldbookApiPresetId = ''; setConfig('characterWorldbookApiPresetId', ''); }
       if (config.worldApiPresetId === presetId) { config.worldApiPresetId = ''; setConfig('worldApiPresetId', ''); }
       if (config.intimateBackfillApiPresetId === presetId) { config.intimateBackfillApiPresetId = ''; setConfig('intimateBackfillApiPresetId', ''); }
       refreshApiPresetSelect();
