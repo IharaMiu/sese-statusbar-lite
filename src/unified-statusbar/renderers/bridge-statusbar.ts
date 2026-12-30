@@ -3,7 +3,6 @@ import { getCellByHeader, isNsfwPlayActive, listDisplayableCharacterNames, resol
 import { getConfig, type StatusBarConfig } from '../core/config-store';
 import { aiActivityBarHtml } from './ai-activity-bar';
 import { buildIntimateCapsuleHtml } from './intimate-capsule';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 08 待修：同上（主题状态栏从 html-builder 取共享零件，html-builder 又反向装配本文件）
 import {
   buildOptionsBar,
   buildPastExpButton,
@@ -16,7 +15,7 @@ import {
   buildWeatherIconHTML,
   charRelationPillHtml,
   getCharProfile,
-} from './html-builder';
+} from './statusbar-parts';
 import { escapeHtml } from '../core/html-escape';
 import { buildBeyondTabButton, buildBeyondLensHtml, beyondViewActive, beyondBatchNames, beyondAvailable } from './beyond-lens';
 import { loadWorldState } from '../core/world-engine/world-store';

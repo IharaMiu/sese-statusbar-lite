@@ -36,7 +36,7 @@ import { bridgeWindowClass, closePanelOverlayOrReturn, guardGhostClick, markPopu
 import { bindLongPressDelegated } from './long-press';
 import { mountVisualPanel } from '../../visual/panel';
 import { buildIntimateCapsuleHtml } from './intimate-capsule';
-import { showIntimateMonitorPopup } from './intimate-panel';
+// intimate-panel lazy-loaded on demand
 import { wardrobeCharacterActorKey } from '../core/wardrobe-actors';
 
 export interface CharacterHubPopupArgs {
@@ -763,14 +763,14 @@ export function showCharacterHubPopup(args: CharacterHubPopupArgs): void {
     if (openIntimate) {
       event.preventDefault();
       event.stopPropagation();
-      showIntimateMonitorPopup(openIntimate.getAttribute('data-open-intimate') || undefined);
+      void import('./intimate-panel').then(m => m.showIntimateMonitorPopup(openIntimate.getAttribute('data-open-intimate') || undefined));
       return;
     }
     const openCapsule = target.closest?.('[data-intimate-char]') as HTMLElement | null;
     if (openCapsule) {
       event.preventDefault();
       event.stopPropagation();
-      showIntimateMonitorPopup(openCapsule.getAttribute('data-intimate-char') || undefined);
+      void import('./intimate-panel').then(m => m.showIntimateMonitorPopup(openCapsule.getAttribute('data-intimate-char') || undefined));
       return;
     }
     if (target.closest('#panelClose')) { if (!guardGhostClick()) closeHub(); return; }

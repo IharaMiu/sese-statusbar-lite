@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { transform } from 'esbuild';
+import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import jquery from 'jquery';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { config } from '../runtime/config.js';
@@ -92,9 +94,18 @@ test('真实构建产物在无聊天的模拟酒馆中启动，不发送 AI 请�
       wrapper.innerHTML = await readFile(new URL('../dist/statusbar.html', import.meta.url), 'utf8');
       win.document.body.append(wrapper);
     }
-    const bundle = await readFile(new URL('../dist/index.js', import.meta.url), 'utf8');
-    const code = await transform(bundle, { format: 'iife', loader: 'js', target: 'es2022' });
-    win.eval(code.code);
+    const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+    const built = await build({
+      absWorkingDir: rootDir,
+      entryPoints: ['dist/index.js'],
+      bundle: true,
+      write: false,
+      format: 'iife',
+      platform: 'browser',
+      target: 'es2022',
+      logLevel: 'silent',
+    });
+    win.eval(built.outputFiles[0].text);
     await new Promise(resolve => setTimeout(resolve, 450));
     assert.equal(win[config.bootFlag], true, `${config.title}启动标记缺失`);
     if (config.id === 'sese-phone') assert(win.document.getElementById('ubp-root')?.shadowRoot, '手机壳未挂载');

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 const root = new URL('../', import.meta.url);
 
 test('手机端 tavern 立绘保持左侧完整竖向显示，portrait-base 优先保留顶部构图', async () => {
@@ -122,9 +124,17 @@ test('端到端 JSDOM 实测：V5.1 完整数据下性别/年龄推算、纪要�
     wrap.id = 'ac-statusbar-wrapper';
     wrap.innerHTML = await readFile(new URL('dist/statusbar.html', root), 'utf8');
     win.document.body.append(wrap);
-    const bundle = await readFile(new URL('dist/index.js', root), 'utf8');
-    const code = await transform(bundle, { format: 'iife', loader: 'js', target: 'es2022' });
-    win.eval(code.code);
+    const built = await build({
+      absWorkingDir: fileURLToPath(root),
+      entryPoints: ['dist/index.js'],
+      bundle: true,
+      write: false,
+      format: 'iife',
+      platform: 'browser',
+      target: 'es2022',
+      logLevel: 'silent',
+    });
+    win.eval(built.outputFiles[0].text);
     await new Promise(r => setTimeout(r, 420));
 
     const sb = win.document.getElementById('ac-statusbar-wrapper');
@@ -184,7 +194,7 @@ test('V4.014 对标检查：渲染签名覆盖 V5.1 新表名且去重，memo-go
   assert.match(dm, /const sheet = getSheetByName\(tableName\);/);
   assert.match(dm, /if \(seenSheets\.has\(sheet\)\) continue;/);
 
-  const hb = await readFile(new URL('src/unified-statusbar/renderers/html-builder.ts', root), 'utf8');
+  const hb = await readFile(new URL('src/unified-statusbar/renderers/statusbar-parts.ts', root), 'utf8');
   assert.match(hb, /const fallbackTable = loverRowIdx !== -1 \? '恋爱对象表' : '重要角色表';/);
 
   const mg = await readFile(new URL('src/unified-statusbar/core/memo-goals.ts', root), 'utf8');

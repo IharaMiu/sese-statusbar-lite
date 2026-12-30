@@ -17,6 +17,7 @@ import { getTavernHelper } from './env';
 import { getCustomApiConfig, validateCustomApiConfig, withTextAiRetry, type TextAiContext } from './api-config';
 import { getJailbreakHeadPrompts, getJailbreakTailPrompts } from './jailbreak-config';
 import { parseAiJsonObject } from './ai-parse';
+import { withAiParseRetry } from './ai-retry';
 import { plainClone } from './deep-clone';
 import {
   checkCanMoveTo,
@@ -268,7 +269,7 @@ const PROMPT_RULES = [
   '1. 只能使用输入 nodes 中出现的编号；不得编造节点。',
   '2. 拿不准就不要改；结构合理时 changes 为空数组。',
   '3. 同一节点最多一个结构操作（move/merge/delete）；rename 可以另外叠加。',
-  '4. 合并只支持两两；target 是保留节点，source 并入后删除。父子节点不能合并；若同层有重名子节点，先不要提出合并。判断同地异名（如“伊原家”与“伊原公寓”、“主卧室”与“卧室”且上下文层级明显指代同一处）时，优先保留子节点更丰富或命名更规范的一侧作为 target。当同父级下出现仅括号内微站位/局部描述不同的同名空间（如“B1层商业区（排队护栏）”与“B1层商业区（收银台旁）”），应 merge 为同一节点，并对保留的 target 叠加 rename 去掉括号内的局部站位后缀，还原为干净的空间名（如“B1层商业区”）。当某节点只是父级房间内的微站位（如“床边”“收银台旁”“窗边”“沙发旁”）且不应独立成图时，可视情况合并或清理。但编号、楼层、班级或分区明确不同的独立空间（如“B1层”与“B2层”、“1班”与“2班”、“A区”与“B区”）不得合并。',
+  '4. 合并只支持两两；target 是保留节点，source 并入后删除。父子节点不能合并。判断同地异名仅限以下两类：一是区域/商圈修饰前缀省略形成的包含关系（如“五角场合生汇”与“合生汇”），二是明确同义简称（如“伊原家”与“伊原公寓”、“主卧室”与“卧室”），且上下文层级明显指代同一处；满足时优先保留子节点更丰富、已生成地图或命名更规范的一侧作为 target。若两个待合并节点存在同名子节点（如两边都有“B1层商业区”），不要放弃合并，应自底向上拆成多步：先输出同名子节点的 merge（把 source 下的同名子节点并入 target 下的同名子节点），再输出父节点的 merge。当同父级下出现仅括号内微站位/局部描述不同的同名空间（如“B1层商业区（排队护栏）”与“B1层商业区（收银台旁）”），应 merge 为同一节点，并对保留的 target 叠加 rename 去掉括号内的局部站位后缀，还原为干净的空间名（如“B1层商业区”）。当某节点只是父级房间内的微站位（如“床边”“收银台旁”“窗边”“沙发旁”）且不应独立成图时，可视情况合并或清理。但编号、楼层、班级或分区明确不同的独立空间（如“B1层”与“B2层”、“1班”与“2班”、“A区”与“B区”）不得合并；同品牌/同系列但专名、分店名、馆/座/期/方位不同的独立地点（如“百联ZX创趣场”与“百联ZX造趣场”、“东馆”与“西馆”、“A座”与“B座”），即使仅一字之差也不得当作错别字合并，拿不准时一律保留不合并。',
   '5. 删除会连同其所有子节点一起删除；不要把拥有多个子房间的正常建筑容器当作无意义容器误删。若确实要清理纯占位容器，请先用 move 把它的子节点移到上一层，再 delete 该容器。',
   '6. 父缀去重：子节点名称若重复包含父节点前缀（如父级“伊原公寓”下的“伊原公寓卧室”或“公寓主卧”），用 rename 精简为纯子级短名（如“卧室”“主卧”），保持路径干净。',
   '7. 名称不得包含 -、－、—、–、空白或换行；长度 1~20 字。',
@@ -292,30 +293,83 @@ export async function requestMapOrganize(
     throw new Error('无法访问 generateRaw，请检查酒馆助手版本');
   }
   const prompt = buildMapOrganizePrompt(catalog);
-  const raw = await withTextAiRetry('map', async (ctx: TextAiContext) => {
-    const result = await helper.generateRaw({
-      should_silence: true,
-      generation_id: ctx.generationId,
-      user_input: prompt,
-      ordered_prompts: [
-        ...getJailbreakHeadPrompts(),
-        'user_input',
-        ...getJailbreakTailPrompts(),
-      ],
-      max_chat_history: 0,
-      custom_api: getCustomApiConfig('map'),
-    });
-    if (signal?.aborted) throw new Error('请求已取消');
-    if (typeof result !== 'string' || !result.trim()) throw new Error('AI 返回为空');
-    return result;
-  }, { signal, feature: 'mapOrganize' });
-  const parsed = parseAiJsonObject(raw);
-  if (!parsed.value) throw new Error(parsed.error || 'AI 返回格式无法解析');
-  const summary = String(parsed.value.summary ?? '').trim().slice(0, 200);
-  const changes = Array.isArray(parsed.value.changes)
-    ? (parsed.value.changes as MapOrganizeRawChange[])
-    : [];
-  return { summary, changes, raw };
+  let lastParseError: string | null = null;
+  const outcome = await withAiParseRetry<MapOrganizeReply>({
+    attempts: 2,
+    signal,
+    generate: async (_attempt, retryHint) => {
+      const fullPrompt = retryHint ? `${prompt}\n\n${retryHint}` : prompt;
+      return withTextAiRetry('map', async (ctx: TextAiContext) => {
+        const result = await helper.generateRaw({
+          should_silence: true,
+          generation_id: ctx.generationId,
+          user_input: fullPrompt,
+          ordered_prompts: [
+            ...getJailbreakHeadPrompts(),
+            'user_input',
+            ...getJailbreakTailPrompts(),
+          ],
+          max_chat_history: 0,
+          custom_api: getCustomApiConfig('map'),
+        });
+        if (signal?.aborted) throw new Error('请求已取消');
+        if (typeof result !== 'string' || !result.trim()) throw new Error('AI 返回为空');
+        return result;
+      }, { signal, feature: 'mapOrganize' });
+    },
+    parse: (raw) => {
+      const parsed = parseAiJsonObject(raw);
+      if (!parsed.value) {
+        lastParseError = parsed.error || 'AI 返回格式无法解析';
+        return null;
+      }
+      if (!Array.isArray(parsed.value.changes)) {
+        lastParseError = 'AI 返回缺少 changes 数组';
+        return null;
+      }
+      lastParseError = null;
+      const summary = String(parsed.value.summary ?? '').trim().slice(0, 200);
+      return {
+        summary,
+        changes: parsed.value.changes as MapOrganizeRawChange[],
+        raw,
+      };
+    },
+  });
+  if (!outcome.value) throw new Error(lastParseError || 'AI 返回格式无法解析');
+  return outcome.value;
+}
+
+/** 递归收集两个节点下直系同名子节点对（自底向上顺序，防环，跳过父子关系）。 */
+function collectSameNameChildMergePairs(
+  index: MapTreeIndex,
+  targetId: string,
+  sourceId: string,
+  visited = new Set<string>(),
+): Array<{ targetId: string; sourceId: string }> {
+  const pairKey = `${targetId}|${sourceId}`;
+  if (targetId === sourceId || visited.has(pairKey)) return [];
+  visited.add(pairKey);
+  const targetNode = index.nodes[targetId];
+  const sourceNode = index.nodes[sourceId];
+  if (!targetNode || !sourceNode) return [];
+
+  const targetByName = new Map<string, string>();
+  for (const cid of targetNode.childIds) {
+    const child = index.nodes[cid];
+    if (child) targetByName.set(child.name.trim(), cid);
+  }
+  const out: Array<{ targetId: string; sourceId: string }> = [];
+  for (const cid of sourceNode.childIds) {
+    const sChild = index.nodes[cid];
+    if (!sChild) continue;
+    const tChildId = targetByName.get(sChild.name.trim());
+    if (!tChildId || tChildId === cid) continue;
+    // 先递归收集更深层同名后代，保证自底向上顺序
+    out.push(...collectSameNameChildMergePairs(index, tChildId, cid, visited));
+    out.push({ targetId: tChildId, sourceId: cid });
+  }
+  return out;
 }
 
 function resolveRefToken(token: unknown, catalog: MapOrganizeCatalog): MapOrganizeRef | null {
@@ -392,6 +446,27 @@ export function normalizeMapOrganizeReply(
     }
     const dedupeKey = [op, target.nodeId, source?.nodeId || '', op === 'move' ? (parent?.nodeId || 'root') : ''].join('|');
     if (seen.has(dedupeKey)) return;
+    if (op === 'merge' && source) {
+      const childPairs = collectSameNameChildMergePairs(catalog.index, target.nodeId, source.nodeId);
+      childPairs.forEach((pair, childIdx) => {
+        const childDedupe = ['merge', pair.targetId, pair.sourceId, ''].join('|');
+        const reverseDedupe = ['merge', pair.sourceId, pair.targetId, ''].join('|');
+        if (seen.has(childDedupe) || seen.has(reverseDedupe)) return;
+        const cTarget = catalog.refsByNodeId.get(pair.targetId);
+        const cSource = catalog.refsByNodeId.get(pair.sourceId);
+        if (!cTarget || !cSource) return;
+        seen.add(childDedupe);
+        suggestions.push({
+          id: `${id}_c${childIdx + 1}`,
+          order: index - (childPairs.length - childIdx) * 0.001,
+          op: 'merge',
+          target: cTarget,
+          source: cSource,
+          reason: normalizedReason(`先合并同名子节点，以便合并「${source.name}」与「${target.name}」`),
+          raw: { op: 'merge', target: cTarget.ref, source: cSource.ref },
+        });
+      });
+    }
     seen.add(dedupeKey);
     suggestions.push({
       id,
@@ -476,7 +551,16 @@ export function planMapOrganize(
   const itemBySuggestionId = new Map(items.map(item => [item.suggestion.id, item]));
   const ordered = items
     .slice()
-    .sort((a, b) => OP_ORDER[a.suggestion.op] - OP_ORDER[b.suggestion.op] || a.suggestion.order - b.suggestion.order);
+    .sort((a, b) => {
+      const opDiff = OP_ORDER[a.suggestion.op] - OP_ORDER[b.suggestion.op];
+      if (opDiff !== 0) return opDiff;
+      if (a.suggestion.op === 'merge') {
+        const depthA = Math.max(a.suggestion.target.depth, a.suggestion.source?.depth ?? 0);
+        const depthB = Math.max(b.suggestion.target.depth, b.suggestion.source?.depth ?? 0);
+        if (depthA !== depthB) return depthB - depthA;
+      }
+      return a.suggestion.order - b.suggestion.order;
+    });
   const steps: MapOrganizeStep[] = [];
   const preview: MapOrganizePreview = {
     finalIndex: index,
@@ -611,6 +695,28 @@ export function planMapOrganize(
         sourceId,
       );
       if (!inspection.ok) {
+        if (inspection.conflicts.length > 0) {
+          const pendingChildNames = inspection.conflicts
+            .filter(conflict => items.some(candidate =>
+              !candidate.selected
+              && candidate.suggestion.op === 'merge'
+              && candidate.suggestion.source
+              && (
+                (
+                  (idByRef.get(candidate.suggestion.target.ref) || candidate.suggestion.target.nodeId) === conflict.leftChildId
+                  && (idByRef.get(candidate.suggestion.source.ref) || candidate.suggestion.source.nodeId) === conflict.rightChildId
+                ) || (
+                  (idByRef.get(candidate.suggestion.target.ref) || candidate.suggestion.target.nodeId) === conflict.rightChildId
+                  && (idByRef.get(candidate.suggestion.source.ref) || candidate.suggestion.source.nodeId) === conflict.leftChildId
+                )
+              )
+            ))
+            .map(conflict => conflict.name);
+          if (pendingChildNames.length > 0) {
+            markInvalid(item, `需先勾选同名子节点合并：${pendingChildNames.join('、')}`);
+            continue;
+          }
+        }
         markInvalid(item, inspection.reason || '这两个节点不能合并');
         continue;
       }
@@ -631,8 +737,9 @@ export function planMapOrganize(
         continue;
       }
       const choice = options.mergeChoices?.[suggestion.id];
-      const descriptionSourceId = choice?.descriptionSourceId === sourceId ? sourceId : targetId;
-      const visualSourceId = choice?.visualSourceId === sourceId ? sourceId : targetId;
+      const origSourceId = suggestion.source!.nodeId;
+      const descriptionSourceId = (choice?.descriptionSourceId === sourceId || choice?.descriptionSourceId === origSourceId) ? sourceId : targetId;
+      const visualSourceId = (choice?.visualSourceId === sourceId || choice?.visualSourceId === origSourceId) ? sourceId : targetId;
       const sourceName = index.nodes[sourceId]?.name || suggestion.source!.name;
       const sourceParentId = index.nodes[sourceId]?.parentId ?? null;
       const sourcePath = deriveFullPathFromIndex(index, sourceId);

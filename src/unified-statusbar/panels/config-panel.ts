@@ -78,62 +78,17 @@ import {
   type CharacterWorldbookTemplate,
 } from '../core/character-worldbook-config';
 
-let _onConfigChanged: (() => void) | null = null;
+import {
+  setConfigChangeCallback,
+  hasConfigChangeCallback,
+  notifyConfigChanged,
+  resetFloatingBtnToCenter,
+} from './config-panel-bridge';
+export { setConfigChangeCallback, notifyConfigChanged, resetFloatingBtnToCenter };
+
 let _backupListState: { backups: import('../core/story-backup-store').BackupMeta[]; ready: boolean } | null = null;
 let _storageHardResetUi: StorageHardResetUiState = {};
 let _storageThoroughResetUi: StorageHardResetUiState = {};
-
-export function setConfigChangeCallback(cb: () => void): void {
-  _onConfigChanged = cb;
-}
-
-/** 供非面板入口（如状态栏内配色切换按钮）在 setConfig 后触发与面板等同的全量重渲染链。 */
-export function notifyConfigChanged(): void {
-  if (_onConfigChanged) _onConfigChanged();
-}
-
-/** 重置悬浮按钮位置到屏幕正中间（防拖到看不见的地方找不到）。设置项「重置到屏幕中间」与 index.ts __ub_resetFloatBtn 桥共用此单一实现——UBS_phone 经桥找回拖出屏外的主项目按钮。
- *  重置对象=两颗悬浮按钮（齿轮 #ac-persistent-settings + 固定模式折叠按钮 #ac-fixed-toggle）：
- *  本设置项挂在「悬浮配置按钮显示」（齿轮开关）正下方，帮助文案也是「找回被拖到看不见的按钮」，
- *  旧实现只重置折叠按钮、齿轮零恢复出口（拖拽/恢复无钳制年代=用户反馈「拖出屏外找不回」的直接成因）。 */
-export function resetFloatingBtnToCenter(): void {
-  try {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    let resetCount = 0;
-    // 齿轮：固定 44×44
-    const gearBtn = document.getElementById('ac-persistent-settings');
-    if (gearBtn) {
-      const gx = Math.round(vw / 2 - 22);
-      const gy = Math.round(vh / 2 - 22);
-      try { localStorage.setItem('statusbar-gear-pos', JSON.stringify({ x: gx, y: gy })); } catch (_e) { /* ignore */ }
-      gearBtn.style.left = gx + 'px';
-      gearBtn.style.top = gy + 'px';
-      gearBtn.style.right = 'auto';
-      gearBtn.style.bottom = 'auto';
-      resetCount++;
-    }
-    // 折叠按钮：尺寸随模式变化（36/40px/时间窗药丸），取实际尺寸；取不到按 40 估算
-    const ftBtn = document.getElementById('ac-fixed-toggle');
-    if (ftBtn) {
-      const rect = ftBtn.getBoundingClientRect();
-      const bw = rect ? rect.width : 40;
-      const bh = rect ? rect.height : 40;
-      const cx = Math.round(vw / 2 - bw / 2);
-      const cy = Math.round(vh / 2 - bh / 2);
-      try { localStorage.setItem('statusbar-fixed-btn-pos', JSON.stringify({ x: cx, y: cy })); } catch (_e) { /* ignore */ }
-      ftBtn.style.left = cx + 'px';
-      ftBtn.style.top = cy + 'px';
-      ftBtn.style.right = 'auto';
-      ftBtn.style.bottom = 'auto';
-      resetCount++;
-    }
-    if (resetCount > 0) getToastr()?.success('悬浮按钮已重置到屏幕正中间', '悬浮按钮');
-    else getToastr()?.error('未找到可重置的悬浮按钮', '悬浮按钮');
-  } catch (_e) {
-    getToastr()?.error('重置失败', '悬浮按钮');
-  }
-}
 
 
 /** ComfyUI 工作流可用占位符清单：默认折叠的 details，展开才占空间，无 JS 无开销 */
@@ -2089,7 +2044,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('imageGeneration', config.imageGeneration);
       // 原地刷新容器内全部控件（三编辑框 + 高级参数），避免 showConfigPanel 整体重建导致跳回顶部/折叠区块
       refreshPresetPanelControls(preset);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     });
   }
 
@@ -2144,7 +2099,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       // 原地刷新工作流 JSON 编辑框为新预设内容，避免 showConfigPanel 整体重建导致跳回顶部/折叠区块
       const wfTextarea = document.getElementById('portraitComfyWorkflow') as HTMLTextAreaElement | null;
       if (wfTextarea) wfTextarea.value = active.workflow;
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     });
   }
 
@@ -2158,7 +2113,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.imageGenerationIntervalSeconds = normalized;
       setConfig('imageGeneration', config.imageGeneration);
       this.value = String(normalized);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     });
   }
   const ctxSlider = document.getElementById('portraitContextSlider') as HTMLInputElement | null;
@@ -2288,7 +2243,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
   bindModeSelect('portraitAutoUpdateModeSelect', (sel) => {
     config.portraitAutoUpdateMode = sel.value as 'off' | 'missing-only' | 'every-turn';
     setConfig('portraitAutoUpdateMode', config.portraitAutoUpdateMode);
-    if (_onConfigChanged) _onConfigChanged();
+    if (hasConfigChangeCallback()) notifyConfigChanged();
   });
 
   // 滑条+数字对：原生 input 直绑落盘（overlay.onclick 委托只在点控件本体时保存，
@@ -2531,7 +2486,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.notifyEffect = v;
       setConfig('notifyEffect', v);
       applyNotifyAlignDisabled();
-      if (_onConfigChanged) _onConfigChanged(); // 触发 index.ts setNotifyBeautifyEnabled
+      if (hasConfigChangeCallback()) notifyConfigChanged(); // 触发 index.ts setNotifyBeautifyEnabled
     });
   }
   if (notifyAlignSel) {
@@ -2540,7 +2495,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       if (v !== 'left' && v !== 'center' && v !== 'right') { this.value = config.notifyAlign; return; }
       config.notifyAlign = v;
       setConfig('notifyAlign', v);
-      if (_onConfigChanged) _onConfigChanged(); // 触发 index.ts setNotifyBeautifyEnabled 同步父文档容器
+      if (hasConfigChangeCallback()) notifyConfigChanged(); // 触发 index.ts setNotifyBeautifyEnabled 同步父文档容器
     });
   }
   applyNotifyAlignDisabled();
@@ -2553,7 +2508,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.aiNoticePersist = next;
       setConfig('aiNoticePersist', next);
       this.classList.toggle('on', next);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     });
   }
 
@@ -3001,7 +2956,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       if (btn) btn.classList.toggle('on', config.showHelpTips);
       const sp = document.querySelector('.settings-popup');
       if (sp) sp.classList.toggle('hide-help', !config.showHelpTips);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3011,7 +2966,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('showFloatingBtn', config.showFloatingBtn);
       const btn = document.getElementById('floatingBtnToggle');
       if (btn) btn.classList.toggle('on', config.showFloatingBtn);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3027,7 +2982,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('dbViewerEnabled', config.dbViewerEnabled);
       const btn = document.getElementById('dbViewerToggle');
       if (btn) btn.classList.toggle('on', config.dbViewerEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3037,7 +2992,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('dsCacheOptimize', config.dsCacheOptimize);
       const btn = document.getElementById('dsCacheOptimizeToggle');
       if (btn) btn.classList.toggle('on', config.dsCacheOptimize);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3054,7 +3009,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       } else {
         getToastr()?.success('已恢复自动功能，将在下一次表格更新时照常运行。', '重填模式');
       }
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3073,7 +3028,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
         if (!config.achievementEnabled) { el.setAttribute('disabled', ''); el.style.opacity = '0.4'; el.style.cursor = 'not-allowed'; }
         else { el.removeAttribute('disabled'); el.style.opacity = ''; el.style.cursor = ''; }
       }
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       const _card = document.getElementById('achievementEnabledToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.achievementEnabled);
       return;
@@ -3085,7 +3040,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('achievementNotifyEnabled', config.achievementNotifyEnabled);
       const btn = document.getElementById('achievementNotifyToggle');
       if (btn) btn.classList.toggle('on', config.achievementNotifyEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
     // 通知效果/通知显示位置已改下拉框（notifyEffectSelect/notifyAlignSelect），change 直绑见上方绑定区，不走点击委托。
@@ -3122,7 +3077,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       if (_detail) _detail.classList.toggle('ub-disabled', !config.nsfwPlayEnabled);
       const _card = document.getElementById('nsfwPlayToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.nsfwPlayEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3149,7 +3104,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       if (_detail) _detail.classList.toggle('ub-disabled', !config.optionsBarEnabled);
       const _card = document.getElementById('optionsBarToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.optionsBarEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3179,7 +3134,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       const _card = document.getElementById('intimateMonitorToggle')?.closest('details.settings-section') || null;
       syncFeatureStatus(_card, nextOn);
       void setWorldbookProjectionEnabled('intimate-monitor', nextOn);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3187,7 +3142,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.intimateTrackProtagonist = !config.intimateTrackProtagonist;
       setConfig('intimateTrackProtagonist', config.intimateTrackProtagonist);
       document.getElementById('intimateTrackProtagonistToggle')?.classList.toggle('on', config.intimateTrackProtagonist);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3204,7 +3159,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('optionsBarFollowBottom', config.optionsBarFollowBottom);
       const btn = document.getElementById('optionsBarFollowToggle');
       if (btn) btn.classList.toggle('on', config.optionsBarFollowBottom);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3218,7 +3173,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       // 刷新子设置显示（避免递归 showConfigPanel 导致 onclick 被替换）
       const detail = document.getElementById('calendarDetail');
       if (detail) detail.style.display = config.calendarEnabled ? '' : 'none';
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       const _card = document.getElementById('calendarToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.calendarEnabled);
       return;
@@ -3334,7 +3289,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setFeatureBodyEnabled('investigationToggle', config.investigationEnabled);
       const _card = document.getElementById('investigationToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.investigationEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3348,7 +3303,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setFeatureBodyEnabled('interviewToggle', config.interviewEnabled);
       const _card = document.getElementById('interviewToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.interviewEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3372,7 +3327,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
           }
         });
       }
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
     // 地图上下文条目数/最大注入条目数滑条与输入框、地图自动更新模式/地点冲突策略 select：
@@ -3407,7 +3362,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setFeatureBodyEnabled('wardrobeToggle', config.wardrobeEnabled);
       const _card = document.getElementById('wardrobeToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.wardrobeEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3422,7 +3377,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setFeatureBodyEnabled('portraitToggle', config.portraitEnabled);
       const _card = document.getElementById('portraitToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.portraitEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
     // 正文插图（自动文生图）总开关：原地联动子区禁用态 + 徽标 + 楼层按钮显隐（无主界面 DOM 变化，不触发重渲染）
@@ -3458,7 +3413,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('portraitProtagonistEnabled', config.portraitProtagonistEnabled);
       const btn = document.getElementById('portraitProtagonistToggle');
       if (btn) btn.classList.toggle('on', config.portraitProtagonistEnabled);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
     // 立绘自动更新模式 select：走原生 change 直绑（bindModeSelect），不在此委托处理
@@ -3590,7 +3545,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.imageGeneration.provider = normalizePortraitImageGen(ig);
       config.imageGeneration = normalizeImageGenerationConfig(config.imageGeneration, config);
       setConfig('imageGeneration', config.imageGeneration);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       // 重建必要（通道切换替换连接区与模型区）；滚动/展开恢复由 showConfigPanel 内 _restoreSettingsState 统一处理
       showConfigPanel(config.style, 'api');
       const tr = getToastr();
@@ -3633,7 +3588,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
         config.imageGeneration.provider = normalizePortraitImageGen(config.imageGeneration.provider);
         config.imageGeneration = normalizeImageGenerationConfig(config.imageGeneration, config);
         setConfig('imageGeneration', config.imageGeneration);
-        if (_onConfigChanged) _onConfigChanged();
+        if (hasConfigChangeCallback()) notifyConfigChanged();
         // 重建必要（供应商切换整块配置区替换）；滚动/展开恢复由 showConfigPanel 内 _restoreSettingsState 统一处理
         showConfigPanel(config.style, 'api');
       }
@@ -3644,7 +3599,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.imageGeneration.provider = normalizePortraitImageGen(config.imageGeneration.provider);
       config.imageGeneration = normalizeImageGenerationConfig(config.imageGeneration, config);
       setConfig('imageGeneration', config.imageGeneration);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       showConfigPanel(config.style, 'api');
     };
     // ComfyUI 工作流预设操作
@@ -3747,7 +3702,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.imageGeneration.provider = normalizePortraitImageGen(config.imageGeneration.provider);
       config.imageGeneration = normalizeImageGenerationConfig(config.imageGeneration, config);
       setConfig('imageGeneration', config.imageGeneration);
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       showConfigPanel(config.style, 'api');
     };
     if (id === 'portraitPresetSaveBtn' || el.closest('#portraitPresetSaveBtn')) {
@@ -3868,7 +3823,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
         _rbadge.classList.toggle('off', !next);
         _rbadge.textContent = next ? '世界书注入已开启' : '世界书注入已关闭';
       }
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       return;
     }
 
@@ -3881,7 +3836,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       // 刷新子设置显示
       const detail = document.getElementById('timeAnchorDetail');
       if (detail) detail.style.display = config.timeAnchorEnabled ? 'flex' : 'none';
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
       const _card = document.getElementById('timeAnchorToggle')?.closest('details.settings-section');
       if (_card) syncFeatureStatus(_card, config.timeAnchorEnabled);
       return;
@@ -3954,17 +3909,17 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
 
   let configChangeRaf: number | null = null;
   function scheduleConfigChanged(): void {
-    if (!_onConfigChanged || configChangeRaf !== null) return;
+    if (!hasConfigChangeCallback() || configChangeRaf !== null) return;
     configChangeRaf = requestAnimationFrame(() => {
       configChangeRaf = null;
-      _onConfigChanged?.();
+      notifyConfigChanged();
     });
   }
 
   bindSelector('collapseBtnStyleSelector', (v) => {
     config.collapseBtnStyle = v as CollapseBtnStyle;
     setConfig('collapseBtnStyle', v as CollapseBtnStyle);
-    if (_onConfigChanged) _onConfigChanged();
+    if (hasConfigChangeCallback()) notifyConfigChanged();
   });
   bindSelector('optionsBarDiceModeSelect', (v) => {
     const mode = (v === 'append-command' || v === 'text-only') ? v : 'auto-roll';
@@ -3983,7 +3938,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
     const _card = document.getElementById('intimateMonitorToggle')?.closest('details.settings-section') || null;
     syncFeatureStatus(_card, nextOn);
     void setWorldbookProjectionEnabled('intimate-monitor', nextOn);
-    if (_onConfigChanged) _onConfigChanged();
+    if (hasConfigChangeCallback()) notifyConfigChanged();
   });
   bindSelector('intimateRateModeSelect', (v) => {
     config.intimateRateMode = v as StatusBarConfig['intimateRateMode'];
@@ -4012,7 +3967,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       config.style = next;
       setConfig('style', next);
       if (next === 'ancient' || next === 'xianxia') { config.literaryScheme = next; setConfig('literaryScheme', next); }
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     }
   });
   bindSelector('positionSelector', (v) => {
@@ -4029,14 +3984,14 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
     // 「选项栏跟随底部」在 follow-bottom 布局下不生效，同步警告可见性
     const warn = document.getElementById('optionsBarFollowWarning');
     if (warn) warn.style.display = (v === 'follow-bottom') ? '' : 'none';
-    if (_onConfigChanged) _onConfigChanged();
+    if (hasConfigChangeCallback()) notifyConfigChanged();
   });
   bindSelector('widthSelector', (v) => {
     config.widthMode = v as WidthMode; setConfig('widthMode', v as WidthMode);
     // 切换自定义宽度行显示
     const customRow = document.getElementById('customWidthRow');
     if (customRow) customRow.style.display = v === 'custom' ? 'flex' : 'none';
-    if (_onConfigChanged) _onConfigChanged();
+    if (hasConfigChangeCallback()) notifyConfigChanged();
   });
 
   // 自定义宽度滑块 → 数字输入 双向同步
@@ -4165,7 +4120,7 @@ export function showConfigPanel(style: StyleType, activeTab?: string): void {
       setConfig('customHeightPercent', pct);
       // 更新 label 显示
       // label 不好精准定位，通过 id 前缀找
-      if (_onConfigChanged) _onConfigChanged();
+      if (hasConfigChangeCallback()) notifyConfigChanged();
     });
     heightInput.addEventListener('input', function () {
       let v = parseInt(this.value);

@@ -4,7 +4,6 @@ import { getTavernHelper } from './env';
 import { beginAiActivity, endAiActivity, updateAiActivity, readAiActivityChatKey } from './ai-activity';
 import { AI_TEXT_FEATURE_LABEL } from './ai-text-features';
 import { generateImage } from './image-gen';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 07 待修：与 map-scene-prompts 双向（本文件用它的提示词构建/解析；它反向经 portrait-prompts 拿到 assembleFinalPrompt，而 portrait-prompts 又要 map-system 的 getCleanChatHistory，map-system 再回来调本文件的 generateMapScene）⇒ 把「取干净剧情上下文」下沉成独立 chat-context 模块可一次断环
 import {
   buildMapScenePromptRequest,
   parseMapScenePromptResult,

@@ -21,6 +21,7 @@ import { getConfig, setConfig } from '../core/config-store';
 import { openChronicleMerge, openChronicleRepair, showChronicleMergeResumePrompt } from './chronicle-merge-popup';
 import { abortCurrentMerge, isChronicleMergeActive } from '../core/chronicle-merge-engine';
 import { getMergedCountForCells, getCurrentChatKeyOrNull } from '../core/chronicle-merge-markers';
+// investigation-themed lazy-loaded on demand
 import {
   getInvestigationHistory, hasInvestigation, performInvestigation,
   deleteInvestigation, updateInvestigationContent, beautifyInvestigationContent, isInvestigating,
@@ -40,7 +41,7 @@ import { collectAllCharacterNames } from '../core/character-hub-model';
 import { listMapLibraryNodes } from '../core/map-system';
 import { deriveNodeId, readMapNode, type MapLibNodeInfo } from '../core/map-tree-store';
 import { getCurrentPortraitPath } from '../core/portrait-system';
-import { renderThemedInterview } from './interview-themed';
+// interview-themed lazy-loaded on demand
 import { exportArchive, type ArchiveExportFormat, type ArchiveKind } from '../core/archive-export';
 import {
   getWarehouseGroups, getWarehouseItems,
@@ -77,9 +78,8 @@ import { escapeHtml, escapeHtmlAttr } from '../core/html-escape';
 import { diaryPlainText, sanitizeDiaryHtml } from '../core/diary-sanitizer';
 import { readExtraPromptCache, writeExtraPromptCache, EXTRA_PROMPT_CACHE_KEYS } from '../core/extra-prompt-cache';
 import { NSFW_GUIDANCE_PRESETS } from '../core/nsfw-guidance-prompts';
-import { showCharacterHubPopup } from './character-hub-popup';
+// character-hub-popup lazy-loaded on demand
 import { showRawTextEditor } from './raw-text-editor';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 05 待修：同上（与 item-overview-panel 的双向入口）
 import { showItemOverviewPopup } from './item-overview-panel';
 import { ensureStyleOnce } from './style-once';
 
@@ -781,7 +781,7 @@ export async function showWarehousePopup(
       if (action === 'add-group') { await addWarehouseGroup(style); return; }
       if (action === 'overview') {
         const activeId = warehouseActiveIdFromDom(overlay) ?? active.id;
-        await showItemOverviewPopup(style, activeId);
+        await showItemOverviewPopup(style, activeId, (gid) => { void showWarehousePopup(style, gid); });
         return;
       }
       return;
@@ -1890,7 +1890,8 @@ async function showInvestigationContent(charName: string, style: StyleType, doss
   const content = dossier.content;
   const safeName = escapeHtml(charName);
   const isInv = isInvestigating(charName);
-  const beautifiedContent = content ? beautifyInvestigationContent(content, charName, style, isInv) : '';
+  const themedDossier = content && style ? (await import('./investigation-themed')).renderThemedDossier : undefined;
+  const beautifiedContent = content ? beautifyInvestigationContent(content, charName, style, isInv, themedDossier) : '';
   const historyItemsHTML = buildInvestigationHistoryList(history, style, idx);
   const hasHistory = !!historyItemsHTML;
   // 侧边栏折叠仅由用户点 ◀/▶ 控制；切换不同历史档案重渲时从持久化值恢复，不自动展开
@@ -2629,7 +2630,7 @@ export async function showInterviewContent(primaryInterviewee: string, style: St
   const index = requestedIndex === undefined ? history.length - 1 : Math.max(0, Math.min(requestedIndex, history.length - 1));
   const entry = history[index];
   const parsed = entry.parsedData || parseInterview(entry.content);
-  const body = parsed ? renderThemedInterview(parsed, primaryInterviewee, style) : '<pre class="itv-fallback">' + escInterview(entry.content) + '</pre>';
+  const body = parsed ? (await import('./interview-themed')).renderThemedInterview(parsed, primaryInterviewee, style) : '<pre class="itv-fallback">' + escInterview(entry.content) + '</pre>';
   const busy = isInterviewing(primaryInterviewee);
   // 侧边栏折叠仅由用户点 ◀/▶ 控制；重渲（选不同历史采访/删除某篇）时从持久化值恢复，不自动展开
   const sidebarCollapsed = !getConfig().interviewSidebarOpen;
@@ -2748,7 +2749,7 @@ export async function showInterviewContent(primaryInterviewee: string, style: St
 
 // ===== 角色信息弹窗 =====
 export function showCharacterInfoPopup(style: StyleType, initialCharacter?: string): void {
-  showCharacterHubPopup({
+  void import('./character-hub-popup').then(m => m.showCharacterHubPopup({
     style,
     initialCharacter,
     openPastExperience: (name, onClosed) => showDiaryPopup(name, style, onClosed),
@@ -2757,7 +2758,7 @@ export function showCharacterInfoPopup(style: StyleType, initialCharacter?: stri
     openInterview: (name, btn, onClosed) => hasInterview(name) ? showInterviewContent(name, style, undefined, onClosed) : showInterviewConfigPopup(name, style, btn, onClosed),
     investigationEnabled: !!getConfig().investigationEnabled,
     interviewEnabled: !!getConfig().interviewEnabled,
-  });
+  }));
 }
 
 // --- 辅助：构建角色信息卡片 HTML ---

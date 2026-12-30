@@ -3,7 +3,7 @@
 import { getConfig } from '../config-store';
 import { getCellByHeader, getSheetByName } from '../data-manager';
 import { parseProtagonistAttitude, parseCharacterRelationRows, formatRelationInjectionLines } from '../character-relation-model';
-import { getCleanChatHistory, getRecentStoryContext } from '../map-system';
+import { getCleanChatHistory, getRecentStoryContext } from '../chat-context';
 import { stripWithContextConfig } from '../context-strip';
 import { getTodayDateKey } from '../calendar-core';
 import { getTavernHelper } from '../env';

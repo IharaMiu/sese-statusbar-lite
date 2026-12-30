@@ -5,11 +5,11 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.3.5-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.4.0-blue" alt="Version">
   <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-green" alt="License">
   <img src="https://img.shields.io/badge/SillyTavern-%3E%3D1.13.0-orange" alt="SillyTavern">
   <img src="https://img.shields.io/badge/TauriTavern-%3E%3D2.4.0-purple" alt="TauriTavern">
-  <img src="https://img.shields.io/badge/bundle-2.86%20MB-informational" alt="Bundle Size">
+  <img src="https://img.shields.io/badge/bundle-0.51%20MB-informational" alt="Bundle Size">
 </p>
 
 集 **V5.1 15 表统一数据库**、**CoC7 `1d100` 检定选项栏**、**零串档动静分离注入**、**8 套视觉主题**、**原生生理/孕程/淫纹/era 开发引擎**、**多世界观日历与交互式地图**、**人物关系网**、**视觉档案与立绘/插图/衣柜** 于一体的原生酒馆扩展。开箱即用，同时兼容原版网页 **SillyTavern** 与桌面/移动端 **TauriTavern**。

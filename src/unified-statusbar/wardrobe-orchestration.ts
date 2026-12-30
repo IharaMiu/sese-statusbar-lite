@@ -6,7 +6,7 @@ import { getConfig } from './core/config-store';
 import { UB_EVENT } from './core/events';
 import { getToastr } from './core/env';
 import { getCellByHeader, getSheetByName } from './core/data-manager';
-import { getAiReplyContext } from './core/map-system';
+import { getAiReplyContext } from './core/chat-context';
 import { getCurrentStoryChatKey } from './core/story-floor-store';
 import { getTodayDateKey } from './core/calendar-core';
 import type { StyleType } from './core/constants';

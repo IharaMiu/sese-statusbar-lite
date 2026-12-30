@@ -67,7 +67,7 @@ import { getCellByHeader } from '../core/data-manager';
 import { syncDarkClass, syncDarkClassMinimal, closePanelOverlayOrReturn, markPopupShown, guardGhostClick } from './html-builder';
 import { showConfirmDialog, showPromptDialog, confirmMessage } from './confirm-dialog';
 import { placeAnchoredMenu } from './anchored-menu';
-import { showMapOrganizePanel } from './map-organize-panel';
+// map-organize-panel lazy-loaded on demand
 import { escapeHtml } from '../core/html-escape';
 import { readExtraPromptCache, writeExtraPromptCache, EXTRA_PROMPT_CACHE_KEYS } from '../core/extra-prompt-cache';
 
@@ -908,7 +908,7 @@ function setupOverlayAndLibraryEvents(): void {
 function openMapOrganizePanel(): void {
   const libraryEl = document.querySelector('.map-library') as HTMLElement | null;
   if (!libraryEl) return;
-  showMapOrganizePanel({
+  void import('./map-organize-panel').then(m => m.showMapOrganizePanel({
     host: libraryEl,
     onApplied: async (nextCurrentNodeId) => {
       await renderMapLibrary();
@@ -921,7 +921,7 @@ function openMapOrganizePanel(): void {
         refreshMap({ force: false });
       }
     },
-  });
+  }));
 }
 
 async function renderMapLibrary(): Promise<void> {

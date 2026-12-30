@@ -1,13 +1,12 @@
 import { getCellByHeader } from './data-manager';
 import { readCharAgeText } from './birthday';
 import { getTodayDateKey } from './calendar-core';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 07 待修：同上（四元环中的 portrait-prompts → map-system：只为借 getCleanChatHistory，应下沉成独立模块）
-import { getCleanChatHistory } from './map-system';
+import { getCleanChatHistory } from './chat-context';
 import { stripWithContextConfig } from './context-strip';
 import type { NaturalPromptLanguage, PortraitComposeMode } from './portrait-config';
 import type { PortraitClothingOverride } from './wardrobe-prompts';
 import { PORTRAIT_PRESET_TAGS, buildPortraitSystemPromptNatural, buildPortraitSystemPromptTags } from './portrait-prompt-text';
-import { visualPortraitContext, visualOwnsClothing } from '../../visual/service';
+import { getVisualPortraitContext, doesVisualOwnClothing } from './visual-port';
 import { wardrobeCharacterActorKey } from './wardrobe-actors';
 
 // 纯函数层（system prompt 模板 / JSON 解析 / 标签拍平 / 前后缀拼装）已拆至 portrait-prompt-text.ts，
@@ -220,12 +219,12 @@ export function buildPortraitPrompt(args: BuildPortraitPromptArgs): { system: st
   const effectiveIncludeStatus = theme === 'cinematic' ? false : includeStatus;
   const effectiveIncludeEmotion = theme === 'emotion' ? true : includeEmotion;
   const visualActorKey = isProtagonist ? 'protagonist' : wardrobeCharacterActorKey(npc) || '';
-  const visualContext = visualPortraitContext(visualActorKey, npc, {
+  const visualContext = getVisualPortraitContext(visualActorKey, npc, {
     omitAppearance: !!charTags || includeFanwork,
     omitClothing: clothingOverride?.mode === 'full',
     omitScene: !effectiveIncludeStatus,
   });
-  const visualClothing = visualOwnsClothing(visualActorKey);
+  const visualClothing = doesVisualOwnClothing(visualActorKey);
   if (visualContext) system += '\n【人物视觉档案】下方档案是用户保存的固定特征与当前状态。固定特征优先于默认造型，较新明确剧情优先于旧临时状态；补充设计不改写明确事实。拿在手里、已经收起、放在别处及遗失的物品不可画成穿在身上。本次服装替换、固定一致性标签与同人外貌规则继续优先。';
 
   // 读恋爱对象表（静态资料）；若不在恋爱对象表而在重要角色表，则回退读取后者对应列

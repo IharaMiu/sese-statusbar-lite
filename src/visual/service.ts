@@ -4,6 +4,7 @@ import { requestWorldbookProjection } from '../unified-statusbar/core/worldbook-
 import { sillyTavernContext } from '../unified-statusbar/core/env';
 import { fnv1a36 } from '../unified-statusbar/core/stable-hash';
 import { isRefillMode } from '../unified-statusbar/core/refill-mode';
+import { registerVisualPortraitProvider } from '../unified-statusbar/core/visual-port';
 import {
   applyVisualEdits,
   blankRecord,
@@ -141,3 +142,8 @@ export function visualPortraitContext(actorKey: string, _name: string, options: 
 export function visualOwnsClothing(actorKey: string): boolean {
   return !!getCurrentVisualArchive().records[actorKey]?.enabled && !!wardrobeStore.load().actorProfiles[actorKey];
 }
+
+registerVisualPortraitProvider({
+  getPortraitContext: visualPortraitContext,
+  ownsClothing: visualOwnsClothing,
+});

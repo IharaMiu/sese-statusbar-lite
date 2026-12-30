@@ -8,11 +8,10 @@ import { extractAppContent } from './app-content';
 import { parseInvestigation } from './investigation-parser';
 import { extractDiffContent, mergeInvestigationDiff } from './investigation-merge';
 import { renderInvestigationHTML } from './investigation-renderer';
-import { renderThemedDossier } from '../renderers/investigation-themed';
 import type { StyleType } from './constants';
 import { getJailbreakHeadPrompts, getJailbreakTailPrompts } from './jailbreak-config';
 import { getConfig } from './config-store';
-import { getAiReplyContext } from './map-system';
+import { getAiReplyContext } from './chat-context';
 import { keepPhoneRecordEntries, wbEntryName, withNativeScanWorldbook } from './worldbook-entry';
 import { isChronicleEntryName, readChronicleDossierBlocks } from './chronicle-blocks';
 import { getCustomApiConfig, validateCustomApiConfig, withTextAiRetry, isAiAbortError, type TextAiContext } from './api-config';
@@ -390,15 +389,21 @@ ${continueInstruction}
 // 使用解析器+渲染器美化大调查内容
 // content: 存储在当前聊天楼层中的原始大调查文本
 // charName: 角色名称，用于弹出框标题
-export function beautifyInvestigationContent(content: string, charName: string, style?: StyleType, isInvestigating?: boolean): string {
+export function beautifyInvestigationContent(
+  content: string,
+  charName: string,
+  style?: StyleType,
+  isInvestigating?: boolean,
+  themedRenderer?: (data: NonNullable<ReturnType<typeof parseInvestigation>>, charName: string, style: StyleType) => string,
+): string {
   try {
     const data = parseInvestigation(content);
     if (!data) {
       console.warn('[大调查] 解析失败，回退到原始文本显示');
       return fallbackHTML(content, charName, isInvestigating);
     }
-    if (style) {
-      return renderThemedDossier(data, charName, style);
+    if (style && themedRenderer) {
+      return themedRenderer(data, charName, style);
     }
     return renderInvestigationHTML(data, charName, isInvestigating);
   } catch (e) {

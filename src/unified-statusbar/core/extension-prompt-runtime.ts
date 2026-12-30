@@ -10,7 +10,7 @@ import { sillyTavernContext } from './env';
 import { isRefillMode } from './refill-mode';
 import { getCurrentStoryChatKey } from './story-floor-store';
 import { buildIntimateWorldbookText } from './intimate-engine/runtime';
-import { buildCalendarFuturePromptText, buildCalendarTodayPromptText } from './calendar-core';
+import { buildCalendarFuturePromptText, buildCalendarTodayPromptText, setCalendarExtensionPromptSyncer } from './calendar-core';
 
 export const EXT_PROMPT_KEY_INTIMATE = 'ubs_intimate_monitor';
 export const EXT_PROMPT_KEY_CALENDAR_TODAY = 'ubs_calendar_today';
@@ -104,6 +104,8 @@ export function syncCalendarExtensionPrompts(force = false): void {
     force,
   );
 }
+
+setCalendarExtensionPromptSyncer(syncCalendarExtensionPrompts);
 
 export function syncAllDynamicExtensionPrompts(): void {
   const force = handleChatSwitchForceFlag(resolveChatKey());

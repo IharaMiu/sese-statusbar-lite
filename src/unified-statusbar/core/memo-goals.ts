@@ -13,7 +13,7 @@ import { getJailbreakHeadPrompts, getJailbreakTailPrompts } from './jailbreak-co
 import { withNativeScanWorldbook, wbEntryName } from './worldbook-entry';
 import { formatChronicleBlocks, isChronicleEntryName } from './chronicle-blocks';
 import { readChronicleRows } from './chronicle-rows';
-import { getAiReplyContext } from './map-system';
+import { getAiReplyContext } from './chat-context';
 import { collectOutfitModelCandidates } from './wardrobe-roster';
 import { looseJsonParse } from './ai-parse';
 

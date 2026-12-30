@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -24,6 +24,7 @@ if (pkg.sourceModule === 'unified-statusbar') {
     'dist/data/achievements.json',
     'dist/data/db-template-v4.json',
     'dist/data/db-template-v4-grouped.json',
+    'dist/data/intimate-womb-images.json',
     'dist/themes/ancient.css',
     'dist/themes/flirtatious.css',
     'dist/themes/minimal.css',
@@ -34,6 +35,8 @@ if (pkg.sourceModule === 'unified-statusbar') {
   ]) {
     assert((await stat(path.join(root, rel))).isFile(), `外置构建产物缺失：${rel}`);
   }
+  const chunkFiles = (await readdir(path.join(root, 'dist/chunks'))).filter(f => f.endsWith('.js'));
+  assert(chunkFiles.length > 0, 'dist/chunks/ 缺少懒加载分块产物');
 }
 // 验证浏览器入口的所有本地静态依赖都能解析；不执行任何酒馆业务代码。
 await build({ absWorkingDir: root, entryPoints: ['index.js'], bundle: true, write: false, platform: 'browser', format: 'esm', logLevel: 'silent' });

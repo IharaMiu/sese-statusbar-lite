@@ -8,7 +8,7 @@ import { getCustomApiConfig, showPersistentError, validateCustomApiConfig, withT
 import { getConfig } from './config-store';
 import { showApiConfigError, showEnvNotReady, showGenCatchError, showGenOutputError } from './notify-presets';
 import { getJailbreakHeadPrompts, getJailbreakTailPrompts } from './jailbreak-config';
-import { getAiReplyContext } from './map-system';
+import { getAiReplyContext } from './chat-context';
 import { keepPhoneRecordEntries, wbEntryName, withNativeScanWorldbook } from './worldbook-entry';
 import { isChronicleEntryName, readChronicleDossierBlocks } from './chronicle-blocks';
 import { getSheetByName, isNsfwPlayActive } from './data-manager';

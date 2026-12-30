@@ -10,8 +10,6 @@ import {
   type WarehouseGroup, type WarehouseOverviewRecord,
 } from '../core/warehouse';
 import { deleteWarehouseOverviewImage, generateWarehouseOverview, isWarehouseOverviewStale } from '../core/item-overview';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 05 待修：物品总览「点条目→开仓库」与仓库弹窗「切到物品总览」互相打开 ⇒ 改成由调用方注入打开回调即可解
-import { showWarehousePopup } from './popup-manager';
 import { warehouseLabels } from './warehouse-group-ui';
 import { openHostLightbox } from './story-image-text-viewer';
 
@@ -81,12 +79,16 @@ async function runItemOverviewGeneration(style: StyleType, groupId: number): Pro
   }
 }
 
-export async function showItemOverviewPopup(style: StyleType, groupId?: number): Promise<void> {
+export async function showItemOverviewPopup(
+  style: StyleType,
+  groupId?: number,
+  onReturnToWarehouse?: (groupId?: number) => void,
+): Promise<void> {
   const overlay = document.getElementById('panelOverlay')!;
   const isMinimal = style === 'minimal';
   const group = await resolveOverviewGroup(groupId);
   if (!group) {
-    void showWarehousePopup(style);
+    onReturnToWarehouse?.();
     return;
   }
   const items = await getWarehouseItems(group.id);
@@ -142,7 +144,7 @@ export async function showItemOverviewPopup(style: StyleType, groupId?: number):
   overlay.onclick = async function (e) {
     if (e.target === overlay || (e.target as HTMLElement).id === 'panelClose') { if (guardGhostClick()) return; closePanelOverlay(overlay); return; }
     const target = e.target as HTMLElement;
-    if (target.id === 'panelBack') { showWarehousePopup(style, group.id); return; }
+    if (target.id === 'panelBack') { onReturnToWarehouse?.(group.id); return; }
     if (target.id === 'iovGenBtn') { runItemOverviewGeneration(style, group.id); return; }
     if (target.id === 'iovDelBtn') { deleteItemOverview(style, group.id, group.name); return; }
     if (target.id === 'iovZoomBtn' || target.closest('.iov-stage img')) {

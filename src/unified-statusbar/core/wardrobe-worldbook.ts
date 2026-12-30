@@ -4,13 +4,13 @@ import { STANDARD_RECURSION } from './constants';
 import { fnv1a36 } from './stable-hash';
 import { getWardrobeSnapshot } from './wardrobe-store';
 import {
-  PROTAGONIST_ACTOR_KEY,
   WARDROBE_DISPLAY_ORDER,
   selectionItemIds,
   type WardrobeActorProfile,
   type WardrobeItem,
   type WardrobeState,
 } from './wardrobe-types';
+import { PROTAGONIST_ACTOR_KEY } from './wardrobe-actors';
 import {
   type WardrobeRosterEntry,
 } from './wardrobe-roster';

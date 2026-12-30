@@ -7,7 +7,13 @@ import { initVisualLifecycle } from '../visual/lifecycle';
 import { ensureBundledPlayDataLoaded } from '../plays/data';
 import { fetchDistText, isExternalAssetBuild } from './core/asset-loader';
 import { initTavernSmartThemeSync } from './renderers/tavern-statusbar';
-import { flushIntimatePanelPersist, showIntimateMonitorPopup } from './renderers/intimate-panel';
+let _flushIntimatePanel: (() => void) | null = null;
+function openIntimatePanel(charName?: string, onUpdated?: () => void): void {
+  void import('./renderers/intimate-panel').then(m => {
+    _flushIntimatePanel = m.flushIntimatePanelPersist;
+    m.showIntimateMonitorPopup(charName, onUpdated);
+  });
+}
 import { buildIntimateCapsuleHtml } from './renderers/intimate-capsule';
 import { tickIntimateEngineFromSheets } from './core/intimate-engine/runtime';
 import { resetIntimateStoreCache } from './core/intimate-engine/store';
@@ -60,7 +66,7 @@ import {
   maybeAutoBackupStory,
   STATUSBAR_STORAGE_READY_EVENT,
 } from './core/storage-bootstrap';
-import { showMapPopup } from './renderers/map-panel';
+// map-panel lazy-loaded on demand
 import { setNotifyBeautifyEnabled } from './styles/notify-base';
 import {
   advanceWorldbookProjectionScope,
@@ -112,7 +118,7 @@ import { beyondLensBaseCSS } from './styles/beyond-lens-base';
 import { decisionBaseCSS } from './styles/decision-base';
 import { ITEM_OVERVIEW_BASE_CSS } from './styles/item-overview-base';
 import { WAREHOUSE_BASE_CSS } from './styles/warehouse-base';
-import { showWorldWindow } from './renderers/world-window';
+// world-window lazy-loaded on demand
 import {
   showMemoPopup, showItemPopup,
   showMissionPopup, showDiaryPopup,
@@ -152,7 +158,7 @@ import {
   createMouseGlow, updateMouseGlow,
 } from './renderers/effects';
 import { checkNotifications, clearBadge, getBadgeCount, itemBadgeHTML, missionBadgeHTML, memoBadgeHTML } from './renderers/notification-badge';
-import { showConfigPanel, setConfigChangeCallback, notifyConfigChanged, resetFloatingBtnToCenter } from './panels/config-panel';
+import { setConfigChangeCallback, notifyConfigChanged, resetFloatingBtnToCenter } from './panels/config-panel-bridge';
 import { isInvestigating } from './core/investigation';
 import { hasInterview, isInterviewing } from './core/interview';
 import { syncPlayWorldbook, disablePlayWorldbook, syncItemUseEntries, resetPlayWorldbookCache } from './core/play-worldbook';
@@ -169,7 +175,7 @@ import {
   pickRandomPlay,
   getPlayMaxSelected,
 } from './core/play-library';
-import { showPlaySelectorPopup } from './renderers/play-selector-popup';
+// play-selector-popup lazy-loaded on demand
 import {
   getNsfwGuidanceInputText,
   getSelectedNsfwGuidancePlays,
@@ -180,10 +186,10 @@ import {
 import { scan as achievementScan, setOnUnlocks, emitAchievementEvent, resetSession as resetAchievementSession, rebaseAchievementBaselines } from './core/achievement-engine';
 import { ensureAchievementCatalog } from './core/achievement-catalog';
 import { loadAchievementStore, flushNow as flushAchievementStore } from './core/achievement-store';
-import { showAchievementPopup, onAchievementUnlocks } from './renderers/achievement-ui';
+// achievement-ui lazy-loaded on demand
 
 // ===== 日历功能 =====
-import { showCalendarPopup } from './renderers/calendar-popup';
+// calendar-popup lazy-loaded on demand
 import { showChronicleReaderPopup } from './renderers/chronicle-reader-popup';
 import {
   handleCalendarDateChange,
@@ -1351,11 +1357,11 @@ function bindEvents(): void {
     });
     $scope.off('click.ac-beyond-rumor').on('click.ac-beyond-rumor', '.ub-beyond-rumor', function (e) {
       e.stopPropagation();
-      showWorldWindow(currentStyle, undefined, 'front');
+      void import('./renderers/world-window').then(m => m.showWorldWindow(currentStyle, undefined, 'front'));
     });
     $scope.off('click.ac-beyond-char-card').on('click.ac-beyond-char-card', '.ub-beyond-char', function (e) {
       e.stopPropagation();
-      showWorldWindow(currentStyle, undefined, 'back');
+      void import('./renderers/world-window').then(m => m.showWorldWindow(currentStyle, undefined, 'back'));
     });
     $scope.off('click.ac-beyond-char-name').on('click.ac-beyond-char-name', '.ub-beyond-char-name', function (e) {
       e.stopPropagation();
@@ -1383,15 +1389,15 @@ function bindEvents(): void {
   $ac.off('click.ac-chronicle').on('click.ac-chronicle', '#ac-chronicle-btn', () => { showChronicleReaderPopup(currentStyle); });
   $ac.off('click.ac-item-head').on('click.ac-item-head', '#ac-item-head-btn', () => { clearBadge('item'); showItemPopup(currentStyle); });
   $ac.off('click.ac-mission-head').on('click.ac-mission-head', '#ac-mission-head-btn', () => { /* 任务徽章为状态驱动，不清除——已完成条目持续提示直到删除 */ showMissionPopup(currentStyle); });
-  $ac.off('click.ac-intimate-btn').on('click.ac-intimate-btn', '#ac-intimate-btn', () => { showIntimateMonitorPopup(undefined, () => render(true)); });
-  $mc.off('click.ac-intimate-btn-min').on('click.ac-intimate-btn-min', '#ac-intimate-btn-minimal', () => { showIntimateMonitorPopup(undefined, () => render(true)); });
+  $ac.off('click.ac-intimate-btn').on('click.ac-intimate-btn', '#ac-intimate-btn', () => { openIntimatePanel(undefined, () => render(true)); });
+  $mc.off('click.ac-intimate-btn-min').on('click.ac-intimate-btn-min', '#ac-intimate-btn-minimal', () => { openIntimatePanel(undefined, () => render(true)); });
   $ac.off('click.ac-intimate-capsule').on('click.ac-intimate-capsule', '.ub-intimate-capsule', function () {
     const ch = String((this as HTMLElement).getAttribute('data-intimate-char') || '');
-    showIntimateMonitorPopup(ch || undefined, () => render(true));
+    openIntimatePanel(ch || undefined, () => render(true));
   });
   $mc.off('click.ac-intimate-capsule-min').on('click.ac-intimate-capsule-min', '.ub-intimate-capsule', function () {
     const ch = String((this as HTMLElement).getAttribute('data-intimate-char') || '');
-    showIntimateMonitorPopup(ch || undefined, () => render(true));
+    openIntimatePanel(ch || undefined, () => render(true));
   });
 
   // 商店按钮（关闭态早退：按钮本应被 updateFeatureButtonVisibility 隐藏，但历史遗留的
@@ -1507,7 +1513,7 @@ function bindEvents(): void {
   });
 
   // 设置按钮
-  $ac.off('click.ac-settings').on('click.ac-settings', '#ac-settings-btn', () => { showPopupOrToggle('settings', () => showConfigPanel(currentStyle)); });
+  $ac.off('click.ac-settings').on('click.ac-settings', '#ac-settings-btn', () => { showPopupOrToggle('settings', () => { void import('./panels/config-panel').then(m => m.showConfigPanel(currentStyle)); }); });
 
   // 古风/仙侠合并风格：状态栏内配色切换（ancient↔xianxia）
   $ac.off('click.ac-scheme-toggle').on('click.ac-scheme-toggle', '#ac-scheme-toggle', function () {
@@ -1516,15 +1522,15 @@ function bindEvents(): void {
     setConfig('literaryScheme', next);
     notifyConfigChanged();
   });
-  $mc.off('click.ac-settings-min').on('click.ac-settings-min', '#ac-settings-btn-minimal', () => { showPopupOrToggle('settings', () => showConfigPanel('minimal')); });
+  $mc.off('click.ac-settings-min').on('click.ac-settings-min', '#ac-settings-btn-minimal', () => { showPopupOrToggle('settings', () => { void import('./panels/config-panel').then(m => m.showConfigPanel('minimal')); }); });
 
   // 数据库按钮（顶栏设置 ⚙ 旁的 🗄 快捷入口，4 主题 + minimal）
   $ac.off('click.ac-database').on('click.ac-database', '#ac-database-btn', () => { showPopupOrToggle('database', () => showDatabasePopup(currentStyle)); });
   $mc.off('click.ac-database-min').on('click.ac-database-min', '#ac-database-btn-minimal', () => { showPopupOrToggle('database', () => showDatabasePopup('minimal')); });
 
   // 成就簿按钮（系统级统计，数据库 🗄 左侧的 🏅 入口，4 主题 + minimal）
-  $ac.off('click.ac-achievement').on('click.ac-achievement', '#ac-achievement-btn', () => { showPopupOrToggle('achievements', () => showAchievementPopup(currentStyle)); });
-  $mc.off('click.ac-achievement-min').on('click.ac-achievement-min', '#ac-achievement-btn-minimal', () => { showPopupOrToggle('achievements', () => showAchievementPopup('minimal')); });
+  $ac.off('click.ac-achievement').on('click.ac-achievement', '#ac-achievement-btn', () => { showPopupOrToggle('achievements', () => { void import('./renderers/achievement-ui').then(m => m.showAchievementPopup(currentStyle)); }); });
+  $mc.off('click.ac-achievement-min').on('click.ac-achievement-min', '#ac-achievement-btn-minimal', () => { showPopupOrToggle('achievements', () => { void import('./renderers/achievement-ui').then(m => m.showAchievementPopup('minimal')); }); });
   // 衣柜入口与主角穿搭摘要共用同一个窗口；minimal 的摘要也由静态容器委托处理。
   $ac.off('click.ac-wardrobe').on('click.ac-wardrobe', '#ac-wardrobe-btn, #ac-wardrobe-summary', () => {
     showPopupOrToggle('wardrobe', () => { void openWardrobePanel(currentStyle); });
@@ -1636,8 +1642,8 @@ function bindEvents(): void {
     if (removeBtn) { e.stopPropagation(); handlePlayChipRemove((removeBtn as HTMLElement).dataset.playRemove || ''); return; }
     const el = this as HTMLElement;
     if (el.id === 'ac-play-dice-btn') { handlePlayFavoriteRandom(); return; }
-    if (el.id === 'ac-play-add-btn') { showPlaySelectorPopup(currentStyle); return; }
-    showPlaySelectorPopup(currentStyle, el.dataset.playChip || undefined);
+    if (el.id === 'ac-play-add-btn') { void import('./renderers/play-selector-popup').then(m => m.showPlaySelectorPopup(currentStyle)); return; }
+    void import('./renderers/play-selector-popup').then(m => m.showPlaySelectorPopup(currentStyle, el.dataset.playChip || undefined));
   });
 
   // 清空玩法（关闭体位条目 + 关闭所有"玩法-"前缀条目）
@@ -1681,11 +1687,11 @@ function bindEvents(): void {
   // ===== 日历弹窗事件 =====
   $ac.off('click.ac-calendar').on('click.ac-calendar', '.title-time, .book-head-time, .bubble-tag.mint, .xx-time, [data-clickable="calendar-time"]', function (e) {
     e.stopPropagation();
-    showCalendarPopup(currentStyle);
+    void import('./renderers/calendar-popup').then(m => m.showCalendarPopup(currentStyle));
   });
   $mc.off('click.ac-calendar-min').on('click.ac-calendar-min', '#sys-time', function (e) {
     e.stopPropagation();
-    showCalendarPopup('minimal');
+    void import('./renderers/calendar-popup').then(m => m.showCalendarPopup('minimal'));
   });
 
   // ===== 萦绕风格事件 =====
@@ -1826,8 +1832,8 @@ function bindEvents(): void {
     if (removeBtn) { e.stopPropagation(); handlePlayChipRemove((removeBtn as HTMLElement).dataset.playRemove || ''); return; }
     const el = this as HTMLElement;
     if (el.id === 'ac-play-dice-btn') { handlePlayFavoriteRandom(); return; }
-    if (el.id === 'ac-play-add-btn') { showPlaySelectorPopup(currentStyle); return; }
-    showPlaySelectorPopup(currentStyle, el.dataset.playChip || undefined);
+    if (el.id === 'ac-play-add-btn') { void import('./renderers/play-selector-popup').then(m => m.showPlaySelectorPopup(currentStyle)); return; }
+    void import('./renderers/play-selector-popup').then(m => m.showPlaySelectorPopup(currentStyle, el.dataset.playChip || undefined));
   });
 
   // 清空玩法 - 萦绕（关闭体位条目 + 关闭所有"玩法-"前缀条目）
@@ -1865,10 +1871,10 @@ function bindEvents(): void {
   // 改为始终委托到稳定容器，是否带 #ac-location-btn / #sys-location 由渲染时 mapEnabled 决定
   // （关闭地图时按钮不带 id，委托自然不命中；showMapPopup 内部亦有 mapEnabled 兜底）。
   $ac.off('click.ac-location').on('click.ac-location', '#ac-location-btn', function () {
-    showMapPopup(currentStyle);
+    void import('./renderers/map-panel').then(m => m.showMapPopup(currentStyle));
   });
   $mc.off('click.ac-location-min').on('click.ac-location-min', '#sys-location', function () {
-    showMapPopup(currentStyle);
+    void import('./renderers/map-panel').then(m => m.showMapPopup(currentStyle));
   });
 
   // 立绘框点击委托（生成/换/浏览/放大）
@@ -2583,7 +2589,7 @@ function showPopupOrToggle(popupId: string, showFn: () => void): void {
 
 // loader 重注入 wrapper 后调用，恢复 overlay 和按钮状态
 function handleReinject(): void {
-  flushIntimatePanelPersist();
+  _flushIntimatePanel?.();
   resetIntimateStoreCache();
   syncAllDynamicExtensionPrompts();
   advanceWardrobeProjectionEpoch();
@@ -2732,6 +2738,7 @@ async function showMapForLocation(loc: string): Promise<{ ok: boolean; reason?: 
   else if (res.kind === 'candidates') nodeId = res.candidates[0]?.nodeId ?? null;
   // res.kind === 'new' / 'empty' → nodeId 保持 null
   if (!nodeId) return { ok: false, reason: '未生成地图' };
+  const { showMapPopup } = await import('./renderers/map-panel');
   showMapPopup(getConfig().style, { skipOpenRefresh: true }); // 打开地图弹窗（跳过打开时当前地点刷新，随后 navigateToNode 定位）
   const nav = await navigateToNode(nodeId);      // 定位 + 渲染 + 派发 ub-map-navigated
   if (nav.navigated) return { ok: true, name: nav.name };
@@ -2759,7 +2766,7 @@ function setupAchievementSystem(): void {
   setOnUnlocks((entries) => {
     const cfg = getConfig();
     if (!cfg.achievementNotifyEnabled) return;
-    onAchievementUnlocks(entries);
+    if (entries.length > 0) void import('./renderers/achievement-ui').then(m => m.onAchievementUnlocks(entries));
   });
   // 全局成就事件派发器：功能模块（gacha/worldbook/scene/popup）经此打点，
   // 避免与 achievement-engine 的模块循环依赖（engine 反向 import gacha 取快照）。
@@ -3533,7 +3540,7 @@ async function doInitRender(): Promise<void> {
     document.addEventListener(UB_EVENT.mapMarkerClick, (e: Event) => {
       const detail = (e as CustomEvent).detail as { name: string; detail?: string } | undefined;
       if (detail && detail.name) {
-        showMapCharPopup(detail.name, currentStyle, () => showMapPopup(currentStyle), detail.detail);
+        showMapCharPopup(detail.name, currentStyle, () => { void import('./renderers/map-panel').then(m => m.showMapPopup(currentStyle)); }, detail.detail);
       }
     });
   }

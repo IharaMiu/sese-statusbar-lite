@@ -1,5 +1,4 @@
 // ===== 衣柜角色档案纯规则 =====
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 01 待修：wardrobe-types 文件尾再导出 wardrobe-actors 的运行时工具（actorCurrentOutfitLabel 等），而本文件要用 wardrobe-types 的类型与默认值 ⇒ 把运行时工具整体搬到依赖更少的一侧即可解
 import {
   emptyOutfitSelection,
   normalizeWardrobeName,

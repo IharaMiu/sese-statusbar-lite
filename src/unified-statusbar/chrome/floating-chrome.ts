@@ -11,12 +11,8 @@ import { getCellByHeader } from '../core/data-manager';
 import { bindFloatingDrag, dragJustEnded, readSavedPos, applyClampedPosition } from './floating-drag';
 import { listCurrentChatAiActivities } from '../core/ai-activity';
 import { syncDarkClass, syncDarkClassMinimal } from '../renderers/html-builder';
-import { showConfigPanel } from '../panels/config-panel';
-import { showMapPopup } from '../renderers/map-panel';
 import { showItemPopup, showMissionPopup, showDatabasePopup } from '../renderers/popup-manager';
 import { showMemoPopup } from '../renderers/popup-manager';
-import { showCalendarPopup } from '../renderers/calendar-popup';
-import { showIntimateMonitorPopup } from '../renderers/intimate-panel';
 import type { StyleType } from '../core/constants';
 
 /** index.ts 注入的局部能力（双向解耦：chrome 不反向依赖入口文件）。 */
@@ -57,7 +53,7 @@ export function createPersistentSettingsBtn(): void {
   btn.onclick = function(e) {
     if (dragJustEnded()) return; // 拖完的残留 click 不算点击
     e.stopPropagation();
-    deps.showPopupOrToggle('settings', () => showConfigPanel(getConfig().style));
+    deps.showPopupOrToggle('settings', () => { void import('../panels/config-panel').then(m => m.showConfigPanel(getConfig().style)); });
   };
   document.body.appendChild(btn);
   // 恢复拖拽存档（经视口钳制——旧 loader 恢复路径无钳制，窗口缩小/缩放变化后齿轮会停在视口外且无恢复出口）
@@ -233,16 +229,16 @@ function _shouldShowCollapseMenuItem(item: { key?: string }): boolean {
 export function refreshCollapseMenuItems(): void {
   _collapseMenuItems = [
     { label: '主界面', icon: ubIcon('home'), action: () => { toggleFixedExpand(); } },
-    { label: '地图', icon: ubIcon('map'), key: 'map', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('map', () => showMapPopup(getConfig().style)); } },
-    { label: '日历', icon: ubIcon('calendar'), key: 'calendar', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('calendar', () => showCalendarPopup(getConfig().style)); } },
+    { label: '地图', icon: ubIcon('map'), key: 'map', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('map', () => { void import('../renderers/map-panel').then(m => m.showMapPopup(getConfig().style)); }); } },
+    { label: '日历', icon: ubIcon('calendar'), key: 'calendar', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('calendar', () => { void import('../renderers/calendar-popup').then(m => m.showCalendarPopup(getConfig().style)); }); } },
     { label: '物品', icon: ubIcon('pack'), action: () => { closeCollapseMenu(); deps.showPopupOrToggle('items', () => showItemPopup(getConfig().style)); } },
     { label: '衣柜', icon: ubIcon('dress'), key: 'wardrobe', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('wardrobe', () => { void deps.openWardrobePanel(getConfig().style); }); } },
     { label: '任务', icon: ubIcon('clipboard'), action: () => { closeCollapseMenu(); deps.showPopupOrToggle('missions', () => showMissionPopup(getConfig().style)); } },
     { label: '备忘录', icon: ubIcon('memo'), action: () => { closeCollapseMenu(); deps.showPopupOrToggle('memo', () => showMemoPopup(getConfig().style)); } },
     { label: '选项栏', icon: ubIcon('sliders'), key: 'optionsbar', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('optionsbar', () => showOptionsBarPopup()); } },
     { label: '数据库', icon: ubIcon('database'), key: 'database', action: () => { closeCollapseMenu(); deps.showPopupOrToggle('database', () => showDatabasePopup(getConfig().style)); } },
-    { label: '生理/开发', icon: ubIcon('heart'), key: 'intimate', action: () => { closeCollapseMenu(); showIntimateMonitorPopup(undefined, () => deps.render()); } },
-    { label: '设置', icon: ubIcon('gear'), action: () => { closeCollapseMenu(); deps.showPopupOrToggle('settings', () => showConfigPanel(getConfig().style)); } },
+    { label: '生理/开发', icon: ubIcon('heart'), key: 'intimate', action: () => { closeCollapseMenu(); void import('../renderers/intimate-panel').then(m => m.showIntimateMonitorPopup(undefined, () => deps.render())); } },
+    { label: '设置', icon: ubIcon('gear'), action: () => { closeCollapseMenu(); deps.showPopupOrToggle('settings', () => { void import('../panels/config-panel').then(m => m.showConfigPanel(getConfig().style)); }); } },
   ];
 
   const menu = document.getElementById('ac-collapse-menu');

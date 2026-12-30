@@ -1,7 +1,7 @@
 import { getCustomApiConfig, validateCustomApiConfig } from '../unified-statusbar/core/api-config';
 import { beginAiActivity } from '../unified-statusbar/core/ai-activity';
 import { getTavernHelper, makeGenerationId, stopGenerationById } from '../unified-statusbar/core/env';
-import { getCleanChatHistory } from '../unified-statusbar/core/map-system';
+import { getCleanChatHistory } from '../unified-statusbar/core/chat-context';
 import { stripWithContextConfig } from '../unified-statusbar/core/context-strip';
 import { getCurrentStoryChatKey } from '../unified-statusbar/core/story-floor-store';
 import { assertVisualScope } from './service';

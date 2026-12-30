@@ -10,12 +10,11 @@ import {
 } from '../core/constants';
 import { ubIcon } from '../core/icons';
 import { buildIntimateCapsuleHtml } from './intimate-capsule';
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 08 待修：同上（主题状态栏 ←→ html-builder 共享零件/装配分派）
 import {
   type CharProfile, buildPortraitBoxHtml, buildPastExpButton,
   buildWardrobeSummary, buildSceneButton, buildProtagonistPortraitBoxHtml,
   charRelationPillHtml,
-} from './html-builder';
+} from './statusbar-parts';
 import { escapeAttr, escapeHtml } from '../core/html-escape';
 import { buildBeyondTabButton, beyondViewActive, beyondAvailable } from './beyond-lens';
 

@@ -1,0 +1,1 @@
+var o=[];function a(e){return typeof e!="function"||o.includes(e)?!1:(o.push(e),!0)}function i(e){let t=o.indexOf(e);return t<0?!1:(o.splice(t,1),!0)}async function c(e){let t=0;for(let n of[...o])try{await Promise.resolve(n(e))}catch{t+=1}return t}export{a,i as b,c};

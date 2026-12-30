@@ -27,7 +27,7 @@ import {
   buildWeatherIconHTML,
   charRelationPillHtml,
   helpTipButton,
-} from './html-builder';
+} from './statusbar-parts';
 import {
   beyondAvailable,
   beyondBatchNames,

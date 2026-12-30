@@ -298,3 +298,118 @@ test('map-system 过滤离场角色并精确匹配地图元素，map-panel 解�
   assert.match(decisionSrc, /const hasAnchor = candidates\.some\(c => c\.reason === 'chain-anchor'\);/);
   assert.match(decisionSrc, /const hasFuzzy = candidates\.some\(c => c\.reason !== 'chain-anchor'\);/);
 });
+
+test('map-organize 提示词支持商圈前缀同地异名与自底向上同名子节点合并，并接入 parse 重试', () => {
+  const organizeSrc = fs.readFileSync(
+    path.join(rootDir, 'src/unified-statusbar/core/map-organize.ts'),
+    'utf8',
+  );
+  assert.doesNotMatch(organizeSrc, /若同层有重名子节点，先不要提出合并/);
+  assert.match(organizeSrc, /五角场合生汇/);
+  assert.match(organizeSrc, /百联ZX创趣场/);
+  assert.match(organizeSrc, /百联ZX造趣场/);
+  assert.match(organizeSrc, /不得当作错别字合并/);
+  assert.match(organizeSrc, /自底向上拆成多步/);
+  assert.match(organizeSrc, /withAiParseRetry/);
+  assert.match(organizeSrc, /AI 返回缺少 changes 数组/);
+});
+
+test('map-organize 自动补全同名子节点合并并支持自底向上执行（合生汇场景）', async () => {
+  const orgMod = await loadTsModule('src/unified-statusbar/core/map-organize.ts');
+  const makeNode = (nodeId, name, parentId, childIds = [], status = 'pending') => ({
+    nodeId, name, parentId, childIds, status, createdAt: 1, updatedAt: 1,
+  });
+  const index = {
+    schema: 'map_tree_index',
+    version: 1,
+    rootNodeIds: ['wjc', 'hsh'],
+    favorites: [],
+    locationAliases: {},
+    nodes: {
+      wjc: makeNode('wjc', '五角场合生汇', null, ['wjc_b1']),
+      wjc_b1: makeNode('wjc_b1', 'B1层商业区', 'wjc', ['wjc_suki']),
+      wjc_suki: makeNode('wjc_suki', '牛New寿喜烧', 'wjc_b1', [], 'generated'),
+      hsh: makeNode('hsh', '合生汇', null, ['hsh_b1']),
+      hsh_b1: makeNode('hsh_b1', 'B1层商业区', 'hsh', ['hsh_south', 'hsh_park'], 'generated'),
+      hsh_south: makeNode('hsh_south', '南侧停车场通道', 'hsh_b1', [], 'generated'),
+      hsh_park: makeNode('hsh_park', '地下停车场', 'hsh_b1', [], 'generated'),
+    },
+  };
+  const catalog = orgMod.buildMapOrganizeCatalog(index, null);
+
+  // 1. AI 仅输出父节点 merge(合生汇, 五角场合生汇) 时，应自动补全同名子节点 merge
+  const normalized = orgMod.normalizeMapOrganizeReply(
+    {
+      summary: '发现两处合生汇',
+      changes: [{ op: 'merge', target: '合生汇', source: '五角场合生汇', reason: '同地异名' }],
+      raw: '{}',
+    },
+    catalog,
+  );
+  assert.equal(normalized.suggestions.length, 2, '应自动补全 B1层商业区 子节点合并');
+  const childSug = normalized.suggestions.find(s => s.target.nodeId === 'hsh_b1' && s.source?.nodeId === 'wjc_b1');
+  const parentSug = normalized.suggestions.find(s => s.target.nodeId === 'hsh' && s.source?.nodeId === 'wjc');
+  assert.ok(childSug, '应包含子节点 merge');
+  assert.ok(parentSug, '应包含父节点 merge');
+
+  // 2. 仅勾选父节点合并时，提示需先勾选同名子节点合并
+  const planOnlyParent = orgMod.planMapOrganize(catalog, normalized, { selected: [parentSug.id] });
+  const parentItem = planOnlyParent.items.find(i => i.suggestion.id === parentSug.id);
+  assert.equal(parentItem.valid, false);
+  assert.match(parentItem.reason || '', /需先勾选同名子节点合并：B1层商业区/);
+
+  // 3. 同时勾选两项时（即便 AI 按先父后子顺序给出），应按自底向上执行并成功合并
+  const planBoth = orgMod.planMapOrganize(catalog, normalized, { selected: [parentSug.id, childSug.id] });
+  assert.equal(planBoth.steps.length, 2);
+  assert.equal(planBoth.steps[0].targetNodeId, 'hsh_b1');
+  assert.equal(planBoth.steps[1].targetNodeId, 'hsh');
+  assert.deepEqual(planBoth.finalIndex.rootNodeIds, ['hsh']);
+  const finalB1Children = planBoth.finalIndex.nodes.hsh_b1.childIds.map(id => planBoth.finalIndex.nodes[id]?.name);
+  assert.ok(finalB1Children.includes('牛New寿喜烧'));
+  assert.ok(finalB1Children.includes('南侧停车场通道'));
+  assert.ok(finalB1Children.includes('地下停车场'));
+});
+
+test('map-organize 在先 move 后 merge 时保留按原始 source.nodeId 选定的合并来源', async () => {
+  const orgMod = await loadTsModule('src/unified-statusbar/core/map-organize.ts');
+  const makeNode = (nodeId, name, parentId, childIds = [], status = 'pending') => ({
+    nodeId, name, parentId, childIds, status, createdAt: 1, updatedAt: 1,
+  });
+  const index = {
+    schema: 'map_tree_index',
+    version: 1,
+    rootNodeIds: ['city', 'dup', 'keep'],
+    favorites: [],
+    locationAliases: {},
+    nodes: {
+      city: makeNode('city', '城区', null, []),
+      dup: makeNode('dup', '旧书店', null, [], 'generated'),
+      keep: makeNode('keep', '书店', null, []),
+    },
+  };
+  const catalog = orgMod.buildMapOrganizeCatalog(index, null);
+  const normalized = orgMod.normalizeMapOrganizeReply(
+    {
+      summary: '整理旧书店',
+      changes: [
+        { op: 'move', target: 'dup', parent: 'city', reason: '移入城区' },
+        { op: 'merge', target: 'keep', source: 'dup', reason: '同地异名' },
+      ],
+      raw: '{}',
+    },
+    catalog,
+  );
+  const moveSug = normalized.suggestions.find(s => s.op === 'move');
+  const mergeSug = normalized.suggestions.find(s => s.op === 'merge');
+  const plan = orgMod.planMapOrganize(catalog, normalized, {
+    selected: [moveSug.id, mergeSug.id],
+    mergeChoices: {
+      [mergeSug.id]: { descriptionSourceId: 'dup', visualSourceId: 'dup' },
+    },
+  });
+  const mergeStep = plan.steps.find(s => s.op === 'merge');
+  assert.ok(mergeStep, 'merge 步骤应存在');
+  assert.notEqual(mergeStep.sourceNodeId, 'dup', 'move 后 sourceNodeId 应已重派生');
+  assert.equal(mergeStep.mergeDescriptionSourceId, mergeStep.sourceNodeId);
+  assert.equal(mergeStep.mergeVisualSourceId, mergeStep.sourceNodeId);
+});

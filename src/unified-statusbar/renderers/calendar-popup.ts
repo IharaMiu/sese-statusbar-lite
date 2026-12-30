@@ -41,7 +41,7 @@ import {
   buildDetailCardHTML,
   buildEventEditModalHTML,
 } from './calendar-themed';
-import { showWorldWindow } from './world-window';
+// world-window lazy-loaded on demand
 import { getBirthdayCalendarAnnotations, type BirthdayDayMark } from '../core/birthday';
 import { countChroniclesForDateCached, createDefaultChronicleReaderSource } from '../core/chronicle-reader';
 import { showChronicleReaderPopup } from './chronicle-reader-popup';
@@ -211,10 +211,10 @@ function bindCalendarOverlayEvents(overlay: HTMLElement): void {
     // 日报按钮（世界演化窗口）
     if (target.closest('#calNewspaperBtn')) {
       const ov = overlay as any;
-      showWorldWindow(ov._calStyle, () => {
+      void import('./world-window').then(m => m.showWorldWindow(ov._calStyle, () => {
         void renderCalendar(overlay, ov._calYear, ov._calMonth, ov._calTodayKey, ov._calSelectedKey, ov._calStyle);
         bindCalendarOverlayEvents(overlay);
-      });
+      }));
       return;
     }
 

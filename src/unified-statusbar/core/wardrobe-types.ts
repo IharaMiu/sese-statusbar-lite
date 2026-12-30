@@ -204,13 +204,3 @@ export function validateWardrobeItemDraft(draft: WardrobeItemDraft): WardrobeVal
   if (!description) return { ok: false, error: '服饰描述不能为空' };
   return { ok: true, value: { name, category: draft.category, description } };
 }
-
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 01 待修：文件尾的兼容性再导出（见 wardrobe-actors 那条）——保留是为了既有 `from './wardrobe-types'` 导入不破，解开需一并改调用点
-export {
-  PROTAGONIST_ACTOR_KEY,
-  actorCurrentOutfitLabel,
-  createEmptyWardrobeActorProfile,
-  isWardrobeActorProfileEmpty,
-  normalizeWardrobeActorName,
-  wardrobeCharacterActorKey,
-} from './wardrobe-actors';

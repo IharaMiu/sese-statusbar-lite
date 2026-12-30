@@ -1,5 +1,5 @@
 import { build, transform } from 'esbuild';
-import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, copyFile, rm } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -11,6 +11,7 @@ const dataDir = path.join(distDir, 'data');
 const themesDir = path.join(distDir, 'themes');
 await mkdir(dataDir, { recursive: true });
 await mkdir(themesDir, { recursive: true });
+await rm(path.join(distDir, 'chunks'), { recursive: true, force: true });
 
 // 1. 导出外置大型静态 JSON 到 dist/data/（从 dist/index.js 剥离以大幅降低首屏加载体积）
 const EXTERNAL_THEMES = ['ancient', 'flirtatious', 'minimal', 'sweet', 'xianxia', 'bridge', 'ios'];
@@ -78,7 +79,7 @@ const externalAssetsPlugin = {
       path: args.path,
       namespace: 'ub-stub-empty-json',
     }));
-    b.onResolve({ filter: /色色灵感数据库模板V4\.\d+\.json$/ }, (args) => ({
+    b.onResolve({ filter: /色色灵感数据库模板V\d+\.\d+\.json$/ }, (args) => ({
       path: args.path,
       namespace: 'ub-stub-empty-json',
     }));
@@ -103,10 +104,54 @@ const externalAssetsPlugin = {
   },
 };
 
+// 4. esbuild 插件：压缩 styles/*.ts 中不含插值的静态 CSS 模板字面量（去掉大量注释与空白）
+const externalThemeSet = new Set(EXTERNAL_THEMES);
+const minifyInlineCssPlugin = {
+  name: 'ub-minify-inline-css',
+  setup(b) {
+    b.onLoad({ filter: /[/\\]styles[/\\][^/\\]+\.ts$/ }, async (args) => {
+      const base = path.basename(args.path, '.ts');
+      if (externalThemeSet.has(base)) return null;
+      const src = await readFile(args.path, 'utf8');
+      const re = /(export\s+const\s+\w+\s*=\s*)`([^`$]*)`(\s*;)/g;
+      const replacements = [];
+      let m;
+      while ((m = re.exec(src)) !== null) {
+        const rawCss = m[2];
+        if (!rawCss.includes('{') || !rawCss.includes(':')) continue;
+        // 跳过含转义字符的特殊模板串，避免破坏反斜杠语义
+        if (rawCss.includes('\\')) continue;
+        try {
+          const min = await transform(rawCss, { loader: 'css', minify: true });
+          replacements.push({
+            start: m.index,
+            end: m.index + m[0].length,
+            text: `${m[1]}${JSON.stringify(min.code)}${m[3]}`,
+          });
+        } catch {
+          // 非纯 CSS 文本跳过，保持原样
+        }
+      }
+      if (replacements.length === 0) return null;
+      let out = '';
+      let cursor = 0;
+      for (const rep of replacements) {
+        out += src.slice(cursor, rep.start) + rep.text;
+        cursor = rep.end;
+      }
+      out += src.slice(cursor);
+      return { contents: out, loader: 'ts', resolveDir: path.dirname(args.path) };
+    });
+  },
+};
+
 await build({
   absWorkingDir: root,
   entryPoints: [`src/${pkg.sourceModule}/index.ts`],
-  outfile: 'dist/index.js',
+  outdir: 'dist',
+  entryNames: 'index',
+  chunkNames: 'chunks/[name]-[hash]',
+  splitting: true,
   bundle: true,
   format: 'esm',
   platform: 'browser',
@@ -118,7 +163,9 @@ await build({
   define: {
     __UB_EXTERNAL_ASSETS__: 'true',
   },
-  plugins: pkg.sourceModule === 'unified-statusbar' ? [externalAssetsPlugin] : [],
+  plugins: pkg.sourceModule === 'unified-statusbar'
+    ? [externalAssetsPlugin, minifyInlineCssPlugin]
+    : [],
 });
 
 if (pkg.sourceModule === 'unified-statusbar') {

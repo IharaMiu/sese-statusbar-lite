@@ -1,4 +1,3 @@
-// eslint-disable-next-line import-x/no-cycle -- cycle-debt: 07 待修：同上（四元环中的 map-scene-prompts → portrait-prompts：只为借 assembleFinalPrompt）
 import { assembleFinalPrompt } from './portrait-prompts';
 import { parseAiJsonObject } from './ai-parse';
 import type { NaturalPromptLanguage, PortraitComposeMode, PortraitImageGen } from './portrait-config';

@@ -1,0 +1,1 @@
+function a(t,e,o,c={}){let n=c.gap??2,h=c.edge??8,i=Math.max(0,e.bottom-t.bottom-n),p=Math.max(0,t.top-e.top-n),u=o.height<=i||i>=p,m=Math.min(o.height,u?i:p),g=u?t.bottom-e.top+n:Math.max(n,t.top-e.top-m-n),r=t.right-e.left-o.width,b=e.width-o.width-h;return r>b&&(r=b),r<h&&(r=h),{left:r,top:g,maxHeight:m<o.height?m:null}}export{a};

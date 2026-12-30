@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { transform } from 'esbuild';
+import { build } from 'esbuild';
 import jquery from 'jquery';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
@@ -193,12 +193,21 @@ test('real bundle cycles cleanly through all styles including minimal and back w
     wrapper.id = 'ac-statusbar-wrapper';
     wrapper.innerHTML = await readFile(path.join(rootDir, 'dist/statusbar.html'), 'utf8');
     win.document.body.append(wrapper);
-    const bundle = await readFile(path.join(rootDir, 'dist/index.js'), 'utf8');
-    const code = await transform(bundle, { format: 'iife', loader: 'js', target: 'es2022' });
-    win.eval(code.code);
+    const built = await build({
+      absWorkingDir: rootDir,
+      entryPoints: ['dist/index.js'],
+      bundle: true,
+      write: false,
+      format: 'iife',
+      platform: 'browser',
+      target: 'es2022',
+      logLevel: 'silent',
+    });
+    win.eval(built.outputFiles[0].text);
     await new Promise(r => setTimeout(r, 350));
 
     win.document.getElementById('ac-persistent-settings').click();
+    await new Promise(r => setTimeout(r, 80));
     const sel = win.document.getElementById('styleSelector');
     assert.ok(sel, 'styleSelector should exist');
 

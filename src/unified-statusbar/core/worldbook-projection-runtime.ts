@@ -25,7 +25,6 @@ import { createWorldbookProjectionRegistry, isValidExternalProjection, type Regi
 import { reclaimLegacyWorldbookEntries } from './legacy-worldbook-entries';
 import { setWorldbookProjectionDispatcher, type WorldbookProjectionReason } from './worldbook-projection-events';
 import { isRefillMode } from './refill-mode';
-import { reconcileCurrentVisualEntries } from '../../visual/projection';
 
 let registry: ReturnType<typeof createWorldbookProjectionRegistry> | null = null;
 /** 上次成功完成全量绿灯世界书投影的 chatKey（用于 GENERATION_AFTER_COMMANDS 发送前阻塞守卫）。 */
@@ -41,12 +40,6 @@ export function initializeWorldbookProjectionRuntime(): void {
   registry = createWorldbookProjectionRegistry({
     coordinator,
     projections: [
-      {
-        id: 'visual-archive',
-        // 禁用人物档案后也要运行撤场；存储未就绪由 reconcile 内部守卫。
-        isEnabled: () => true,
-        reconcile: reconcileCurrentVisualEntries,
-      },
       {
         // O18-A：旧版条目名统一回收（唯一一处）。全量刷新时先于各功能跑，删掉改名前的
         // `瑟瑟灵感状态栏-*` / `__map_node_` / `__char_relation_` / `__skill_current` /

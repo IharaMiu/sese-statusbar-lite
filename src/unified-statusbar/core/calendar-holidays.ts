@@ -2,7 +2,7 @@
 // 支持 4 套内置预设包（现代都市 / 中式古风 / 西幻奇幻 / 玄幻修仙）、AI 一键定制本世界年历与手动增删改。
 // 数据按聊天存储在 story-floor-store（TauriTavern 下自动走 extension.store）。
 
-import { computeDateKeyForOffset, formatDateKey, getDaysInMonth, parseDateKey } from './calendar-core';
+import { computeDateKeyForOffset, formatDateKey, getDaysInMonth, parseDateKey } from './calendar-date-utils';
 import { readStoryFeature, writeStoryFeature } from './story-floor-store';
 
 export type HolidayPresetId = 'none' | 'modern' | 'ancient' | 'fantasy' | 'xianxia' | 'custom';

@@ -9,7 +9,7 @@ import {
 } from './notify-presets';
 import { getCellByHeader, getSheetByName } from './data-manager';
 import { getJailbreakHeadPrompts, getJailbreakTailPrompts } from './jailbreak-config';
-import { getAiReplyContext } from './map-system';
+import { getAiReplyContext } from './chat-context';
 import { withNativeScanWorldbook } from './worldbook-entry';
 import { captureChatScope } from './story-floor-store';
 import { readStoryClockRaw,

@@ -1,5 +1,51 @@
 # CHANGELOG
 
+## 0.4.0 — 2026-12-30
+- 优化：落地「方案 C」构建瘦身——内联 CSS 构建期压缩 + `esbuild` ESM 代码分割（`splitting: true`）+ 重型弹窗/设置面板按需懒加载，`dist/index.js` 入口包从 **`2.88 MB` 降至 `0.51 MB`（`524.3 KB`，降幅 `82%`）**，其余按需模块拆分为 `dist/chunks/`（77 个分块，合计 `2.37 MB`）。
+- 变更细节：
+  - `scripts/build.mjs`：新增 `minifyInlineCssPlugin` 压缩 `styles/*.ts` 静态 CSS 模板字面量；开启 `outdir: 'dist'`、`chunkNames: 'chunks/[name]-[hash]'`、`splitting: true` 并在构建前清理旧 `dist/chunks/`。
+  - 新增 `panels/config-panel-bridge.ts`（拆分 `setConfigChangeCallback` / `notifyConfigChanged` / `resetFloatingBtnToCenter`），使设置面板（`config-panel.ts`）可完全懒加载。
+  - 懒加载 9 组重型模块：`config-panel`、`map-panel`、`map-organize-panel`、`play-selector-popup`、`calendar-popup`、`world-window`、`intimate-panel`、`achievement-ui`、`character-hub-popup`、`investigation-themed`、`interview-themed`。
+  - `scripts/check-release.mjs` 补充 `dist/chunks/*.js` 校验；适配 3 个加载 `dist/index.js` 的 JSDOM 冒烟测试以直接消费分块构建产物。
+- 联动：已同步 `scripts/build.mjs`、`scripts/check-release.mjs`、`panels/config-panel*.ts`、`chrome/floating-chrome.ts`、`index.ts`、`renderers/{map-panel,calendar-popup,character-hub-popup,popup-manager}.ts`、`tests/{bundle-smoke,theme-intimate-and-notify,ui-and-chronicle-fixes}.test.mjs`、版本号 4 处、`README.md` 徽章、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无破坏性变更；浏览器原生 ESM 与 TauriTavern 均直接按需加载 `dist/chunks/*.js`。
+
+## 0.3.9 — 2026-12-30
+- 清理：移除 2 个已精简模块的零引用残留源文件（`core/catalog-migration.ts`、`renderers/markdown-lite.ts`）。
+- 优化：修复 `scripts/build.mjs` 外置模板剥离正则（`V4.\d+` → `V\d+\.\d+`），将误内联的 `色色灵感数据库模板V5.1.json` 正确剥离出 `dist/index.js`（主包体积 `3041.4 KB` → `2949.7 KB` / `2.88 MB`）。
+- 检查：`scripts/check-release.mjs` 补齐 `dist/data/intimate-womb-images.json` 存在性校验；`tests/architecture-layers.test.mjs` 新增「零无用孤岛源文件」生产入口可达性守卫。
+- 联动：已同步 `scripts/build.mjs`、`scripts/check-release.mjs`、`tests/architecture-layers.test.mjs`、版本号 4 处、`README.md` 体积徽章、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无破坏性变更。
+
+## 0.3.8 — 2026-12-30
+- 优化：补强 `core/map-organize.ts` 提示词规则 4 的合并边界——严格限定同地异名仅限区域/商圈前缀省略（包含关系）或明确同义简称；新增禁止将同品牌/同系列但专名、分店名或馆/座/期/方位不同的独立地点（如「百联ZX创趣场」与「百联ZX造趣场」、「东馆」与「西馆」）当作错别字合并，拿不准一律保留。
+- 联动：已同步 `core/map-organize.ts`、`tests/map-optimizations.test.mjs`、版本号 4 处、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无破坏性变更。
+
+## 0.3.7 — 2026-12-30
+- 修复：AI 地图整理在存在同名子节点冲突（如「五角场合生汇 → B1层商业区」与「合生汇 → B1层商业区」）时误判「没有需要执行的变更」的问题。
+  - 更新 `core/map-organize.ts` 提示词规则 4：移除「若同层有重名子节点，先不要提出合并」限制，明确引导识别商圈/行政区前缀导致的同地异名，并按自底向上顺序拆分合并。
+  - `normalizeMapOrganizeReply()` 新增 `collectSameNameChildMergePairs()`，当父级 `merge` 存在同名子节点冲突时自动补全前置子节点合并建议。
+  - `planMapOrganize()` 对同为 `merge` 的步骤改为按节点深度降序（自底向上）排序；未勾选前置子节点合并时明确提示 `需先勾选同名子节点合并：...`；修复先 `move` 后 `merge` 时 `mergeChoices` 仅匹配移动后新 `nodeId` 导致用户单选失效的问题。
+  - `requestMapOrganize()` 接入 `withAiParseRetry`（最多 2 次）并显式校验 `changes` 数组存在，避免 AI 返回缺字段 JSON 时静默误报为空。
+- 测试：在 `tests/map-optimizations.test.mjs` 新增 3 项回归测试（覆盖提示词/重试约束、合生汇双节点自底向上自动合并、`move + merge` 合并来源保留）。
+- 联动：已同步 `core/map-organize.ts`、`tests/map-optimizations.test.mjs`、版本号 4 处、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无破坏性变更。
+
+## 0.3.6 — 2026-12-30
+- 重构：梳理 `src/` 全量模块依赖并完成分层解耦，消除全部 **5 组循环依赖** 与 **3 条逆向跨层依赖**，依赖图收敛为严格单向 DAG。
+- 解耦细节：
+  - 新增 `core/visual-port.ts`（依赖倒置端口，`globalThis[Symbol.for(...)]` 共享槽），解除 `portrait-prompts.ts` → `visual/service.ts` 反向依赖；`worldbook-projection-runtime.ts` 改为由 `visual/lifecycle.ts` 外部注册 `visual-archive` 投影。
+  - `core/investigation.ts` `beautifyInvestigationContent()` 新增可选 `themedRenderer` 回调，由 `renderers/popup-manager.ts` 注入 `renderThemedDossier`，解除 `core/` → `renderers/` 反向依赖。
+  - 新增 `core/calendar-date-utils.ts`（纯日期键算术），并在 `core/calendar-core.ts` 增加 `setCalendarExtensionPromptSyncer()`，打破 `calendar-core` ⇄ `calendar-holidays` ⇄ `extension-prompt-runtime` 三元环。
+  - 移除 `core/wardrobe-types.ts` 末尾对 `wardrobe-actors.ts` 的兼容性再导出，将 `wardrobe-worldbook.ts` 改为直接导入，打破 `wardrobe-types` ⇄ `wardrobe-actors` 二元环。
+  - 新增 `core/chat-context.ts`（下沉 `getRecentStoryContext` / `getAiReplyContext` / `getCleanChatHistory`），更新 8 处调用方并在 `map-system.ts` 转发导出，打破地图/立绘四元环。
+  - 新增 `renderers/statusbar-parts.ts`（拆分共享状态栏零件与弹窗壳工具），4 个主题状态栏改为导入 `statusbar-parts.ts`，`html-builder.ts` 保留 `export *`，打破五元环。
+  - `renderers/item-overview-panel.ts` `showItemOverviewPopup()` 新增 `onReturnToWarehouse` 回调，由 `popup-manager.ts` 注入，打破物品总览 ⇄ 仓库弹窗二元环。
+- 测试：新增 `tests/architecture-layers.test.mjs` 自动化架构守卫测试（零循环依赖 + 严格单向分层边界断言）；同步更新 `tests/visual-host-fixture.mjs`。
+- 联动：已同步 `src/` 相关模块、`tests/`、版本号 4 处、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：无破坏性变更；`map-system.ts`、`calendar-core.ts`、`html-builder.ts` 均保留原有导出转发。
+
 ## 0.3.5 — 2026-12-30
 - 优化：V5.1 模板（`5.1.1`，标准版与分组版）`检定建议表`（`sheet_check_suggestions`）第 3 条改为「亲密试探」、第 4 条改为「推进性行为」，并同步更新 `initNode` / `updateNode` 说明与 SQL 示例。
 - 联动：已同步 `docs/色色灵感数据库模板V5.1*.json`、`tests/shujuku-adapter.test.mjs`、版本号 4 处、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
