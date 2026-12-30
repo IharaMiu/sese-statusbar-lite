@@ -20,27 +20,32 @@ export interface DbSchemaTable {
 
 export const DB_SCHEMA_MAP: Record<string, DbSchemaTable> = {
   '主角信息表': {
-    physical: 'zhujuexinxibiao',
+    physical: 'protagonist_info',
     columns: {
       '瑟瑟能量': 'ero_power',
+      '所在地点': 'location_name',
+      '当前穿搭': 'current_outfit',
+      '本轮监测事件': 'monitor_events',
     },
   },
   '物品表': {
-    physical: 'wupinbiao',
+    physical: 'inventory',
     columns: {
       '物品名称': 'item_name',
       '类型': 'item_type',
       '数量': 'quantity',
+      '情感分量': 'emotional_weight',
+      '品质': 'quality',
       '描述': 'description',
     },
   },
   '主角技能表': {
-    physical: 'zhujuejinengbiao',
+    physical: 'protagonist_skills',
     columns: {
       '技能名称': 'skill_name',
-      '技能类别': 'skill_type',
-      '技能经验值': 'skill_exp',
-      '技能描述': 'skill_desc',
+      '技能类别': 'skill_category',
+      '技能经验值': 'proficiency',
+      '技能描述': 'skill_description',
     },
   },
   '瑟瑟任务表': {
@@ -55,18 +60,19 @@ export const DB_SCHEMA_MAP: Record<string, DbSchemaTable> = {
   '备忘录': {
     physical: 'memo',
     columns: {
-      '备忘标题': 'title',
-      '类型': 'category',
-      '相关角色': 'involved_objects',
-      '详细内容': 'content',
-      '当前状态': 'archive_status',
-      '记录时间': 'record_date',
+      '备忘标题': 'memo_title',
+      '类型': 'memo_type',
+      '相关角色': 'related_character',
+      '详细内容': 'detail_desc',
+      '当前状态': 'current_status',
+      '记录时间': 'record_time',
       '约定时间': 'appointed_time',
+      '重要程度': 'importance',
       '后续结果': 'result_note',
     },
   },
   '纪要表': {
-    physical: 'jiyaobiao',
+    physical: 'chronicle',
     columns: {
       '编码索引': 'code_index',
       '时间跨度': 'time_span',
@@ -83,32 +89,33 @@ export const DB_SCHEMA_MAP: Record<string, DbSchemaTable> = {
     },
   },
   '恋爱对象表': {
-    physical: 'lianaiduixiangbiao',
+    physical: 'romance_targets',
     columns: {
       '姓名': 'name',
       '性别': 'gender',
-      '年龄': 'age',
       '生日': 'birthday',
       '一句话介绍': 'brief_intro',
       '外貌特征': 'appearance',
-      '身份': 'identity_text',
+      '穿着打扮': 'outfit_text',
+      '语言风格和口癖': 'speech_style',
       '对主角态度': 'attitude_to_protagonist',
-      '过往经历': 'past_experience',
-      '最近亲密互动': 'recent_interactions',
+      '所在地点': 'location_name',
+      '在场状态': 'presence_status',
     },
   },
   '重要角色表': {
-    physical: 'zhongyaojuesebiao',
+    physical: 'important_non_romance',
     columns: {
       '姓名': 'name',
       '性别': 'gender',
-      '年龄': 'age',
       '生日': 'birthday',
       '一句话介绍': 'brief_intro',
       '外貌特征': 'appearance',
-      '身份': 'identity_text',
+      '穿着打扮': 'outfit_text',
+      '语言风格和口癖': 'speech_style',
       '对主角态度': 'attitude_to_protagonist',
-      '过往经历': 'past_experience',
+      '所在地点': 'location_name',
+      '在场状态': 'presence_status',
     },
   },
 };

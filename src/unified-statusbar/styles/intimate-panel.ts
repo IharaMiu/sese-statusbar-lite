@@ -632,28 +632,32 @@ export const INTIMATE_PANEL_CSS = `
 }
 .ub-intimate-art-pair {
   position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: flex-end;
   justify-content: center;
+  width: 100%;
   height: 100%;
   max-width: 100%;
 }
 .ub-intimate-belly-img {
   height: 94%;
-  max-width: 100%;
+  max-width: 56%;
   object-fit: contain;
   display: block;
+  position: relative;
+  z-index: 1;
   filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.35));
 }
 .ub-intimate-cutaway-img {
   position: relative;
-  margin-left: -12px;
+  margin-left: -24px;
   margin-bottom: 12px;
   width: 112px;
   max-height: 150px;
   object-fit: contain;
   pointer-events: none;
   flex-shrink: 0;
+  z-index: 2;
   filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.5));
 }
 .ub-intimate-stage-stamp {
@@ -718,24 +722,80 @@ export const INTIMATE_PANEL_CSS = `
   background-size: 500% 200%;
 }
 .ub-intimate-subframe {
-  position: relative;
-  align-self: flex-start;
-  margin-top: 26px;
-  margin-left: 2px;
-  width: 78px;
-  height: 96px;
+  position: absolute;
+  right: 12px;
+  top: 38px;
+  width: 74px;
+  height: 90px;
   object-fit: contain;
   transform: rotate(3deg);
   filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.45));
   pointer-events: none;
   flex-shrink: 0;
-  z-index: 2;
+  z-index: 3;
 }
 @media (max-width: 540px) {
+  .ub-intimate-unified-stage {
+    height: 220px;
+    padding: 0;
+  }
+  .ub-intimate-art-pair {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .ub-intimate-belly-img {
+    position: absolute;
+    left: 4px;
+    bottom: 0;
+    height: 92%;
+    width: auto;
+    max-width: 60%;
+    object-fit: contain;
+    object-position: left bottom;
+    z-index: 1;
+  }
+  .ub-intimate-cutaway-img {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    width: min(36%, 116px);
+    max-height: 68%;
+    margin: 0;
+    object-fit: contain;
+    z-index: 2;
+  }
   .ub-intimate-subframe {
-    width: 58px;
-    height: 74px;
-    margin-top: 24px;
+    position: absolute;
+    right: 8px;
+    top: 34px;
+    width: min(22%, 64px);
+    max-height: 36%;
+    margin: 0;
+    object-fit: contain;
+    z-index: 3;
+    transform: rotate(3deg);
+  }
+  .ub-intimate-tattoo-badge {
+    left: 8px;
+    bottom: 8px;
+    z-index: 4;
+  }
+  .ub-intimate-tattoo-ring {
+    width: 64px;
+    height: 64px;
+  }
+  .ub-intimate-stage-stamp {
+    left: 8px;
+    top: 8px;
+    z-index: 5;
+  }
+  .ub-intimate-stage-sfx {
+    right: 10px;
+    top: 8px;
+    z-index: 5;
+    font-size: 12.5px;
   }
 }
 .ub-intimate-stage-meta {

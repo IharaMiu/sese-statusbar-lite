@@ -492,7 +492,7 @@ export const tavernCSS = SMART_THEME_TOKENS_CSS + /* css */ `
 .ub-tavern-profile-top .portrait-box {
   flex: 0 0 92px;
   width: 92px;
-  height: 112px;
+  height: 116px;
   border-radius: var(--ub-radius-md);
 }
 
@@ -781,19 +781,25 @@ export const tavernCSS = SMART_THEME_TOKENS_CSS + /* css */ `
 }
 
 @media (max-width: 576px) {
-  .ub-tavern-masthead,
+  .ub-tavern-masthead {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+  }
   .ub-tavern-profile-top {
-    flex-direction: column;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
   }
   .ub-tavern-masthead .portrait-box {
     width: 60px;
     height: 60px;
-    flex-basis: 60px;
+    flex: 0 0 60px;
   }
   .ub-tavern-profile-top .portrait-box {
-    width: 100%;
-    height: 160px;
-    flex-basis: 160px;
+    width: 88px;
+    height: 112px;
+    flex: 0 0 88px;
   }
 }
 
@@ -966,10 +972,11 @@ export const tavernCSS = SMART_THEME_TOKENS_CSS + /* css */ `
 .panel-popup-body .detail-content .dc-label{color:var(--ub-text-muted);font-size:10px;margin-bottom:6px;display:block}
 .panel-popup-body .detail-content .dc-text{color:var(--ub-text);font-size:var(--ub-ui-font-12,12px);line-height:1.7}
 .item-detail-actions{display:flex;gap:8px;margin-top:16px;padding-top:12px;border-top:1px solid var(--ub-border)}
-.item-detail-actions .btn-line{flex:1;text-align:center}
-.item-discard-btn{color:var(--ub-danger);border-color:var(--ub-danger)}
+.item-detail-actions .btn-line,.item-use-btn,.item-warehouse-btn,.item-discard-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;padding:7px 14px;border-radius:var(--ub-btn-radius,6px);border:1px solid var(--ub-border);background:var(--ub-surface-subtle);color:var(--ub-text);font-size:12px;font-family:inherit;font-weight:500;cursor:pointer;text-align:center;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.item-use-btn:hover,.item-warehouse-btn:hover{border-color:var(--ub-accent);color:var(--ub-accent)}
+.item-discard-btn{color:var(--ub-danger);border-color:color-mix(in srgb,var(--ub-danger) 48%,transparent);background:color-mix(in srgb,var(--ub-danger) 10%,transparent)}
+.item-discard-btn:hover{border-color:var(--ub-danger);background:color-mix(in srgb,var(--ub-danger) 20%,transparent);color:var(--ub-danger)}
 .item-warehouse-btn{color:var(--ub-text-muted);border-color:var(--ub-border)}
-.item-warehouse-btn:hover{border-color:var(--ub-accent);color:var(--ub-accent)}
 
 /* ===== 帮助提示 / 数据库弹窗令牌桥接 ===== */
 .help-tip-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid var(--ub-border);background:transparent;color:var(--ub-text-muted);font-size:10px;font-weight:bold;cursor:help;flex-shrink:0;line-height:1;transition:all .2s}

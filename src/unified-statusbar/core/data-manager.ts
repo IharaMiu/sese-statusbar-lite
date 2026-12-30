@@ -169,7 +169,7 @@ export function isNsfwPlayActive(): boolean {
   return value === '是' || value === 'true' || value === 'True' || value === 'TRUE';
 }
 
-/** 双源获取可显示的角色名单（优先在场角色表，补充重要角色表「在场」行；若仍空则回退重要角色表全部行；始终排除主角本人）。 */
+/** 双源获取可显示的角色名单（优先在场角色表，补充恋爱对象表/重要角色表「在场」行；若仍空则回退全部行；始终排除主角本人）。 */
 export function listDisplayableCharacterNames(): string[] {
   const protagonistName = String(getCellByHeader('主角信息', 1, '姓名') || '').trim();
   const names: string[] = [];
@@ -187,22 +187,32 @@ export function listDisplayableCharacterNames(): string[] {
       push(getCellByHeader('在场角色表', i, '姓名'));
     }
   }
-  const npcSheet = getSheetByName('重要角色表');
-  if (npcSheet && Array.isArray(npcSheet.content)) {
-    for (let i = 1; i < npcSheet.content.length; i += 1) {
-      const presence = String(getCellByHeader('重要角色表', i, '在场状态') || '').trim();
-      if (presence === '在场') push(getCellByHeader('重要角色表', i, '姓名'));
+  const seenSheets = new Set<unknown>();
+  const profileTables = ['恋爱对象表', '重要角色表'] as const;
+  for (const tbl of profileTables) {
+    const sheet = getSheetByName(tbl);
+    if (!sheet || seenSheets.has(sheet) || !Array.isArray(sheet.content)) continue;
+    seenSheets.add(sheet);
+    for (let i = 1; i < sheet.content.length; i += 1) {
+      const presence = String(getCellByHeader(tbl, i, '在场状态') || '').trim();
+      if (presence === '在场') push(getCellByHeader(tbl, i, '姓名'));
     }
-    if (names.length === 0) {
-      for (let i = 1; i < npcSheet.content.length; i += 1) {
-        push(getCellByHeader('重要角色表', i, '姓名'));
+  }
+  if (names.length === 0) {
+    seenSheets.clear();
+    for (const tbl of profileTables) {
+      const sheet = getSheetByName(tbl);
+      if (!sheet || seenSheets.has(sheet) || !Array.isArray(sheet.content)) continue;
+      seenSheets.add(sheet);
+      for (let i = 1; i < sheet.content.length; i += 1) {
+        push(getCellByHeader(tbl, i, '姓名'));
       }
     }
   }
   return names;
 }
 
-/** 解析当前选中角色（优先在场角色表，为空或未命中时回退重要角色表；排除主角本人）。 */
+/** 解析当前选中角色（优先在场角色表，为空或未命中时回退恋爱对象表/重要角色表；排除主角本人）。 */
 export function resolveActiveCharacter(): string | null {
   const protagonistName = String(getCellByHeader('主角信息', 1, '姓名') || '').trim();
   const isProtagonist = (n: string): boolean => !!protagonistName && n.trim() === protagonistName;
@@ -210,6 +220,7 @@ export function resolveActiveCharacter(): string | null {
   let active = String((window as any)._activeChar || '').trim() || null;
   const activeValid = !!active && !isProtagonist(active) && (
     findRowByColumn('在场角色表', '姓名', active) !== -1
+    || findRowByColumn('恋爱对象表', '姓名', active) !== -1
     || findRowByColumn('重要角色表', '姓名', active) !== -1
   );
 
@@ -349,22 +360,92 @@ function validateSqlIdentifier(identifier: string): string {
  *
  * 返回 null 表示读取失败；[] 才表示查询成功但没有匹配行。
  */
+/** 当 `api.queryTableRows` 不可用、异常或因表名/列名映射不一致误返空数组时，从 `getSheetByName` 内存缓存回退读取。 */
+function querySheetCacheFallback(
+  tableName: string,
+  columns: readonly string[],
+  where?: Record<string, unknown>,
+  orderBy?: { column: string; direction: 'ASC' | 'DESC' },
+  limit?: number,
+  offset = 0,
+): Record<string, unknown>[] {
+  const sheet = getSheetByName(tableName);
+  if (!sheet || !Array.isArray(sheet.content) || sheet.content.length <= 1) return [];
+  const headers = sheet.content[0];
+  const ddl = sheet.sourceData?.ddl;
+
+  const readCell = (row: unknown[], rowIndex: number, col: string): unknown => {
+    if (col === 'row_id') {
+      const idNum = Number(row[0]);
+      return Number.isFinite(idNum) && idNum > 0 ? idNum : rowIndex;
+    }
+    const idx = resolveColumnIndex(headers, col, ddl);
+    return idx >= 0 ? (row[idx] ?? '') : '';
+  };
+
+  const whereEntries = Object.entries(where || {});
+  const matched: Record<string, unknown>[] = [];
+  for (let i = 1; i < sheet.content.length; i += 1) {
+    const rawRow = sheet.content[i];
+    if (!Array.isArray(rawRow)) continue;
+    let ok = true;
+    for (const [wCol, wVal] of whereEntries) {
+      if (String(readCell(rawRow, i, wCol) ?? '') !== String(wVal ?? '')) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
+    const record: Record<string, unknown> = {};
+    for (const col of columns) {
+      record[col] = readCell(rawRow, i, col);
+    }
+    if (orderBy && !(orderBy.column in record)) {
+      record[orderBy.column] = readCell(rawRow, i, orderBy.column);
+    }
+    matched.push(record);
+  }
+
+  if (orderBy) {
+    const dir = orderBy.direction === 'DESC' ? -1 : 1;
+    const sortCol = orderBy.column;
+    matched.sort((a, b) => {
+      if (sortCol === 'row_id') return ((Number(a[sortCol]) || 0) - (Number(b[sortCol]) || 0)) * dir;
+      return String(a[sortCol] ?? '').localeCompare(String(b[sortCol] ?? '')) * dir;
+    });
+  }
+
+  const sliced = limit === undefined
+    ? matched.slice(offset)
+    : matched.slice(offset, offset + limit);
+
+  return sliced.map(row => {
+    const out: Record<string, unknown> = {};
+    for (const col of columns) out[col] = row[col];
+    return out;
+  });
+}
+
+function hasCachedSheetRows(tableName: string): boolean {
+  const sheet = getSheetByName(tableName);
+  return !!sheet && Array.isArray(sheet.content) && sheet.content.length > 1;
+}
+
 export function queryLogicalTableRows(
   query: LogicalTableQuery,
 ): Record<string, unknown>[] | null {
   const tableName = String(query?.tableName || '').trim();
+  let columns: string[] = [];
+  let orderBy: { column: string; direction: 'ASC' | 'DESC' } | undefined;
   try {
-    const api = getAutoCardAPI();
-    if (!api || typeof api.queryTableRows !== 'function') throw new Error('queryTableRows unavailable');
     if (!tableName) throw new Error('逻辑表名不能为空');
     if (!Array.isArray(query.columns) || query.columns.length === 0) {
       throw new Error('查询列不能为空');
     }
 
-    const columns = query.columns.map(column => validateSqlIdentifier(String(column)));
+    columns = query.columns.map(column => validateSqlIdentifier(String(column)));
     for (const column of Object.keys(query.where || {})) validateSqlIdentifier(column);
 
-    let orderBy: { column: string; direction: 'ASC' | 'DESC' } | undefined;
     if (query.orderBy) {
       const direction = String(query.orderBy.direction || 'ASC').toUpperCase();
       if (direction !== 'ASC' && direction !== 'DESC') throw new Error('非法排序方向');
@@ -376,6 +457,11 @@ export function queryLogicalTableRows(
 
     if (query.limit !== undefined) {
       if (!Number.isInteger(query.limit) || query.limit <= 0) throw new Error('非法查询行数');
+    }
+
+    const api = getAutoCardAPI();
+    if (!api || typeof api.queryTableRows !== 'function') {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, query.limit, 0);
     }
 
     const rows: Record<string, unknown>[] = [];
@@ -402,8 +488,14 @@ export function queryLogicalTableRows(
       if (pageRows.length < pageLimit) break;
       offset += pageRows.length;
     }
+    if (rows.length === 0 && hasCachedSheetRows(tableName)) {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, query.limit, 0);
+    }
     return rows;
   } catch (error) {
+    if (tableName && columns.length > 0 && hasCachedSheetRows(tableName)) {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, query.limit, 0);
+    }
     const errorName = error instanceof Error ? error.name : 'UnknownError';
     console.error(`[统一状态栏] 逻辑表查询失败（${tableName || '未知表'}，${errorName}）`);
     return null;
@@ -418,26 +510,38 @@ export function queryLogicalTablePage(
   query: LogicalTablePageQuery,
 ): Record<string, unknown>[] | null {
   const tableName = String(query?.tableName || '').trim();
+  let columns: string[] = [];
+  let orderBy: { column: string; direction: 'ASC' | 'DESC' } | undefined;
+  let offset = 0;
+  let limit = 0;
   try {
-    const api = getAutoCardAPI();
-    if (!api || typeof api.queryTableRows !== 'function') throw new Error('queryTableRows unavailable');
     if (!tableName || !Array.isArray(query.columns) || query.columns.length === 0) throw new Error('invalid query');
-    const columns = query.columns.map(column => validateSqlIdentifier(String(column)));
+    columns = query.columns.map(column => validateSqlIdentifier(String(column)));
     for (const column of Object.keys(query.where || {})) validateSqlIdentifier(column);
     if (!Number.isInteger(query.limit) || (query.limit as number) <= 0 || (query.limit as number) > QUERY_TABLE_ROWS_PAGE_SIZE) throw new Error('invalid limit');
-    const offset = query.offset ?? 0;
+    offset = query.offset ?? 0;
     if (!Number.isInteger(offset) || offset < 0) throw new Error('invalid offset');
-    let orderBy: { column: string; direction: 'ASC' | 'DESC' } | undefined;
     if (query.orderBy) {
       const direction = String(query.orderBy.direction || 'ASC').toUpperCase();
       if (direction !== 'ASC' && direction !== 'DESC') throw new Error('invalid order');
       orderBy = { column: validateSqlIdentifier(query.orderBy.column), direction };
     }
-    const limit = Number(query.limit);
+    limit = Number(query.limit);
+    const api = getAutoCardAPI();
+    if (!api || typeof api.queryTableRows !== 'function') {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, limit, offset);
+    }
     const result = api.queryTableRows({ tableName, columns: [...columns], ...(query.where ? { where: query.where } : {}), ...(orderBy ? { orderBy } : {}), limit, offset });
     if (!Array.isArray(result?.rows) || result.rows.length > limit) throw new Error('invalid result');
-    return normalizeRowKeys(result.rows as Record<string, unknown>[], columns);
+    const pageRows = normalizeRowKeys(result.rows as Record<string, unknown>[], columns);
+    if (pageRows.length === 0 && hasCachedSheetRows(tableName)) {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, limit, offset);
+    }
+    return pageRows;
   } catch (error) {
+    if (tableName && columns.length > 0 && limit > 0 && hasCachedSheetRows(tableName)) {
+      return querySheetCacheFallback(tableName, columns, query.where, orderBy, limit, offset);
+    }
     const errorName = error instanceof Error ? error.name : 'UnknownError';
     console.error(`[统一状态栏] 逻辑分页查询失败（${tableName || '未知表'}，${errorName}）`);
     return null;
@@ -868,20 +972,24 @@ export async function batchInsertRows(
 // 签名未变时 render() 跳过全量重建，数据真变化时签名必变。
 // 注意：配置字段签名由 index.ts 侧补充（避免此处依赖 config-store）。
 
-/** 渲染签名依赖的数据表清单（与 buildHTML 读取范围一致） */
+/** 渲染签名依赖的数据表清单（与 buildHTML 读取范围一致，兼容 V5.1 / V4.3 / V3.3.4） */
 const RENDER_SIGNATURE_TABLES = [
   '全局数据表',
   '主角信息表',
   '在场角色表',
   '恋爱对象表',
+  '重要角色表',
+  '人物关系表',
   'NSFW信息表',
   '即时生理反应表',
   '恋爱日记表',
   '玩法表',
   '检定建议表',
   '物品表',
+  '任务表',
   '瑟瑟任务表',
   '备忘录',
+  '纪要表',
 ];
 
 /** 计算渲染数据签名（仅含表格数据部分）。
@@ -895,12 +1003,15 @@ export function buildTableDataSignature(): string | null {
   const key = `${_sheetsCacheEpoch}|${_sheetsContentRev}`;
   if (_tableSigMemo && _tableSigMemo.key === key) return _tableSigMemo.sig;
   let sig = '';
+  const seenSheets = new Set<SheetContent>();
   for (const tableName of RENDER_SIGNATURE_TABLES) {
-    const sheet = _allSheetsCache[tableName];
+    const sheet = getSheetByName(tableName);
     if (!sheet || !sheet.content) {
       sig += tableName + ':|;';
       continue;
     }
+    if (seenSheets.has(sheet)) continue;
+    seenSheets.add(sheet);
     // content 是 string[][]，直接 join 即可覆盖行数+列值变化
     sig += tableName + ':' + sheet.content.length + '|' + sheet.content.join('\u0001') + ';';
   }

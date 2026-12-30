@@ -355,6 +355,8 @@ const bridgeCoreCSS = /* css */ `
 .diary-item-content{margin-top:5px;color:var(--bridge-muted);font-size:10px;line-height:1.5;overflow-wrap:anywhere}
 .item-detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--bridge-line)}
 .item-detail-actions button{flex:1 1 120px;padding:7px 10px}
+.item-discard-btn{background:var(--bridge-danger-soft);border:1px solid var(--bridge-danger);color:var(--bridge-danger);cursor:pointer;font-family:inherit;transition:background .15s ease,border-color .15s ease}
+.item-discard-btn:hover{background:color-mix(in srgb,var(--bridge-danger) 22%,transparent);border-color:var(--bridge-danger)}
 .mission-objective{margin-top:7px;padding:8px 10px;color:var(--bridge-text);background:var(--bridge-bg);border-left:3px solid var(--bridge-signal);font-size:11px;line-height:1.55}
 .mission-status{display:inline-block;margin-top:7px;padding:3px 7px;border:1px solid var(--bridge-line)}
 .mission-status.completed{color:var(--bridge-signal);border-color:var(--bridge-signal);background:var(--bridge-signal-soft)}

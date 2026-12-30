@@ -365,10 +365,12 @@ export function getCharProfile(charName: string): CharProfile | null {
   }
 
   const charAttitudeRaw = String(getBaseCharacterValueByName(safeName, activeRowIdx, '对主角态度') || '').trim();
-  const fallbackStatus = importantRowIdx !== -1
+  const fallbackTable = loverRowIdx !== -1 ? '恋爱对象表' : '重要角色表';
+  const fallbackRow = loverRowIdx !== -1 ? loverRowIdx : importantRowIdx;
+  const fallbackStatus = fallbackRow !== -1
     ? [
-        String(getCellByHeader('重要角色表', importantRowIdx, '在场状态') || '').trim(),
-        String(getCellByHeader('重要角色表', importantRowIdx, '目前经历') || '').trim(),
+        String(getCellByHeader(fallbackTable, fallbackRow, '在场状态') || '').trim(),
+        String(getCellByHeader(fallbackTable, fallbackRow, '目前经历') || getCellByHeader(fallbackTable, fallbackRow, '一句话介绍') || '').trim(),
       ].filter(Boolean).join(' · ')
     : '';
   const currentOutfit = (activeRowIdx !== -1 ? String(getCellByHeader('在场角色表', activeRowIdx, '当前穿搭') || '').trim() : '')
@@ -914,7 +916,6 @@ function buildFlirtatiousCharPanel(activeChar: string, config: StatusBarConfig):
   html += '<div class="char-name-actions">';
   if (config.investigationEnabled) html += '<button class="investigate-btn ub-lp-hint" id="ac-investigate-btn" data-name="' + escapeAttr(activeChar) + '">大调查</button>';
   if (config.interviewEnabled) html += '<button class="investigate-btn interview-btn" id="ac-interview-btn" data-name="' + escapeAttr(activeChar) + '">采访</button>';
-  html += buildPastExpButton(activeChar, '过往经历');
   html += '<button class="icon-btn" id="ac-diary-btn">日记</button>';
   html += '</div>';  html += '</div>';
   html += buildIntimateCapsuleHtml(activeChar);
@@ -1065,7 +1066,6 @@ function buildMinimalCharCard(name: string, config: StatusBarConfig): string {
   if (relation) html += charRelationPillHtml(name, relation);
   if (config.investigationEnabled) html += '<button class="investigate-btn ub-lp-hint" id="ac-investigate-btn" data-name="' + escapeAttr(name) + '">大调查</button>';
   if (config.interviewEnabled) html += '<button class="investigate-btn interview-btn" id="ac-interview-btn" data-name="' + escapeAttr(name) + '">采访</button>';
-  html += buildPastExpButton(name, 'PAST');
   html += '</div>';
   html += '</div>';
   html += '<div class="note-content">' + escapeHtml(innerThought) + '</div>';
@@ -1223,7 +1223,6 @@ function buildSweetCharPanel(activeChar: string, config: StatusBarConfig): strin
   html += '<div class="char-name-actions">';
   if (config.investigationEnabled) html += '<button class="investigate-btn ub-lp-hint" id="ac-investigate-btn" data-name="' + escapeAttr(activeChar) + '">🔍 大调查</button>';
   if (config.interviewEnabled) html += '<button class="investigate-btn interview-btn" id="ac-interview-btn" data-name="' + escapeAttr(activeChar) + '">💌 采访</button>';
-  html += buildPastExpButton(activeChar, '💌 过往经历');
   html += '<button class="icon-btn" id="ac-diary-btn">📔 恋爱日记</button>';
   html += '</div></div>';
   html += buildIntimateCapsuleHtml(activeChar);

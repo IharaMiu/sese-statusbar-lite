@@ -77,7 +77,8 @@ test('map system integrates V4.1 location table context and dual-source characte
   assert.match(mapSysSrc, /次要地区/);
   assert.match(mapSysSrc, /主要地区/);
   assert.match(mapSysSrc, /buildCombinedLocationLibraryText/);
-  assert.match(mapSysSrc, /getSheetByName\('重要角色表'\)/);
+  assert.match(mapSysSrc, /for \(const tableName of \['恋爱对象表', '重要角色表'\] as const\)/);
+  assert.match(mapSysSrc, /getSheetByName\(tableName\)/);
   assert.match(mapSysSrc, /normalizeLocationSeparators/);
 });
 
@@ -119,18 +120,16 @@ test('map prompts include multi-genre auto style, safe margin, shared-wall doors
 });
 
 test('location prompts use positive hierarchy guidance without prohibition entries', () => {
-  for (const tplName of ['色色灵感数据库模板V4.3.json', '色色灵感数据库模板V4.3-分组版.json']) {
+  for (const tplName of ['色色灵感数据库模板V5.1.json', '色色灵感数据库模板V5.1-分组版.json']) {
     const tpl = JSON.parse(
       fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
     );
-    const note = String(tpl.sheet_global_state?.sourceData?.note || '');
-    const locSection = note.split('【位置更新规则】')[1]?.split('【聚焦镜头说明】')[0] || '';
-    assert.ok(locSection, '应包含【位置更新规则】');
-    assert.match(locSection, /粒度原则/);
+    const note = String(tpl.sheet_global_data?.sourceData?.note || '');
+    const locSection = note.split('【详细地点命名规则（正向示例）】')[1] || '';
+    assert.ok(locSection, '应包含【详细地点命名规则（正向示例）】');
     assert.match(locSection, /合生汇-B1层商业区-牛New寿喜烧/);
     assert.match(locSection, /复旦大学附属中学-校门口/);
     assert.match(locSection, /望月家-主卧-卫生间/);
-    assert.match(locSection, /写全「父级-子级」/);
     assert.doesNotMatch(locSection, /禁止|严禁|勿用|不要/);
   }
 
@@ -278,6 +277,7 @@ test('map-system 过滤离场角色并精确匹配地图元素，map-panel 解�
     path.join(rootDir, 'src/unified-statusbar/core/map-system.ts'),
     'utf8',
   );
+  assert.match(mapSysSrc, /for \(const tableName of \['恋爱对象表', '重要角色表'\] as const\)/);
   assert.match(mapSysSrc, /if \(presence === '离场'\) continue;/);
   assert.match(mapSysSrc, /const isHere = presence === '在场' \|\| \(!presence && exactLocMatch\);/);
   assert.doesNotMatch(mapSysSrc, /locLower\.includes\(leafLower\)/);

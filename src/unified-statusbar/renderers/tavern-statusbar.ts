@@ -11,7 +11,8 @@ import { findRowByColumn, getCellByHeader, listDisplayableCharacterNames, resolv
 import { getConfig } from '../core/config-store';
 import { ubIcon } from '../core/icons';
 import { clothesNames, emotionConfigModern } from '../core/constants';
-import { readStoryClockRaw } from '../core/calendar-core';
+import { readStoryClockRaw, getTodayDateKey } from '../core/calendar-core';
+import { readCharAgeText } from '../core/birthday';
 import { readSelectedPlays } from '../core/play-state-store';
 import { loadWorldState } from '../core/world-engine/world-store';
 import { itemBadgeHTML, missionBadgeHTML, memoBadgeHTML } from './notification-badge';
@@ -92,6 +93,16 @@ function extractRelationWord(attitudeRaw: string): string {
   return raw.split(/[；;|。\n]/)[0].trim().slice(0, 12);
 }
 
+/** V4.3 合并列 `性别/年龄` 与 V5.1 独立列 `性别` + `生日` 双口径格式化（如 `女/17`）。 */
+function formatGenderAge(tableName: string, rowIndex: number, todayKey: string | null): string {
+  const combined = String(getCellByHeader(tableName, rowIndex, '性别/年龄') || '').trim();
+  if (combined && (combined.includes('/') || /\d/.test(combined))) return combined;
+  const gender = String(getCellByHeader(tableName, rowIndex, '性别') || combined || '').trim();
+  const ageNum = String(readCharAgeText(tableName, rowIndex, todayKey) || '').replace(/岁$/u, '').trim();
+  if (gender && ageNum) return `${gender}/${ageNum}`;
+  return gender || ageNum;
+}
+
 /** 渲染「酒馆原生（SmartTheme）」阅读优先状态栏 HTML。 */
 export function buildTavernStatusbarHTML(): string {
   const config = getConfig();
@@ -103,16 +114,20 @@ export function buildTavernStatusbarHTML(): string {
   const focusShot = getCellByHeader('全局数据表', 1, '聚焦镜头') || '';
 
   // 2. 主角信息
+  const todayKey = getTodayDateKey();
   const pNameRaw = String(getCellByHeader('主角信息', 1, '姓名') || '').trim();
   const pName = pNameRaw || '主角';
-  const pGenderAge = getCellByHeader('主角信息', 1, '性别/年龄') || '';
+  const pGenderAge = formatGenderAge('主角信息', 1, todayKey);
   const pStatus = getCellByHeader('主角信息', 1, '自身状态') || '';
 
   // 3. 在场角色列表（双源读取：优先在场角色表，回退重要角色表；排除主角本人）
   const charNames = listDisplayableCharacterNames();
   const activeChar = resolveActiveCharacter() || charNames[0] || null;
   const activeCharsRow = activeChar ? findRowByColumn('在场角色表', '姓名', activeChar) : -1;
-  const activeNpcRow = activeChar ? findRowByColumn('重要角色表', '姓名', activeChar) : -1;
+  const activeLoveRow = activeChar ? findRowByColumn('恋爱对象表', '姓名', activeChar) : -1;
+  const activeImpRow = activeChar ? findRowByColumn('重要角色表', '姓名', activeChar) : -1;
+  const activeNpcTable = activeLoveRow > 0 ? '恋爱对象表' : '重要角色表';
+  const activeNpcRow = activeLoveRow > 0 ? activeLoveRow : activeImpRow;
 
   let html = '<div class="ub-tavern-root"><div class="ub-tavern-shell">';
 
@@ -183,9 +198,9 @@ export function buildTavernStatusbarHTML(): string {
     const currentStatus = activeCharsRow > 0 ? String(getCellByHeader('在场角色表', activeCharsRow, '当前状态') || '').trim() : '';
     const nextPlan = activeCharsRow > 0 ? String(getCellByHeader('在场角色表', activeCharsRow, '下一步打算') || '').trim() : '';
     const currentOutfit = activeCharsRow > 0 ? String(getCellByHeader('在场角色表', activeCharsRow, '当前穿搭') || '').trim() : '';
-    const npcRole = activeNpcRow > 0 ? String(getCellByHeader('重要角色表', activeNpcRow, '角色定位') || '').trim() : '';
-    const npcAttitude = activeNpcRow > 0 ? String(getCellByHeader('重要角色表', activeNpcRow, '对主角态度') || '').trim() : '';
-    const npcGenderAge = activeNpcRow > 0 ? String(getCellByHeader('重要角色表', activeNpcRow, '性别/年龄') || '').trim() : '';
+    const npcRole = activeNpcRow > 0 ? String(getCellByHeader(activeNpcTable, activeNpcRow, '角色定位') || '').trim() : '';
+    const npcAttitude = activeNpcRow > 0 ? String(getCellByHeader(activeNpcTable, activeNpcRow, '对主角态度') || '').trim() : '';
+    const npcGenderAge = activeNpcRow > 0 ? formatGenderAge(activeNpcTable, activeNpcRow, todayKey) : '';
     const relWord = extractRelationWord(npcAttitude);
 
     // 顶部：立绘头像 + 姓名/操作/情绪/简介/生理胶囊
@@ -201,10 +216,6 @@ export function buildTavernStatusbarHTML(): string {
     }
     if (config.interviewEnabled) {
       html += `<button class="ub-ctx-btn interview-btn" id="ac-interview-btn" type="button" data-name="${escapeAttr(activeChar)}">${ubIcon('mic')} 采访</button>`;
-    }
-    const pastBtn = buildPastExpButton(activeChar, '往事');
-    if (pastBtn) {
-      html += pastBtn.replace('class="investigate-btn"', 'class="ub-ctx-btn investigate-btn"').replace('style="margin-left:4px;"', '');
     }
     html += `<button class="ub-ctx-btn" id="ac-diary-btn" type="button">${ubIcon('journal')} 日记</button>`;
     html += '</div>';
@@ -238,12 +249,12 @@ export function buildTavernStatusbarHTML(): string {
     } else if (activeNpcRow > 0) {
       html += `<div class="ub-tavern-detail-row"><span class="ub-tavern-detail-label">对主角态度</span><span class="ub-tavern-detail-value">${escapeHtml(npcAttitude || '—')}</span></div>`;
       const npcFallbackRows: Array<[string, string | null | undefined]> = [
-        ['在场状态', getCellByHeader('重要角色表', activeNpcRow, '在场状态')],
-        ['所在地点', getCellByHeader('重要角色表', activeNpcRow, '所在地点')],
-        ['职业/境界', getCellByHeader('重要角色表', activeNpcRow, '职业/境界')],
-        ['基础属性', getCellByHeader('重要角色表', activeNpcRow, '基础属性')],
-        ['目前经历', getCellByHeader('重要角色表', activeNpcRow, '目前经历')],
-        ['交互选项', getCellByHeader('重要角色表', activeNpcRow, '交互选项')],
+        ['在场状态', getCellByHeader(activeNpcTable, activeNpcRow, '在场状态')],
+        ['所在地点', getCellByHeader(activeNpcTable, activeNpcRow, '所在地点')],
+        ['职业/境界', getCellByHeader(activeNpcTable, activeNpcRow, '职业/境界')],
+        ['基础属性', getCellByHeader(activeNpcTable, activeNpcRow, '基础属性')],
+        ['目前经历', getCellByHeader(activeNpcTable, activeNpcRow, '目前经历')],
+        ['交互选项', getCellByHeader(activeNpcTable, activeNpcRow, '交互选项')],
       ];
       for (const [k, rawVal] of npcFallbackRows) {
         const v = String(rawVal || '').trim();
@@ -255,7 +266,7 @@ export function buildTavernStatusbarHTML(): string {
     html += '</div>';
 
     // 装束 / 生理状态 双等宽切换标签 + 常驻词条卡片（图一、图二）
-    const npcOutfit = activeNpcRow > 0 ? String(getCellByHeader('重要角色表', activeNpcRow, '当前衣着/装扮') || '').trim() : '';
+    const npcOutfit = activeNpcRow > 0 ? String(getCellByHeader(activeNpcTable, activeNpcRow, '当前衣着/装扮') || '').trim() : '';
 
     const activeTab = (window as any)._activeDetailTab === 'body' ? 'body' : 'clothes';
     html += '<div class="ub-tavern-detail-tabs" role="tablist" aria-label="角色详情">';

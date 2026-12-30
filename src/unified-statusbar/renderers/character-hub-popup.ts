@@ -367,9 +367,7 @@ function relationshipPage(record: CharacterHubRecord, roster: CharacterHubRecord
     past.intro ? `<article class="char-hub-history-background"><span class="char-hub-section-kicker">人物背景</span><p>${escapeHtml(past.intro)}</p></article>` : '',
     lastDay && lastEntry ? `<article class="char-hub-history-latest"><header><span class="char-hub-section-kicker">最近一页</span><time>${escapeHtml(lastDay.dateLabel)}</time></header><p>${escapeHtml(lastEntry)}</p></article>` : '',
   ].filter(Boolean).join('');
-  const history = record.pastExperience
-    ? `<aside class="char-hub-history-door"><div class="char-hub-history-head"><span class="char-hub-section-kicker">人物旧事</span><button class="char-hub-past-btn" data-char-hub-past="${escapeHtmlAttr(record.name)}" type="button">翻阅全部旧事 <span aria-hidden="true">→</span></button></div><div class="char-hub-history-preview">${historyParts}</div></aside>`
-    : empty('暂无可展开的过往经历');
+  const history = `<aside class="char-hub-history-door"><div class="char-hub-history-head"><span class="char-hub-section-kicker">角色日记</span><button class="char-hub-past-btn" data-char-hub-past="${escapeHtmlAttr(record.name)}" type="button">翻阅全部日记 <span aria-hidden="true">→</span></button></div><div class="char-hub-history-preview">${historyParts || empty('点击翻阅该角色的私人日记记录')}</div></aside>`;
   return `<section class="char-hub-page char-hub-relationship" data-char-hub-page="relationship">${relationMap}<div class="char-hub-relationship-grid">${cards2}</div>${history}</section>`;
 }
 

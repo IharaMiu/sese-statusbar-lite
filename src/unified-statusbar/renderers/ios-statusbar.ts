@@ -151,9 +151,6 @@ function buildIOSProfile(config: StatusBarConfig, activeCharacter: string): stri
   if (config.interviewEnabled) {
     html += '<button class="ios-act-btn interview-btn" id="ac-interview-btn" data-name="' + escapeHtml(activeCharacter) + '" type="button">采访档案</button>';
   }
-  html += buildPastExpButton(activeCharacter, '过往记录')
-    .replace('class="investigate-btn"', 'class="ios-act-btn investigate-btn"')
-    .replace('style="margin-left:4px;"', '');
   html += '<button class="ios-act-btn" id="ac-diary-btn" type="button">私人日记</button>';
   html += '</div>';
 

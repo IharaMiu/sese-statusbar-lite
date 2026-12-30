@@ -24,11 +24,11 @@ if (pkg.sourceModule === 'unified-statusbar') {
     path.join(dataDir, 'achievements.json'),
   );
   await copyFile(
-    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V4.3.json'),
+    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V5.1.json'),
     path.join(dataDir, 'db-template-v4.json'),
   );
   await copyFile(
-    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V4.3-分组版.json'),
+    path.join(root, 'src/unified-statusbar/docs/色色灵感数据库模板V5.1-分组版.json'),
     path.join(dataDir, 'db-template-v4-grouped.json'),
   );
   await copyFile(

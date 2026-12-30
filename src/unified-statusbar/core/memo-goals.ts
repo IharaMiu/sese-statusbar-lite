@@ -207,7 +207,8 @@ export function buildMemoRecord(goal: MemoGoalCandidate, recordTime: string): Re
       '备忘标题': goal.title,
       '类型': goal.kind,
       '详细内容': goal.detail,
-      '当前状态': '未开始',
+      '当前状态': '进行中',
+      '重要程度': '普通',
     };
     if (goal.kind === '人物目标' && goal.relatedChar) legacy['相关角色'] = goal.relatedChar;
     if (goal.targetDate) legacy['约定时间'] = goal.targetDate;

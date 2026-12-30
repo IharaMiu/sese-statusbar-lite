@@ -179,9 +179,6 @@ function buildBridgePersonnelGrid(config: StatusBarConfig, activeCharacter: stri
   if (config.interviewEnabled) {
     html += '<button class="bridge-btn interview-btn" id="ac-interview-btn" data-name="' + escapeHtml(activeCharacter) + '" type="button">采访档案</button>';
   }
-  html += buildPastExpButton(activeCharacter, '过往记录')
-    .replace('class="investigate-btn"', 'class="bridge-btn investigate-btn"')
-    .replace('style="margin-left:4px;"', '');
   html += '<button class="bridge-btn" id="ac-diary-btn" type="button">私人日记</button>';
   html += '</div>';
   html += '</div>';

@@ -20,7 +20,7 @@ export const PORTRAIT_BASE_CSS = `
    切勿用 height:100%+aspect-ratio:1 —— 会让立绘框宽高都随 sticky-note 行高无限增长（超大）。 */
 .char-card-top-row .portrait-box{ float:none; margin:0; }
 /* pointer-events:none 让 img 不拦截点击——避免有图时底部操作条/⋮ 菜单按钮被 img 遮挡点不到（点本体放大走 .portrait-box 委托，不依赖 e.target===img）*/
-.portrait-box img{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+.portrait-box img{ width:100%; height:100%; object-fit:cover; object-position:top center; display:block; pointer-events:none; }
 .portrait-box:hover{ transform:scale(1.03); }
 .portrait-actions{
   position:absolute; bottom:0; left:0; right:0;

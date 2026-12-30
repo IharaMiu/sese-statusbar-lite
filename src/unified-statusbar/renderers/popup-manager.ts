@@ -340,7 +340,7 @@ export function showMemoDetail(row: number, style: StyleType): void {
     if (result) html += '<div class="detail-content"><span class="dl">后续结果</span><p class="dc">' + escapeHtml(result) + '</p></div>';
   }
   html += '<div class="item-detail-actions">';
-  html += '<button class="' + (isMinimal ? 'btn-line' : 'item-discard-btn') + '" id="memoDeleteBtn" data-row="' + row + '">' + (style === 'ancient' ? '焚毁' : '删除') + '</button>';
+  html += '<button class="' + (isMinimal ? 'btn-line item-discard-btn' : 'item-discard-btn') + '" id="memoDeleteBtn" data-row="' + row + '">' + (style === 'ancient' ? '焚毁' : '删除') + '</button>';
   html += '</div>';
   html += '</div></div>';
 
@@ -1196,12 +1196,12 @@ export function showWarehouseDetail(uid: number, style: StyleType, groupId?: num
 // ===== 日记弹窗 =====
 
 
-export function showDiaryPopup(charName: string, style: StyleType): void {
+export function showDiaryPopup(charName: string, style: StyleType, onClosed?: () => void): void {
   const overlay = document.getElementById('panelOverlay')!;
   const sheet = getSheetByName('恋爱日记表');
   const isMergedMemo = !sheet || sheet.name === '备忘录表' || sheet.uid === 'sheet_memo';
   const count = sheet ? (sheet.content.length - 1) : 0;
-  const diaries: { row: number; time: string; content: string }[] = [];
+  const diaries: { row: number; time: string; content: string; eventType: string; impact: string; amCode: string }[] = [];
 
   if (count > 0) {
     for (let i = 1; i <= count; i++) {
@@ -1215,6 +1215,9 @@ export function showDiaryPopup(charName: string, style: StyleType): void {
             row: i,
             time: getCellByHeader('备忘录表', i, '记录日期') || '',
             content: getCellByHeader('备忘录表', i, '记录内容') || '',
+            eventType: '',
+            impact: '',
+            amCode: '',
           });
         }
       } else {
@@ -1224,6 +1227,9 @@ export function showDiaryPopup(charName: string, style: StyleType): void {
             row: i,
             time: getCellByHeader('恋爱日记表', i, '发生时间') || '',
             content: getCellByHeader('恋爱日记表', i, '日记内容') || '',
+            eventType: getCellByHeader('恋爱日记表', i, '事件类型') || '',
+            impact: getCellByHeader('恋爱日记表', i, '影响判断') || '',
+            amCode: getCellByHeader('恋爱日记表', i, '关联AM码') || '',
           });
         }
       }
@@ -1240,7 +1246,11 @@ export function showDiaryPopup(charName: string, style: StyleType): void {
     for (let j = diaries.length - 1; j >= 0; j--) {
       const d = diaries[j];
       html += '<div class="diary-list-item" data-row="' + d.row + '">';
-      html += '<div class="diary-item-top"><span class="diary-time">' + escapeHtml(d.time) + '</span></div>';
+      html += '<div class="diary-item-top"><span class="diary-time">' + escapeHtml(d.time) + '</span>';
+      if (d.eventType) html += '<span class="memo-type">' + escapeHtml(d.eventType) + '</span>';
+      if (d.impact) html += '<span class="memo-status">' + escapeHtml(d.impact) + '</span>';
+      if (d.amCode) html += '<span class="memo-time-badge">' + escapeHtml(d.amCode) + '</span>';
+      html += '</div>';
       const plainText = diaryPlainText(d.content);
       html += '<div class="diary-item-content">' + escapeHtml(plainText.length > 60 ? plainText.substring(0, 60) + '...' : plainText) + '</div>';
       html += '</div>';
@@ -1256,17 +1266,17 @@ export function showDiaryPopup(charName: string, style: StyleType): void {
   (overlay as any)._charName = charName;
   recallPopupScroll(overlay, 'diary');
   overlay.onclick = function (e) {
-    if (popupDismissHit(e)) { dismissPopupShell(overlay); return; }
+    if (popupDismissHit(e)) { dismissPopupShell(overlay, onClosed); return; }
     const item = (e.target as HTMLElement).closest('.diary-list-item');
     if (item) {
       const row = parseInt((item as HTMLElement).dataset.row!);
       rememberPopupScroll(overlay, 'diary');
-      showDiaryDetail(row, style);
+      showDiaryDetail(row, style, false, onClosed);
     }
   };
 }
 
-export function showDiaryDetail(row: number, style: StyleType, animate = false): void {
+export function showDiaryDetail(row: number, style: StyleType, animate = false, onClosed?: () => void): void {
   const overlay = document.getElementById('panelOverlay')!;
   const charName = (overlay as any)._charName || '';
 
@@ -1290,7 +1300,7 @@ export function showDiaryDetail(row: number, style: StyleType, animate = false):
       }
     }
   }
-  if (rows.length === 0) { showDiaryPopup(charName, style); return; }
+  if (rows.length === 0) { showDiaryPopup(charName, style, onClosed); return; }
   // 当前行已被删则跳到最早一篇
   const cur = Math.max(rows.indexOf(row), 0);
   const curRow = rows[cur];
@@ -1303,6 +1313,9 @@ export function showDiaryDetail(row: number, style: StyleType, animate = false):
   const time = isMergedMemo
     ? (getCellByHeader('备忘录表', curRow, '记录日期') || '')
     : (getCellByHeader('恋爱日记表', curRow, '发生时间') || '');
+  const eventType = isMergedMemo ? '' : (getCellByHeader('恋爱日记表', curRow, '事件类型') || '');
+  const impact = isMergedMemo ? '' : (getCellByHeader('恋爱日记表', curRow, '影响判断') || '');
+  const amCode = isMergedMemo ? '' : (getCellByHeader('恋爱日记表', curRow, '关联AM码') || '');
   const isMinimal = style === 'minimal';
   const hasNav = rows.length > 1;
 
@@ -1315,19 +1328,22 @@ export function showDiaryDetail(row: number, style: StyleType, animate = false):
   if (hasNav) html += '<button class="diary-nav-btn diary-nav-next" data-dir="1"' + (cur === rows.length - 1 ? ' disabled' : '') + '>▶</button>';
   html += '</div>';
   html += detailRow('时间', time, isMinimal);
+  if (eventType) html += detailRow('事件类型', eventType, isMinimal);
+  if (impact) html += detailRow('影响判断', impact, isMinimal);
+  if (amCode) html += detailRow('关联纪要', amCode, isMinimal);
   html += '<div class="diary-notebook"><div class="diary-notebook-lines"></div><div class="diary-content"><p class="dc">' + sanitizeDiaryHtml(content) + '</p></div></div>';
   if (hasNav) html += '<div class="diary-nav-indicator">第 ' + (cur + 1) + ' 篇 / 共 ' + rows.length + ' 篇</div>';
   html += '</div></div>';
 
   overlay.innerHTML = html;
   overlay.onclick = function (e) {
-    if (popupDismissHit(e)) { dismissPopupShell(overlay); return; }
-    if ((e.target as HTMLElement).id === 'panelBack') { showDiaryPopup(charName, style); return; }
+    if (popupDismissHit(e)) { dismissPopupShell(overlay, onClosed); return; }
+    if ((e.target as HTMLElement).id === 'panelBack') { showDiaryPopup(charName, style, onClosed); return; }
     const nav = (e.target as HTMLElement).closest('.diary-nav-btn');
     if (nav && !(nav as HTMLButtonElement).disabled) {
       const dir = parseInt((nav as HTMLElement).dataset.dir!);
       const next = rows[cur + dir];
-      if (next !== undefined) showDiaryDetail(next, style, true);
+      if (next !== undefined) showDiaryDetail(next, style, true, onClosed);
     }
   };
 }
@@ -2735,7 +2751,7 @@ export function showCharacterInfoPopup(style: StyleType, initialCharacter?: stri
   showCharacterHubPopup({
     style,
     initialCharacter,
-    openPastExperience: (name, onClosed) => showPastExperiencePopup(name, style, onClosed),
+    openPastExperience: (name, onClosed) => showDiaryPopup(name, style, onClosed),
     openInvestigation: (name, btn, onClosed) => showInvestigationPopup(name, style, btn, undefined, undefined, onClosed),
     openInvestigationExtraPrompt: (name, btn, onClosed) => showInvestigationExtraPromptDialog(name, style, btn, onClosed),
     openInterview: (name, btn, onClosed) => hasInterview(name) ? showInterviewContent(name, style, undefined, onClosed) : showInterviewConfigPopup(name, style, btn, onClosed),

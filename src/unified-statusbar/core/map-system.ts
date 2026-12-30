@@ -628,14 +628,17 @@ function gatherCharacters(currentLocation?: string): GatheredChar[] {
   const currentFullPath = currentParsed.fullPath;
   const leafName = currentParsed.segments.slice(-1)[0] || '';
   try {
-    const importantSheet = getSheetByName('重要角色表');
-    if (importantSheet && Array.isArray(importantSheet.content)) {
-      for (let i = 1; i < importantSheet.content.length; i++) {
-        const name = String(getCellByHeader('重要角色表', i, '姓名') || '').trim();
+    const seenSheets = new Set<unknown>();
+    for (const tableName of ['恋爱对象表', '重要角色表'] as const) {
+      const profileSheet = getSheetByName(tableName);
+      if (!profileSheet || seenSheets.has(profileSheet) || !Array.isArray(profileSheet.content)) continue;
+      seenSheets.add(profileSheet);
+      for (let i = 1; i < profileSheet.content.length; i++) {
+        const name = String(getCellByHeader(tableName, i, '姓名') || '').trim();
         if (!name || seen.has(name)) continue;
-        const presence = String(getCellByHeader('重要角色表', i, '在场状态') || '').trim();
+        const presence = String(getCellByHeader(tableName, i, '在场状态') || '').trim();
         if (presence === '离场') continue;
-        const loc = String(getCellByHeader('重要角色表', i, '所在地点') || '').trim();
+        const loc = String(getCellByHeader(tableName, i, '所在地点') || '').trim();
         const locParsed = parseLocationHierarchy(loc);
         const exactLocMatch = !!locParsed.fullPath && (
           (!!currentFullPath && locParsed.fullPath === currentFullPath)
@@ -643,10 +646,10 @@ function gatherCharacters(currentLocation?: string): GatheredChar[] {
         );
         const isHere = presence === '在场' || (!presence && exactLocMatch);
         if (!isHere) continue;
-        const posTag = String(getCellByHeader('重要角色表', i, '角色定位') || '').trim();
-        const status = String(getCellByHeader('重要角色表', i, '当前状态') || '').trim();
+        const posTag = String(getCellByHeader(tableName, i, '角色定位') || '').trim();
+        const status = String(getCellByHeader(tableName, i, '当前状态') || '').trim();
         const detail = [status, posTag].filter(Boolean).join('；');
-        push({ name, role: inferRoleFromTag(posTag), detail: detail || undefined });
+        push({ name, role: tableName === '恋爱对象表' ? 'ally' : inferRoleFromTag(posTag), detail: detail || undefined });
       }
     }
   } catch (e) { /* ignore */ }

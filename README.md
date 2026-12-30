@@ -5,21 +5,21 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-0.2.4-blue" alt="Version">
+  <img src="https://img.shields.io/badge/version-0.3.5-blue" alt="Version">
   <img src="https://img.shields.io/badge/license-GPL--3.0--or--later-green" alt="License">
   <img src="https://img.shields.io/badge/SillyTavern-%3E%3D1.13.0-orange" alt="SillyTavern">
   <img src="https://img.shields.io/badge/TauriTavern-%3E%3D2.4.0-purple" alt="TauriTavern">
   <img src="https://img.shields.io/badge/bundle-2.86%20MB-informational" alt="Bundle Size">
 </p>
 
-集 **V4.1 13 表统一数据库**、**CoC7 `1d100` 检定选项栏**、**零串档动静分离注入**、**8 套视觉主题**、**原生生理/孕程/淫纹/era 开发引擎**、**多世界观日历与交互式地图**、**人物关系网**、**视觉档案与立绘/插图/衣柜** 于一体的原生酒馆扩展。开箱即用，同时兼容原版网页 **SillyTavern** 与桌面/移动端 **TauriTavern**。
+集 **V5.1 15 表统一数据库**、**CoC7 `1d100` 检定选项栏**、**零串档动静分离注入**、**8 套视觉主题**、**原生生理/孕程/淫纹/era 开发引擎**、**多世界观日历与交互式地图**、**人物关系网**、**视觉档案与立绘/插图/衣柜** 于一体的原生酒馆扩展。开箱即用，同时兼容原版网页 **SillyTavern** 与桌面/移动端 **TauriTavern**。
 
 ---
 
 ## ✨ 核心亮点
 
 - **跨对话零串档 · 动静分离注入**：高频常驻状态走 SillyTavern 原生 `setExtensionPrompt` 内存槽，绿灯关键词层走 `chatKey` 追踪 + `GENERATION_AFTER_COMMANDS` 发送前阻塞守卫，杜绝同一张角色卡切对话/新建对话时的上下文串档。
-- **V4.1 13 表统一架构 + CoC7 检定**：完整适配 [`AlbusKen/shujuku`](https://github.com/AlbusKen/shujuku.git) SQL 模式，保留 `{[sql]}` 动态宏与双向表名/列名别名映射；选项栏原生支持 CoC7 `1d100` 三档掷骰模式。
+- **V5.1 15 表统一架构 + CoC7 检定**：以恋爱特化表为基底缝合 `SQL_v4.4` 与 V3.3.4 插件核心列（精简移除冗余 `装扮表` 与 `关系网络表`，保留独立 `恋爱对象表`、`恋爱日记表`、`地图元素表` 等 15 张表），完整适配 [`AlbusKen/shujuku`](https://github.com/AlbusKen/shujuku.git) SQL 模式，保留 `{[sql]}` 动态宏与双向表名/列名别名映射；选项栏原生支持 CoC7 `1d100` 三档掷骰模式。
 - **零额外 API 生理与私密开发引擎（路线 B）**：复用数据库每轮填表结果，零额外 API 调用、零正文尾标、楼层 + 指纹双保险幂等去重；内置 28 天周期、5 日子宫精液池衰减、淫纹加成与五部位双轨开发。
 - **8 套精致前端主题 & 酒馆原生联动**：内置默认 `tavern`（酒馆原生 SmartTheme）Bento 主题及古风、修仙、魅惑、甜恋、极简、舰桥、iOS 共 8 套主题，支持原生通知皮肤与昼夜/跟随酒馆配色。
 - **TauriTavern 原生适配**：自动探测 `extension.store` 实现原子迁移、大对象自动分块与 `tt-blob://` 私有图片存储，原版 SillyTavern 行为 100% 保持不变。

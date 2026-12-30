@@ -225,17 +225,19 @@ export function isEligibleForIntimateMonitor(charName: string, opts?: { isProtag
   const pName = String(getCellByHeader('主角信息', 1, '姓名') || '').trim();
   const isProtag = Boolean(opts?.isProtagonist) || (Boolean(pName) && name === pName);
   if (isProtag) {
-    const g = String(getCellByHeader('主角信息', 1, '性别/年龄') || '');
+    const g = String(getCellByHeader('主角信息', 1, '性别/年龄') || getCellByHeader('主角信息', 1, '性别') || '');
     const sp = String(getCellByHeader('主角信息', 1, '特有属性') || '');
     const ap = String(getCellByHeader('主角信息', 1, '外貌特征') || '');
     return evaluatePregnancyEligibilityFromText(g, `${sp} ${ap}`);
   }
-  const npcRow = findRowByColumn('重要角色表', '姓名', name);
+  const loveRow = findRowByColumn('恋爱对象表', '姓名', name);
+  const npcTable = loveRow > 0 ? '恋爱对象表' : '重要角色表';
+  const npcRow = loveRow > 0 ? loveRow : findRowByColumn('重要角色表', '姓名', name);
   if (npcRow > 0) {
-    const g = String(getCellByHeader('重要角色表', npcRow, '性别/年龄') || '');
-    const sp = String(getCellByHeader('重要角色表', npcRow, '特有属性') || '');
-    const ap = String(getCellByHeader('重要角色表', npcRow, '外貌特征') || '');
-    const role = String(getCellByHeader('重要角色表', npcRow, '角色定位') || '');
+    const g = String(getCellByHeader(npcTable, npcRow, '性别/年龄') || getCellByHeader(npcTable, npcRow, '性别') || '');
+    const sp = String(getCellByHeader(npcTable, npcRow, '特有属性') || '');
+    const ap = String(getCellByHeader(npcTable, npcRow, '外貌特征') || '');
+    const role = String(getCellByHeader(npcTable, npcRow, '角色定位') || '');
     return evaluatePregnancyEligibilityFromText(g, `${sp} ${ap} ${role}`);
   }
   // 仅存在于在场角色表而无重要角色档案时，检查是否已有明确标记
@@ -266,8 +268,14 @@ export function listEligibleIntimateCharacters(): Array<{ name: string; isProtag
       push(getCellByHeader('在场角色表', i, '姓名'), false);
     }
   }
+  const loveSheet = getSheetByName('恋爱对象表');
+  if (loveSheet && Array.isArray(loveSheet.content)) {
+    for (let i = 1; i < loveSheet.content.length; i += 1) {
+      push(getCellByHeader('恋爱对象表', i, '姓名'), false);
+    }
+  }
   const npcSheet = getSheetByName('重要角色表');
-  if (npcSheet && Array.isArray(npcSheet.content)) {
+  if (npcSheet && npcSheet !== loveSheet && Array.isArray(npcSheet.content)) {
     for (let i = 1; i < npcSheet.content.length; i += 1) {
       push(getCellByHeader('重要角色表', i, '姓名'), false);
     }
@@ -285,8 +293,9 @@ export function hydrateInitialProfileFromSheets(
   isProtagonist: boolean,
   day: number,
 ): void {
-  const sheetName = isProtagonist ? '主角信息' : '重要角色表';
-  const row = isProtagonist ? 1 : findRowByColumn('重要角色表', '姓名', charName);
+  const loveRow = isProtagonist ? -1 : findRowByColumn('恋爱对象表', '姓名', charName);
+  const sheetName = isProtagonist ? '主角信息' : (loveRow > 0 ? '恋爱对象表' : '重要角色表');
+  const row = isProtagonist ? 1 : (loveRow > 0 ? loveRow : findRowByColumn('重要角色表', '姓名', charName));
   bundle.phys.gender = 'female';
   if (row <= 0) return;
 

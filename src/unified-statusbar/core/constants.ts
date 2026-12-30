@@ -588,7 +588,7 @@ export const STANDARD_EMOTIONS: string[] = Array.from(
 //   3) 改 core/db-standard-template.ts 的动态 import 路径（webpack 必须字面量）。
 // 其余全部自动跟随：DB_TEMPLATE_VERSION/DB_TEMPLATE_PRESET_NAME 从本常量派生；
 // 打包脚本（build-statusbar.cjs）与测试从 docs/ 实际文件派生；UI 文案读 DB_TEMPLATE_VERSION。
-export const DB_TEMPLATE_FILE = '色色灵感数据库模板V4.3.json';
+export const DB_TEMPLATE_FILE = '色色灵感数据库模板V5.1.json';
 /** 版本号从文件名派生（V<x>），避免与 DB_TEMPLATE_FILE 重复硬编码漂移。 */
 export const DB_TEMPLATE_VERSION = (DB_TEMPLATE_FILE.match(/V[\d.]+(?=\.json$)/) || [''])[0];
 /** 数据库模板修复成功后，把标准模板存为全局预设用的名称（同名则跳过）。跟随 DB_TEMPLATE_FILE 派生。 */

@@ -256,11 +256,6 @@ export function buildLiteraryProfile(theme: LiteraryTheme, profile: CharProfile,
   if (config.interviewEnabled) {
     html += `<button class="ub-ctx-btn interview-btn" id="ac-interview-btn" data-name="${escapeAttr(profile.charName)}" aria-label="${ctx.interview}">${literaryIcon('interview', ctx.interview)}${ctx.interview}</button>`;
   }
-  const pastBtn = buildPastExpButton(profile.charName, ctx.past);
-  if (pastBtn) {
-    // 复用既有 #ac-past-exp-btn / .investigate-btn 钩子，外加 ub-ctx-btn 视觉
-    html += pastBtn.replace('class="investigate-btn"', 'class="ub-ctx-btn investigate-btn"').replace('style="margin-left:4px;"', '');
-  }
   html += `<button class="ub-ctx-btn" id="ac-diary-btn" aria-label="${ctx.diary}">${literaryIcon('diary', ctx.diary)}${ctx.diary}</button>`;
   html += '</div>';
   html += '</div>';
