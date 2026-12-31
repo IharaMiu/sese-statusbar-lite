@@ -27,6 +27,7 @@ export function createEmptyIntimateStore(): IntimateStoreState {
     characters: {},
     males: {},
     processedEvents: {},
+    appliedCalibrations: {},
     recentLogs: [],
   };
 }
@@ -54,6 +55,7 @@ export function loadIntimateStore(): IntimateStoreState {
       characters: raw.characters && typeof raw.characters === 'object' ? raw.characters : {},
       males: raw.males && typeof raw.males === 'object' ? raw.males : {},
       processedEvents: raw.processedEvents && typeof raw.processedEvents === 'object' ? raw.processedEvents : {},
+      appliedCalibrations: raw.appliedCalibrations && typeof raw.appliedCalibrations === 'object' ? raw.appliedCalibrations : {},
       recentLogs: Array.isArray(raw.recentLogs) ? raw.recentLogs.slice(-30) : [],
     };
   } else {

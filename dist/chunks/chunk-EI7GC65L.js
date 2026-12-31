@@ -1,4 +1,0 @@
-import{v as e,w as u}from"./chunk-B4Y4CXWP.js";import{e as s}from"./chunk-S2XPWBVP.js";function w(n){e("AI 生成环境未就绪（无法访问 generateRaw/injectPrompts），请检查酒馆助手/MVU 是否正常加载",`${n} 环境错误`)}function m(n,t,r){let o=t instanceof Error?t.message:String(t??""),i=`${n}生成失败: ${o}
-
-请检查网络/API设置/模型是否可用${r?`
-`+r:""}`;e(i,`${n}生成错误`)}var g=50;function f(n){return String(n??"").replace(/<\/?[^>]+>/g,"").replace(/\s+/g,"").length}function p(n){return n==null?"empty":typeof n!="string"?"format":f(n)<g?"empty":"format"}function c(n){return p(n)==="empty"?`AI 空回：本次回复不足 ${g} 字，可能被中断或拒绝`:"AI 回复格式错误：未按要求产出所需内容"}function $(n,t,r={}){let o=`${c(t)}，${r.suffix||"请重试或换模型"}`,i=r.title||`${n}生成错误`;r.level==="warning"?u(o,i):e(o,i)}function x(n,t,r=!0){r?e(t,`${n}错误`):s()?.error(t,`${n}错误`)}export{w as a,m as b,c,$ as d,x as e};

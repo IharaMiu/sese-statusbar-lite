@@ -92,7 +92,7 @@ test('map renderer spreads overlapping character positions', () => {
 });
 
 test('V5.1 world map exportConfig uses keyword split-by-row and explored index instead of statebar worldbook injection', () => {
-  for (const tplName of ['色色灵感数据库模板V5.1.json', '色色灵感数据库模板V5.1-分组版.json']) {
+  for (const tplName of ['色色灵感数据库模板V5.3.json', '色色灵感数据库模板V5.3-分组版.json']) {
     const tpl = JSON.parse(
       fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
     );
@@ -124,7 +124,7 @@ test('map prompts include multi-genre auto style, safe margin, shared-wall doors
 });
 
 test('location prompts use positive hierarchy guidance without prohibition entries', () => {
-  for (const tplName of ['色色灵感数据库模板V5.1.json', '色色灵感数据库模板V5.1-分组版.json']) {
+  for (const tplName of ['色色灵感数据库模板V5.3.json', '色色灵感数据库模板V5.3-分组版.json']) {
     const tpl = JSON.parse(
       fs.readFileSync(path.join(rootDir, 'src/unified-statusbar/docs', tplName), 'utf8'),
     );

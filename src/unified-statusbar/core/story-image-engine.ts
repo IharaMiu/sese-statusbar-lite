@@ -29,6 +29,7 @@ import { readCharAgeText } from './birthday';
 import { getTodayDateKey } from './calendar-core';
 import { getPortraitCharTags, isUseCharTags, isPortraitFanwork, hasPortraitFanTags, getPortraitFanTags, type PortraitCharTags } from './portrait-system';
 import { PORTRAIT_PROTAGONIST_KEY, readProtagonistOutfitBaseline } from './portrait-protagonist';
+import { buildPortraitIntimateSummary } from './intimate-engine/runtime';
 import {
   buildStoryImageInstruction,
   buildStoryImageCharacterSection,
@@ -138,6 +139,8 @@ function readProtagonistProfile(): StoryImageCharacterProfile | null {
     const baseline = readProtagonistOutfitBaseline();
     if (baseline) profile.outfit = `【当前穿搭（衣柜）】\n${baseline}`;
   }
+  const pIntimate = buildPortraitIntimateSummary(profile.name);
+  if (pIntimate) profile.surfaceAndIntimate = pIntimate;
   return profile;
 }
 
@@ -184,6 +187,17 @@ function readNpcProfile(name: string, table: '恋爱对象表' | '重要角色�
   }
   const tags = !fanwork ? resolvePortraitCharTags(name, false) : null;
   if (tags) { appearance = tags.appearance; body = tags.body || body; }
+  const isLewdNow = (getCellByHeader('全局数据表', 1, '是否色色') || '').trim() === '是';
+  const surfaceParts: string[] = [];
+  if (presenceRow !== -1) {
+    const checkCols = isLewdNow ? ['胸部', '下体', '口穴', '菊穴', '其他部位'] : ['其他部位'];
+    for (const col of checkCols) {
+      const val = (getCellByHeader('在场角色表', presenceRow, col) || '').trim();
+      if (val && val !== '未变化' && val !== '正常' && val !== '无') surfaceParts.push(`${col}：${val}`);
+    }
+  }
+  const intimateSum = buildPortraitIntimateSummary(name);
+  if (intimateSum) surfaceParts.push(intimateSum);
   return {
     name,
     gender: getCellByHeader(table, row, '性别') || '',
@@ -192,6 +206,7 @@ function readNpcProfile(name: string, table: '恋爱对象表' | '重要角色�
     body,
     ...(fanTags ? { fanwork: true, fanTags: { character: fanTags.character, copyright: fanTags.copyright } } : {}),
     outfit,
+    ...(surfaceParts.length ? { surfaceAndIntimate: surfaceParts.join('；') } : {}),
   };
 }
 
@@ -428,6 +443,25 @@ async function runStoryImageGeneration(last: LastAiMessage): Promise<StoryImageR
   _storyAbortRequested = false;
   _storyAbortController = new AbortController();
   let notice: TaskNoticeHandle | null = null;
+  let sceneSection = '';
+  try {
+    const gLoc = (getCellByHeader('全局数据表', 1, '当前详细地点') || '').trim();
+    const gTime = (getCellByHeader('全局数据表', 1, '当前时间') || '').trim();
+    const gWeather = (getCellByHeader('全局数据表', 1, '当前天气') || '').trim();
+    const gShot = (getCellByHeader('全局数据表', 1, '聚焦镜头') || '').trim();
+    const wRow = gLoc ? findRowByColumn('世界地图点', '详细地点', gLoc) : -1;
+    const gEnv = wRow >= 1 ? (getCellByHeader('世界地图点', wRow, '环境描述') || '').trim() : '';
+    const lines = [
+      gLoc ? `- 地点：${gLoc}` : '',
+      gTime ? `- 时间：${gTime}` : '',
+      gWeather ? `- 天气：${gWeather}` : '',
+      gEnv ? `- 环境描述：${gEnv}` : '',
+      gShot ? `- 聚焦镜头：${gShot}` : '',
+    ].filter(Boolean);
+    if (lines.length) {
+      sceneSection = `## 当前场景基线（来自全局数据表与世界地图点，供光影、天气与环境陈设核对；正文明确转场时以正文为准）\n${lines.join('\n')}`;
+    }
+  } catch { /* ignore */ }
   try {
     let instruction = buildStoryImageInstruction({
       storyText,
@@ -435,6 +469,7 @@ async function runStoryImageGeneration(last: LastAiMessage): Promise<StoryImageR
       requirementPrompt: resolveImagePromptTemplate(config.imageGeneration.promptTemplates, 'storyImage', 'requirement', cfg.requirementPrompt || ''),
       structurePrompt: resolveImagePromptTemplate(config.imageGeneration.promptTemplates, 'storyImage', 'structure', ''),
       maxImages: cfg.maxPerRound,
+      sceneSection,
       characterSection,
       hasFanworkCharacter,
     });

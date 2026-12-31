@@ -56,17 +56,18 @@ test('queryLogicalTablePage 与 queryLogicalTableRows 具备 getSheetByName 内�
   assert.match(dm, /hasCachedSheetRows\(tableName\)/);
 });
 
-test('端到端 JSDOM 实测：V5.1 完整数据下性别/年龄推算、纪要缓存回退、日记/备忘/角色中枢/生理面板零报错渲染', async () => {
+test('端到端 JSDOM 实测：V5.2 完整数据下性别/年龄推算、纪要缓存回退、日记/备忘/角色中枢/生理面板零报错渲染', async () => {
   const { transform } = await import('esbuild');
   const { default: jquery } = await import('jquery');
   const { JSDOM } = await import('jsdom');
 
-  const v51 = JSON.parse(await readFile(new URL('src/unified-statusbar/docs/色色灵感数据库模板V5.1.json', root), 'utf8'));
-  v51.sheet_global_data.content.push(['1', '全局状态', '复旦书馨公寓-主卧', '杨浦区', '上海市', '2026-05-01 09:00', '30分钟', '2026-05-01 09:30', '2', '否', '腰腹', '1']);
+  const v51 = JSON.parse(await readFile(new URL('src/unified-statusbar/docs/色色灵感数据库模板V5.3.json', root), 'utf8'));
+  v51.sheet_global_data.content.push(['1', '全局状态', '复旦书馨公寓-主卧', '杨浦区', '上海市', '2026-05-01 09:00', '30分钟', '2026-05-01 09:30', '2', '否', '腰腹', '1', '晴：晨光微风']);
   v51.sheet_world_map.content.push(['1', '复旦书馨公寓-主卧', '杨浦区', '上海市', '室内', '阳光透过薄纱窗帘洒在床头', '核心', '已解锁']);
-  v51.sheet_protagonist.content.push(['1', '伊原', '男', '2008-06-15', '清爽短发', '高中生', '精神恢复', '复旦书馨公寓-主卧', '居家T恤', '力量=55,智力=70,魅力=68', '', '手机', '', '']);
+  v51.sheet_protagonist.content.push(['1', '伊原', '男', '2008-06-15', '清爽短发', '高中生', '精神恢复', '复旦书馨公寓-主卧', '居家T恤', '力量=55,智力=70,魅力=68', '', '手机', '']);
   v51.sheet_romance_targets.content.push(['1', '陆时时', '女', '2009-02-10', '青梅竹马女友', '长直发', '白衬衫百褶裙', '软糯娇气', '关系:情侣；满心依恋', '力量=40,魅力=85', '', '复旦书馨公寓-主卧', '在场', '伊原:情侣', '伊原', '2', '递牛奶']);
-  v51.sheet_chars.content.push(['1', '陆时时', '坐在主卧床头刷手机', '好困……等热牛奶', '刷班群消息', '白衬衫百褶裙', '白衬衫', '百褶裙', '白色蕾丝', '过膝袜', '无', '蝴蝶结', '开心', '未变化', '未变化', '未变化', '未变化', '正常', '']);
+  v51.sheet_chars.content.push(['1', '陆时时', '坐在主卧床头刷手机', '好困……等热牛奶', '刷班群消息', '白衬衫百褶裙', '白衬衫', '百褶裙', '白色蕾丝', '过膝袜', '无', '蝴蝶结', '开心', '未变化', '未变化', '未变化', '未变化', '正常']);
+  v51.sheet_intimate_monitor.content.push(['1', '陆时时', '普通', '排卵期:D14', '无', '无', '防线:低;易羞;易湿', '非处;M1/B1/C1/V1/A0/宫0/精0;爱:恋慕/欲:初尝贪欢;初夜:伊原·夏夜初尝;合意:伊原:接吻/亲密/无套', '0', '', '', '0', '0', '0', '0', '0', '0', '', '', '', '']);
   v51.sheet_inventory.content.push(['1', '热牛奶', '食物', '1', '日常关怀', '普通', '温热的牛奶']);
   v51.sheet_quests.content.push(['1', '梅奔外拍', '主线', '高', '完成拍摄', '30%', '进行中', '陆时时', '合照', '下午外拍']);
   v51.sheet_memo.content.push(['1', '梅奔正片之约', '约定承诺类', '陆时时', '下午外廊拍正片', '未归档', '2026-04-30 21:05', '2026-05-01 18:00', '重要', '']);

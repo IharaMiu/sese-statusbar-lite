@@ -24,7 +24,10 @@ export const fakeModules = {
   'chat-context': `export const getCleanChatHistory=()=>globalThis.__visualFixture.context.chat.map(x=>x.mes).join(String.fromCharCode(10));`,
   'map-system': `export const getCleanChatHistory=()=>globalThis.__visualFixture.context.chat.map(x=>x.mes).join(String.fromCharCode(10));`,
   'context-strip': `export const stripWithContextConfig=x=>x;`,
-  'data-manager': `export const getCellByHeader=(table,row,column)=>globalThis.__visualFixture.cells[column]||'';`,
+  'data-manager': `export const getCellByHeader=(table,row,column)=>globalThis.__visualFixture.cells[column]||'';
+    export const findRowByColumn=()=>-1;`,
+  'runtime': `export const buildPortraitIntimateSummary=()=>'';
+    export const getPortraitIntimateTags=()=>[];`,
   'birthday': `export const readCharAgeText=()=> '25';`,
   'calendar-core': `export const getTodayDateKey=()=> '2026-11-01';`,
 };

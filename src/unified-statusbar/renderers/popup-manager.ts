@@ -886,11 +886,15 @@ async function putInventoryRowsIntoWarehouse(
   for (const rowIndex of rowIndexes) {
     const name = getCellByHeader('物品表', rowIndex, '物品名称') || '';
     if (!name) return { ok: false, message: '部分物品无法读取，请刷新后重试' };
+    const ew = (getCellByHeader('物品表', rowIndex, '情感分量') || '').trim();
+    const quality = (getCellByHeader('物品表', rowIndex, '品质') || '').trim();
     rows.push({
       物品名称: name,
       类型: getCellByHeader('物品表', rowIndex, '类型') || '',
       数量: getCellByHeader('物品表', rowIndex, '数量') || '1',
       描述: getCellByHeader('物品表', rowIndex, '描述') || '',
+      ...(ew ? { 情感分量: ew } : {}),
+      ...(quality ? { 品质: quality } : {}),
     });
   }
   const groups = await getWarehouseGroups();

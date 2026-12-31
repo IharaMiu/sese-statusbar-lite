@@ -44,6 +44,7 @@ import {
 import { stripWithContextConfig } from './context-strip';
 import { resolveMapLocationForRefresh } from './map-location-decision';
 import { removeLocationAlias, addLocationAliasToIndex } from './map-location-identity';
+import { cascadeLocationChangeToDatabase, readDatabaseMapElementsForPath } from './map-db-sync';
 import { getRecentStoryContext, getAiReplyContext, getCleanChatHistory } from './chat-context';
 export { getRecentStoryContext, getAiReplyContext, getCleanChatHistory };
 import { generateMapScene, type MapSceneGenerationResult } from './map-scene-generation';
@@ -978,7 +979,38 @@ export function fillInfoDrawer(
 
   if (summaryEl) summaryEl.textContent = (desc && desc.summary) ? desc.summary : '—';
   if (itemsEl) {
-    itemsEl.textContent = (desc && desc.items && desc.items.length > 0) ? desc.items.join('、') : '—';
+    const dbElems = MapState.lastCanonicalPath ? readDatabaseMapElementsForPath(MapState.lastCanonicalPath) : [];
+    const baseItems = (desc && desc.items && desc.items.length > 0) ? desc.items.join('、') : '';
+    if (dbElems.length > 0) {
+      const chips = dbElems.map(el => {
+        const optsHtml = el.options.map(opt => {
+          const actionText = `在当前场景与「${el.name}」互动：${opt}`;
+          return `<button type="button" class="map-elem-opt-btn" data-map-elem-action="${escapeHtml(actionText)}" style="font-size:10px;padding:1px 6px;margin:2px 4px 0 0;border:1px solid var(--border,rgba(128,128,128,.35));border-radius:4px;background:transparent;color:inherit;cursor:pointer;">${escapeHtml(opt)}</button>`;
+        }).join('');
+        const stateTag = el.status ? ` <span style="opacity:.7;font-size:10px;">[${escapeHtml(el.status)}]</span>` : '';
+        const descLine = el.description ? `<div style="font-size:10px;opacity:.78;">${escapeHtml(el.description)}</div>` : '';
+        return `<div class="map-db-elem-row" style="margin-top:4px;"><strong>${escapeHtml(el.name)}</strong>${stateTag}${descLine}${optsHtml ? `<div>${optsHtml}</div>` : ''}</div>`;
+      }).join('');
+      itemsEl.innerHTML = (baseItems ? `<div>${escapeHtml(baseItems)}</div>` : '') + chips;
+      itemsEl.querySelectorAll<HTMLButtonElement>('[data-map-elem-action]').forEach(btn => {
+        btn.onclick = () => {
+          const txt = btn.getAttribute('data-map-elem-action') || '';
+          if (!txt) return;
+          try {
+            const pDoc = (window.parent as any)?.document || document;
+            const input = pDoc.getElementById('send_textarea') as HTMLTextAreaElement | null;
+            if (input) {
+              input.value = input.value.trim() ? `${input.value.trim()}\n${txt}` : txt;
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+              input.focus();
+            }
+          } catch { /* ignore */ }
+          getToastr()?.info(`已填入行动：${txt}`, '地图元素');
+        };
+      });
+    } else {
+      itemsEl.textContent = baseItems || '—';
+    }
   }
   if (directionsEl) directionsEl.textContent = (desc && desc.directions) ? desc.directions : '—';
   if (exploreSummaryEl) exploreSummaryEl.textContent = exploreSummary ? exploreSummary : '—';
@@ -1763,12 +1795,20 @@ export async function renameMapNode(nodeId: string, newName: string): Promise<bo
   const ok = renameNode(index, nodeId, newName);
   if (!ok) return false;
   const now = Date.now();
+  const dbChanges: Array<{ oldPath: string; newPath: string; mode: 'rename' }> = [];
   for (const id of affectedIds) {
     const oldPath = oldPaths.get(id);
     const newPath = normalizeLocationPath(deriveFullPathFromIndex(index, id));
-    if (oldPath && oldPath !== newPath) index.locationAliases[oldPath] = { targetNodeId: id, createdAt: now };
+    if (oldPath && oldPath !== newPath) {
+      index.locationAliases[oldPath] = { targetNodeId: id, createdAt: now };
+      dbChanges.push({ oldPath, newPath, mode: 'rename' });
+    }
   }
-  return writeTreeIndex(index);
+  const saved = await writeTreeIndex(index);
+  if (saved && dbChanges.length > 0) {
+    try { await cascadeLocationChangeToDatabase(dbChanges); } catch { /* best-effort */ }
+  }
+  return saved;
 }
 
 /** 手动新增子节点（pending 状态），返回新节点 nodeId，失败返回 null */

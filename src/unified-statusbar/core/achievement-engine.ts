@@ -30,6 +30,8 @@ import { computeTierSnapshot } from './achievement-tier';
 import { parseAgeCellNumber } from './birthday';
 import { getWardrobeSnapshot } from './wardrobe-store';
 import { currentSillyChatId } from './env';
+import { peekIntimateStore } from './intimate-engine/store';
+import { ZONE_KEYS } from './intimate-engine/era-dev';
 
 interface AchievementIndexes {
   featureEvents: Map<string, AchievementDef[]>;
@@ -170,7 +172,108 @@ export function toNum(v: string | null): number {
   const n = parseFloat(String(v));
   return Number.isFinite(n) ? n : 0;
 }
+/** 计算指定角色在独立 `私密监测表` / `intimate-engine` 中的综合调教/开发值（0..100）。 */
+export function computeIntimateTrainingScore(charName: string): number {
+  const name = String(charName || '').trim();
+  if (!name) return 0;
+  const bundle = peekIntimateStore().characters[name];
+  if (!bundle) return 0;
+  const zoneSum = ZONE_KEYS.reduce((s, k) => s + (bundle.dev.zones[k]?.level || 0), 0); // 0..25
+  const wombScore = (bundle.dev.wombDev?.level || 0) * 5; // 0..15
+  const addictScore = (bundle.dev.semenAddictLevel || 0) * 3; // 0..15
+  const lustScore = (bundle.dev.lustLevel || 0) * 4; // 0..12
+  const markScore = bundle.phys.markStyle !== 'none' ? (bundle.phys.markLevel || 0) * 2 : 0; // 0..10
+  return Math.max(0, Math.min(100, Math.round(zoneSum * 2.4 + wombScore + addictScore + Math.max(lustScore, markScore))));
+}
+
+/** 虚拟 `NSFW信息表` 行：物理表为空（V5.x 无此表）时自动桥接 `恋爱对象表.性爱次数` + `私密监测表` / `intimate-engine`。 */
+export function readVirtualNsfwRows(): Array<{ name: string; sexCount: number; trainScore: number }> {
+  const loverSheet = getSheetByName('恋爱对象表');
+  const loverSexMap = new Map<string, number>();
+  const names = new Set<string>();
+  if (loverSheet?.content && loverSheet.content.length > 1) {
+    const h = loverSheet.content[0];
+    const nIdx = h.indexOf('姓名');
+    const sIdx = h.indexOf('性爱次数');
+    for (let i = 1; i < loverSheet.content.length; i++) {
+      const nm = String(nIdx >= 0 ? (loverSheet.content[i][nIdx] ?? '') : '').trim();
+      if (!nm || nm === '无') continue;
+      names.add(nm);
+      if (sIdx >= 0) loverSexMap.set(nm, Math.max(loverSexMap.get(nm) || 0, toNum(loverSheet.content[i][sIdx])));
+    }
+  }
+  const monitorSheet = getSheetByName('私密监测表');
+  if (monitorSheet?.content && monitorSheet.content.length > 1) {
+    const nIdx = monitorSheet.content[0].indexOf('姓名');
+    for (let i = 1; i < monitorSheet.content.length; i++) {
+      const nm = String(nIdx >= 0 ? (monitorSheet.content[i][nIdx] ?? '') : '').trim();
+      if (nm && nm !== '无') names.add(nm);
+    }
+  }
+  const store = peekIntimateStore();
+  for (const nm of Object.keys(store.characters || {})) {
+    if (nm && nm !== '无') names.add(nm);
+  }
+  const out: Array<{ name: string; sexCount: number; trainScore: number }> = [];
+  for (const name of names) {
+    const bundle = store.characters[name];
+    const sexCount = Math.max(loverSexMap.get(name) || 0, bundle?.dev?.counts?.sexTurns || 0);
+    const trainScore = computeIntimateTrainingScore(name);
+    out.push({ name, sexCount, trainScore });
+  }
+  return out;
+}
+
+function hasPhysicalNonEmptySheet(table: string): boolean {
+  const sheet = getSheetByName(table);
+  return Boolean(sheet && Array.isArray(sheet.content) && sheet.content.length > 1);
+}
+
+/** 跨表解析角色周岁：优先本表「生日」/指定年龄列；无列（如在场角色表/私密监测表）时按姓名查恋爱对象表/重要角色表/主角信息表。 */
+export function resolveCharacterAgeNumber(
+  table: string,
+  rowIdx: number,
+  ageCol: string,
+  todayKey: string | null,
+): number | null {
+  const sheet = getSheetByName(table);
+  if (!sheet?.content || rowIdx < 1 || rowIdx >= sheet.content.length) return null;
+  const headers = sheet.content[0];
+  const birthdayIdx = headers.indexOf('生日');
+  const aIdx = headers.indexOf(ageCol);
+  if (birthdayIdx !== -1 || aIdx !== -1) {
+    const raw = birthdayIdx !== -1 ? sheet.content[rowIdx][birthdayIdx] : sheet.content[rowIdx][aIdx];
+    const direct = parseAgeCellNumber(String(raw ?? ''), todayKey);
+    if (direct != null) return direct;
+  }
+  const nameIdx = headers.indexOf('姓名');
+  if (nameIdx === -1) return null;
+  const name = String(sheet.content[rowIdx][nameIdx] ?? '').trim();
+  if (!name || name === '无') return null;
+  for (const fallbackTable of ['恋爱对象表', '重要角色表', '主角信息表'] as const) {
+    if (fallbackTable === table) continue;
+    const fSheet = getSheetByName(fallbackTable);
+    if (!fSheet?.content || fSheet.content.length <= 1) continue;
+    const fh = fSheet.content[0];
+    const fnIdx = fh.indexOf('姓名');
+    const fbIdx = fh.indexOf('生日');
+    const faIdx = fh.indexOf('年龄');
+    if (fnIdx === -1 || (fbIdx === -1 && faIdx === -1)) continue;
+    for (let j = 1; j < fSheet.content.length; j++) {
+      if (String(fSheet.content[j][fnIdx] ?? '').trim() !== name) continue;
+      const raw = fbIdx !== -1 ? fSheet.content[j][fbIdx] : fSheet.content[j][faIdx];
+      const parsed = parseAgeCellNumber(String(raw ?? ''), todayKey);
+      if (parsed != null) return parsed;
+    }
+  }
+  return null;
+}
+
 export function rowCount(table: string, filter?: { col: string; equals: string }): number {
+  if (table === 'NSFW信息表' && !hasPhysicalNonEmptySheet(table)) {
+    if (!filter) return readVirtualNsfwRows().length;
+    return 0;
+  }
   const sheet = getSheetByName(table);
   if (!sheet || !sheet.content) return 0;
   if (!filter) return Math.max(0, sheet.content.length - 1);
@@ -212,15 +315,10 @@ export function existsValue(table: string, col: string, value: string): boolean 
 export function ageRangeCount(table: string, col: string, min: number, max: number): number {
   const sheet = getSheetByName(table);
   if (!sheet || !sheet.content) return 0;
-  const headers = sheet.content[0];
-  const idx = headers.indexOf(col);
-  const birthdayIdx = headers.indexOf('生日');
-  if (idx === -1 && birthdayIdx === -1) return 0;
   const todayKey = getTodayDateKey();
   let n = 0;
   for (let i = 1; i < sheet.content.length; i++) {
-    const raw = birthdayIdx !== -1 ? sheet.content[i][birthdayIdx] : sheet.content[i][idx];
-    const a = parseAgeCellNumber(String(raw ?? ''), todayKey);
+    const a = resolveCharacterAgeNumber(table, i, col, todayKey);
     if (a != null && a >= min && a < max) n++;
   }
   return n;
@@ -252,13 +350,9 @@ export function crossTableNumeric(o: {
     }
   } else {
     if (o.ageCol == null || o.min == null || o.max == null) return 0;
-    const aIdx = aHeaders.indexOf(o.ageCol);
-    const birthdayIdx = aHeaders.indexOf('生日');
-    if (aIdx === -1 && birthdayIdx === -1) return 0;
     const todayKey = getTodayDateKey();
     for (let i = 1; i < ageSheet.content.length; i++) {
-      const raw = birthdayIdx !== -1 ? ageSheet.content[i][birthdayIdx] : ageSheet.content[i][aIdx];
-      const a = parseAgeCellNumber(String(raw ?? ''), todayKey);
+      const a = resolveCharacterAgeNumber(o.ageTable, i, o.ageCol, todayKey);
       if (a != null && a >= o.min && a < o.max) {
         const nm = String(ageSheet.content[i][nameIdxInAge] ?? '').trim();
         if (nm && nm !== '无') names.add(nm);
@@ -266,13 +360,29 @@ export function crossTableNumeric(o: {
     }
   }
   if (names.size === 0) return 0;
+  const isSum = o.aggregate === 'sum';
+  if (o.nameTable === 'NSFW信息表' && !hasPhysicalNonEmptySheet(o.nameTable) && (o.numCol === '性爱次数' || o.numCol === '调教值')) {
+    let n = 0;
+    for (const vr of readVirtualNsfwRows()) {
+      if (!names.has(vr.name)) continue;
+      const v = o.numCol === '性爱次数' ? vr.sexCount : vr.trainScore;
+      if (isSum) { n += v; continue; }
+      switch (o.op) {
+        case '>=': if (v >= o.numValue) n++; break;
+        case '>': if (v > o.numValue) n++; break;
+        case '<=': if (v <= o.numValue) n++; break;
+        case '<': if (v < o.numValue) n++; break;
+        default: if (v === o.numValue) n++; break;
+      }
+    }
+    return n;
+  }
   const numSheet = getSheetByName(o.nameTable);
   if (!numSheet || !numSheet.content) return 0;
   const nHeaders = numSheet.content[0];
   const nameIdx = nHeaders.indexOf(o.nameCol);
   const numIdx = nHeaders.indexOf(o.numCol);
   if (nameIdx === -1 || numIdx === -1) return 0;
-  const isSum = o.aggregate === 'sum';
   let n = 0;
   for (let i = 1; i < numSheet.content.length; i++) {
     const nm = String(numSheet.content[i][nameIdx] ?? '').trim();
@@ -308,6 +418,14 @@ export function collectPresentValues(presenceTable: string, presenceNameCol: str
     if (nm && nm !== '无') presentNames.add(nm);
   }
   if (presentNames.size === 0) return out;
+  if (numTable === 'NSFW信息表' && !hasPhysicalNonEmptySheet(numTable) && (numCol === '性爱次数' || numCol === '调教值')) {
+    for (const vr of readVirtualNsfwRows()) {
+      if (!presentNames.has(vr.name)) continue;
+      out[vr.name] = numCol === '性爱次数' ? vr.sexCount : vr.trainScore;
+      presentNames.delete(vr.name);
+    }
+    return out;
+  }
   // 去 numTable 取这些姓名的 numCol 当前值
   const numSheet = getSheetByName(numTable);
   if (!numSheet || !numSheet.content) return out;
@@ -326,6 +444,19 @@ export function collectPresentValues(presenceTable: string, presenceNameCol: str
 
 /** 某表某列任一数据行数值 op value 是否成立。 */
 function anyRowNumeric(table: string, col: string, op: string, value: number): boolean {
+  if (table === 'NSFW信息表' && !hasPhysicalNonEmptySheet(table) && (col === '性爱次数' || col === '调教值')) {
+    for (const vr of readVirtualNsfwRows()) {
+      const v = col === '性爱次数' ? vr.sexCount : vr.trainScore;
+      switch (op) {
+        case '>=': if (v >= value) return true; break;
+        case '>': if (v > value) return true; break;
+        case '<=': if (v <= value) return true; break;
+        case '<': if (v < value) return true; break;
+        default: if (v === value) return true; break;
+      }
+    }
+    return false;
+  }
   const sheet = getSheetByName(table);
   if (!sheet || !sheet.content) return false;
   const headers = sheet.content[0];

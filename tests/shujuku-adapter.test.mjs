@@ -17,23 +17,23 @@ async function loadTs(entry) {
 
 const adapter = await loadTs('src/unified-statusbar/core/shujuku-adapter.ts');
 const coc7 = await loadTs('src/unified-statusbar/core/coc7-dice.ts');
-const v50Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V5.1.json', import.meta.url), 'utf8'));
-const v50GroupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V5.1-分组版.json', import.meta.url), 'utf8'));
+const v50Tpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V5.3.json', import.meta.url), 'utf8'));
+const v50GroupedTpl = JSON.parse(await readFile(new URL('../src/unified-statusbar/docs/色色灵感数据库模板V5.3-分组版.json', import.meta.url), 'utf8'));
 
-test('V5.1 模板精简为 15 张表且 DDL 严格可解析', () => {
-  assert.equal(v50Tpl.mate.templateName, '色色灵感数据库模板V5.1');
-  assert.equal(v50Tpl.mate.templateVersion, '5.1.2');
-  assert.equal(v50GroupedTpl.mate.templateName, '色色灵感数据库模板V5.1（分组版）');
-  assert.equal(v50GroupedTpl.mate.templateVersion, '5.1.2');
+test('V5.3 模板包含 16 张表（含独立私密监测表与当前天气列）且 DDL 严格可解析', () => {
+  assert.equal(v50Tpl.mate.templateName, '色色灵感数据库模板V5.3');
+  assert.equal(v50Tpl.mate.templateVersion, '5.3.0');
+  assert.equal(v50GroupedTpl.mate.templateName, '色色灵感数据库模板V5.3（分组版）');
+  assert.equal(v50GroupedTpl.mate.templateVersion, '5.3.0');
 
   const sheetKeys = Object.keys(v50Tpl).filter(k => k.startsWith('sheet_'));
-  assert.equal(sheetKeys.length, 15);
+  assert.equal(sheetKeys.length, 16);
   assert.equal(v50Tpl.sheet_outfits, undefined, '装扮表应已精简移除');
   assert.equal(v50Tpl.sheet_factions, undefined, '关系网络表应已精简移除');
   for (const required of [
     'sheet_global_data', 'sheet_world_map', 'sheet_map_elements', 'sheet_protagonist',
     'sheet_protagonist_skills', 'sheet_romance_targets', 'sheet_important_non_romance',
-    'sheet_chars', 'sheet_char_relations', 'sheet_inventory',
+    'sheet_chars', 'sheet_intimate_monitor', 'sheet_char_relations', 'sheet_inventory',
     'sheet_quests', 'sheet_memo', 'sheet_romance_diary',
     'sheet_summary', 'sheet_check_suggestions',
   ]) {
@@ -47,8 +47,11 @@ test('V5.1 模板精简为 15 张表且 DDL 严格可解析', () => {
       `${required} DDL 列数(${parsed.columns.length})与表头列数(${v50Tpl[required].content[0].length})不一致`,
     );
   }
-  assert.ok(v50Tpl.sheet_chars.content[0].includes('本轮监测事件'), '在场角色表缺少路线 B 本轮监测事件列');
-  assert.ok(v50Tpl.sheet_protagonist.content[0].includes('本轮监测事件'), '主角信息表缺少本轮监测事件列');
+  assert.equal(v50Tpl.sheet_intimate_monitor.content[0].length, 21, '私密监测表应有 21 列');
+  assert.equal(v50Tpl.sheet_intimate_monitor.exportConfig.enabled, false, '私密监测表必须禁用世界书导出');
+  assert.equal(v50Tpl.sheet_intimate_monitor.exportConfig.injectIntoWorldbook, false, '私密监测表必须显式设置 injectIntoWorldbook: false');
+  assert.ok(!v50Tpl.sheet_chars.content[0].includes('本轮监测事件'), '在场角色表应已移除旧本轮监测事件列');
+  assert.ok(!v50Tpl.sheet_protagonist.content[0].includes('本轮监测事件'), '主角信息表应已移除旧本轮监测事件列');
   assert.ok(v50Tpl.sheet_romance_diary.content[0].includes('关联AM码'), '恋爱日记表缺少关联AM码列');
   assert.ok(v50Tpl.sheet_romance_diary.content[0].includes('事件类型'), '恋爱日记表缺少事件类型列');
   assert.ok(v50Tpl.sheet_romance_diary.content[0].includes('影响判断'), '恋爱日记表缺少影响判断列');
@@ -89,6 +92,7 @@ test('V5.0 分组版模板与设置页表格管理适配校验', async () => {
     'sheet_romance_targets',
     'sheet_important_non_romance',
     'sheet_chars',
+    'sheet_intimate_monitor',
     'sheet_char_relations',
     'sheet_romance_diary',
   ]);
@@ -104,17 +108,17 @@ test('V5.0 分组版模板与设置页表格管理适配校验', async () => {
       g1Count += 1;
     }
   }
-  assert.equal(g2Count, 6);
+  assert.equal(g2Count, 7);
   assert.equal(g1Count, 9);
 
   const tmSrc = await readFile(new URL('../src/unified-statusbar/core/table-manager.ts', import.meta.url), 'utf8');
   for (const key of Object.keys(v50Tpl).filter(k => k.startsWith('sheet_'))) {
     const name = v50Tpl[key].name;
-    assert.ok(tmSrc.includes(`'${name}':`), `table-manager.ts 缺少 V5.1 表名 ${name}`);
+    assert.ok(tmSrc.includes(`'${name}':`), `table-manager.ts 缺少 V5.2 表名 ${name}`);
   }
 
   const panelTablesSrc = await readFile(new URL('../src/unified-statusbar/panels/config-panel-tables.ts', import.meta.url), 'utf8');
-  assert.ok(panelTablesSrc.includes('全部 15 张表'), '设置页表格分组说明应同步为 15 张表');
+  assert.ok(panelTablesSrc.includes('全部 16 张表'), '设置页表格分组说明应同步为 16 张表');
   assert.ok(panelTablesSrc.includes('世界与剧情 9 表归分组 1'), '设置页分组版说明应同步为 9 张世界与剧情表');
 });
 
@@ -232,7 +236,7 @@ test('日历时间解析兼容无周几中文日期、故事纪年、古风中�
   assert.equal(cal.parseCurrentTimeToDateTime('0468-07-01 09:50')?.dateKey, '0468-07-01');
 });
 
-test('V5.1 全部 15 张表填表提示词与 SQL 示例严格适配 shujuku DDL', () => {
+test('V5.2 全部 16 张表填表提示词与 SQL 示例严格适配 shujuku DDL', () => {
   const removedTerms = ['装扮表', 'outfits', '关系网络表', 'relationship_networks', '导演规划表', 'plot_state'];
   for (const key of Object.keys(v50Tpl).filter(k => k.startsWith('sheet_'))) {
     const sheet = v50Tpl[key];

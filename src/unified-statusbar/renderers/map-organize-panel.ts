@@ -41,6 +41,7 @@ import { listMapSceneImages, type MapSceneImageRecord } from '../core/map-scene-
 import { mapMergeService } from '../core/map-merge';
 import { flushStoryStorage, getCurrentStoryChatKey, getStoryWriteBlockReason } from '../core/story-floor-store';
 import { getCurrentDisplayNodeId, isMapGenerating, renameMapNode } from '../core/map-system';
+import { cascadeLocationChangeToDatabase } from '../core/map-db-sync';
 import { syncDarkClass } from './html-builder';
 
 export interface MapOrganizePanelOptions {
@@ -973,6 +974,15 @@ export function showMapOrganizePanel(opts: MapOrganizePanelOptions): void {
             }
             const moved = await moveMapNodeInStorage(targetId, parentId);
             result = moved.ok ? { step, status: 'ok' } : { step, status: 'failed', reason: moved.error || '移动失败' };
+            if (moved.ok && moved.newNodeId) {
+              try {
+                const afterIdx = await readTreeIndex();
+                const newPath = normalizeLocationPath(deriveFullPathFromIndex(afterIdx, moved.newNodeId));
+                if (step.targetPath && newPath && step.targetPath !== newPath) {
+                  await cascadeLocationChangeToDatabase([{ oldPath: step.targetPath, newPath, mode: 'move' }]);
+                }
+              } catch { /* best-effort */ }
+            }
           } else if (step.op === 'merge') {
             const sourceId = resolveNodeByAlias(index, step.sourceNodeId || '', step.sourcePath || '');
             if (!sourceId) throw new Error('被并节点已不存在');
@@ -986,6 +996,11 @@ export function showMapOrganizePanel(opts: MapOrganizePanelOptions): void {
               visualSourceId,
             });
             result = merged.ok ? { step, status: 'ok' } : { step, status: 'failed', reason: merged.error || '合并失败' };
+            if (merged.ok && step.sourcePath && step.targetPath && step.sourcePath !== step.targetPath) {
+              try {
+                await cascadeLocationChangeToDatabase([{ oldPath: step.sourcePath, newPath: step.targetPath, mode: 'merge' }]);
+              } catch { /* best-effort */ }
+            }
           } else {
             const count = await deleteMapNodeByNodeId(targetId);
             result = count > 0 ? { step, status: 'ok' } : { step, status: 'failed', reason: '删除失败' };

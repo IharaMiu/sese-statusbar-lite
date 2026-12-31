@@ -1,4 +1,5 @@
-import { getCellByHeader } from './data-manager';
+import { findRowByColumn, getCellByHeader } from './data-manager';
+import { buildPortraitIntimateSummary, getPortraitIntimateTags } from './intimate-engine/runtime';
 import { readCharAgeText } from './birthday';
 import { getTodayDateKey } from './calendar-core';
 import { getCleanChatHistory } from './chat-context';
@@ -266,6 +267,27 @@ export function buildPortraitPrompt(args: BuildPortraitPromptArgs): { system: st
     if (charTags) parts.push(`【身体数据】\n${charTags.body}`);
     parts.push(`【身份背景】\n${pIdentity || '无'}`);
     if (effectiveIncludeStatus) parts.push(`【当前状态】\n${pCondition || '未描述'}`);
+    const pIntimateSummary = buildPortraitIntimateSummary(pName || npc);
+    const pIntimateTags = getPortraitIntimateTags(pName || npc);
+    if (pIntimateSummary || pIntimateTags.length) {
+      parts.push(`【体表与私密可见特征】\n${[pIntimateSummary, pIntimateTags.length ? `推荐标签：${pIntimateTags.join(', ')}` : ''].filter(Boolean).join('\n')}`);
+    }
+    if (effectiveIncludeStatus) {
+      const gLoc = (getCellByHeader('全局数据表', 1, '当前详细地点') || '').trim();
+      const gTime = (getCellByHeader('全局数据表', 1, '当前时间') || '').trim();
+      const gWeather = (getCellByHeader('全局数据表', 1, '当前天气') || '').trim();
+      const gShot = (getCellByHeader('全局数据表', 1, '聚焦镜头') || '').trim();
+      const wRow = gLoc ? findRowByColumn('世界地图点', '详细地点', gLoc) : -1;
+      const gEnv = wRow >= 1 ? (getCellByHeader('世界地图点', wRow, '环境描述') || '').trim() : '';
+      const sceneLines = [
+        gLoc ? `地点：${gLoc}` : '',
+        gTime ? `时间：${gTime}` : '',
+        gWeather ? `天气：${gWeather}` : '',
+        gEnv ? `环境：${gEnv}` : '',
+        gShot ? `聚焦镜头：${gShot}` : '',
+      ].filter(Boolean);
+      if (sceneLines.length) parts.push(`【场景环境与镜头参考】\n${sceneLines.join('\n')}`);
+    }
     // 主角无情绪列：不注入【情绪】（弹窗已置灰）；「情绪特写」主题由 AI 从近况与上下文推断情绪基调
     if (clothingOverride?.mode !== 'full' && protagonistOutfitBaseline && !visualClothing) {
       parts.push(`【当前穿搭（衣柜）】\n${protagonistOutfitBaseline}`);
@@ -301,6 +323,45 @@ export function buildPortraitPrompt(args: BuildPortraitPromptArgs): { system: st
     parts.push(`【主角信息（第二人，最少出镜/不露脸）】\n姓名：${pName}\n性别：${pGender || '未知'}\n年龄：${pAge || '未知'}\n外貌特征：${pAppearance || '未描述'}\n身份背景：${pIdentity || '无'}`);
   }
   if (effectiveIncludeStatus) parts.push(`【当前状态】\n${status || '未描述'}`);
+  const isLewdNow = (getCellByHeader('全局数据表', 1, '是否色色') || '').trim() === '是' || theme === 'nsfw';
+  if (effectiveIncludeStatus) {
+    const gLoc = (getCellByHeader('全局数据表', 1, '当前详细地点') || '').trim();
+    const gTime = (getCellByHeader('全局数据表', 1, '当前时间') || '').trim();
+    const gWeather = (getCellByHeader('全局数据表', 1, '当前天气') || '').trim();
+    const gShot = (getCellByHeader('全局数据表', 1, '聚焦镜头') || '').trim();
+    const wRow = gLoc ? findRowByColumn('世界地图点', '详细地点', gLoc) : -1;
+    const gEnv = wRow >= 1 ? (getCellByHeader('世界地图点', wRow, '环境描述') || '').trim() : '';
+    const sceneLines = [
+      gLoc ? `地点：${gLoc}` : '',
+      gTime ? `时间：${gTime}` : '',
+      gWeather ? `天气：${gWeather}` : '',
+      gEnv ? `环境：${gEnv}` : '',
+      gShot ? `聚焦镜头：${gShot}` : '',
+    ].filter(Boolean);
+    if (sceneLines.length) parts.push(`【场景环境与镜头参考】\n${sceneLines.join('\n')}`);
+  }
+  {
+    const surfaceParts: string[] = [];
+    if (presenceRow !== -1) {
+      const checkCols = isLewdNow
+        ? ['胸部', '下体', '口穴', '菊穴', '其他部位']
+        : ['其他部位'];
+      for (const col of checkCols) {
+        const val = (getCellByHeader('在场角色表', presenceRow, col) || '').trim();
+        if (val && val !== '未变化' && val !== '正常' && val !== '无') {
+          surfaceParts.push(`${col}：${val}`);
+        }
+      }
+    }
+    const intimateSummary = buildPortraitIntimateSummary(npc);
+    const intimateTags = getPortraitIntimateTags(npc);
+    const lines = [
+      surfaceParts.length ? surfaceParts.join('；') : '',
+      intimateSummary,
+      intimateTags.length ? `推荐标签：${intimateTags.join(', ')}` : '',
+    ].filter(Boolean);
+    if (lines.length) parts.push(`【体表与私密可见特征】\n${lines.join('\n')}`);
+  }
   if (effectiveIncludeEmotion) parts.push(`【情绪】\n${emotion || '未描述'}`);
   if (clothingOverride?.mode !== 'full' && !visualClothing) {
     parts.push(`【当前穿搭】\n${outfit || '未描述'}`);

@@ -144,6 +144,38 @@ function resolvedOutfitItems(
     .filter((item): item is WardrobeItem => !!item);
 }
 
+export interface PresentOutfitColumns {
+  currentOutfit: string;
+  top: string;
+  bottom: string;
+  underwear: string;
+  socks: string;
+  shoes: string;
+  accessory: string;
+}
+
+/** 按 V5.3 在场角色表 7 列结构聚合角色当前穿戴（供手动换装后原子回写数据库，避免分项列残留旧衣被 AI 覆写）。 */
+export function buildActorPresentOutfitColumns(
+  state: WardrobeState,
+  profile: WardrobeActorProfile | undefined,
+): PresentOutfitColumns {
+  const items = resolvedOutfitItems(state, profile);
+  const joinBy = (cats: ReadonlyArray<WardrobeItem['category']>): string => {
+    const names = items.filter(it => cats.includes(it.category)).map(it => it.name.trim()).filter(Boolean);
+    return names.length ? names.join('、') : '无';
+  };
+  const top = joinBy(['上装', '外套', '连体服']);
+  const bottomRaw = joinBy(['下装']);
+  const hasOnePiece = items.some(it => it.category === '连体服');
+  const bottom = bottomRaw !== '无' ? bottomRaw : (hasOnePiece ? '（连体）' : '无');
+  const underwear = joinBy(['文胸', '内裤']);
+  const socks = joinBy(['袜类']);
+  const shoes = joinBy(['鞋靴']);
+  const accessory = joinBy(['头饰', '配饰']);
+  const currentOutfit = buildActorOutfitItems(state, profile) || '无';
+  return { currentOutfit, top, bottom, underwear, socks, shoes, accessory };
+}
+
 export function buildActorOutfitContent(
   state: WardrobeState,
   profile: WardrobeActorProfile,

@@ -1,5 +1,27 @@
 # CHANGELOG
 
+## 0.7.0 — 2026-12-31
+- 深度整合（组合 A + B，模板升级为 **V5.3** `5.3.0`，16 张表）：
+  - **模板 V5.3**：`全局数据表 (global_state)` 新增第 13 列 `当前天气 (weather)`；`检定建议表 (check_suggestions)` 新增 `{[sql]}` 跨表动态查询 `才艺技能表 (protagonist_skills)` 与 `私密监测表 (intimate_monitor)` 防线/合意基线。
+  - **A1 仓库与衣柜**：仓库存取无损保留 `品质` 与 `情感分量`；衣柜手动换装原子回写 `在场角色表` 全部 7 列穿搭（防止分项列残留旧衣被 AI 覆写）；衣柜新增零 API「从表格提取」按钮。
+  - **A2 成就复活**：成就引擎新增虚拟 `NSFW信息表` 桥接（自动聚合 `恋爱对象表.性爱次数` + `私密监测表`/引擎五部位与淫纹综合开发值），并支持跨表生日推算年龄，复活 80+ 条旧成就。
+  - **A3 SQL 队列与纪要日记联动**：`DB_SCHEMA_MAP` 与 `QUEUE_TABLES` 补齐 V5.3 核心表映射（含 `全局数据表`/`世界地图点`/`地图元素表`/`才艺技能表`/`任务表`/`在场角色表`/`恋爱日记表`）；纪要合并与编号修复自动级联更新 `恋爱日记表.关联AM码`。
+  - **B4 地图双向打通**：新增 `core/map-db-sync.ts`，支持零 API 从 `世界地图点` 自动建树、信息抽屉挂载 `地图元素表` 可点击交互选项，以及地图重命名/移动/合并时级联 SQL 更新 6 张表（自动处理 `世界地图点` UNIQUE 冲突去重）。
+  - **B5 日历实时天气与备忘录直连**：日历自动读取并归档 `全局数据表.当前天气`（零额外 API）；日历弹窗支持直接增删改数据库 `备忘录`（`约定承诺类`）并显示履约状态。
+  - **B6 生图吃满数据库上下文**：`getPortraitIntimateTags` 细化 4 系淫纹/发光等级、80ml+ 满溢微隆与三阶段孕肚标签；立绘与正文插图统一注入场景环境（地点/时间/天气/环境描述/聚焦镜头）与非默认体表描写。
+  - **B7 CoC7 检定 DSL 与技能联动**：`coc7-dice.ts` 完整支持 `无`、`必成`、`必败`、`检定 <角色> <属性/技能> [难度=困难|极难] [奖励=N] [惩罚=N]`、`对抗 <A> <属性A> vs <B> <属性B>`，并联动 `才艺技能表` 熟练度与双表角色属性。
+- 联动：已同步 `docs/色色灵感数据库模板V5.3*.json`（移除 V5.2*.json）、`core/{constants,db-standard-template,shujuku-adapter,db-schema-map,warehouse,wardrobe-worldbook,wardrobe-inventory,achievement-engine,achievement-progress,chronicle-merge-engine,map-db-sync,map-system,calendar-core,portrait-prompts,story-image-prompts,story-image-engine,coc7-dice,intimate-engine/runtime}.ts`、`wardrobe-orchestration.ts`、`renderers/{popup-manager,wardrobe-panel,map-organize-panel,map-panel,calendar-themed,calendar-popup}.ts`、`index.ts`、`scripts/build.mjs`、版本号 4 处、`README.md`、`CHANGELOG.md`、`source-overrides.sha256.json`、测试及 `dist/`。
+- 兼容：旧仓库条目与无 `weather` 列的旧对话保持兼容，推荐在「设置 → 表格 → 数据库模板修复」升级至 V5.3。
+
+## 0.6.0 — 2026-12-31
+- 新增：数据库模板升级为 **V5.2**（`5.2.0`，标准版与分组版，共 **16 张表**），新增独立 **`私密监测表`（`sheet_intimate_monitor` / `intimate_monitor`，21 列，显式关闭世界书导出）**，采用「方案 1+2 混合架构」（常驻基线校准区 + 本轮强类型量化事件区），原生支持单人、一男多女与一女多男 3P/4P 多人归属。
+- 优化：
+  - **主表瘦身**：从 `主角信息表`（14→13 列）与 `在场角色表`（19→18 列）彻底移除 `本轮监测事件 (monitor_events)` 列及旧规则，聚焦各自职责。
+  - **三大算不准根因修复**：① 改用 `event_seq|event_time|roundFingerprint` 幂等去重，跨日常楼层绝不重复结算旧事件；② 修复 `era-dev.ts` 笼统绝顶全堆在唇口 `M` 导致 `V/C/B/A` 卡在 Lv.2 升不上 Lv.3+ 的缺陷，新增 `applyZoneOrgasms()` 分部位精准结算高潮；③ 新增 `phys_state_sync` 正文事实反向校准与 `baseline_profile` 开局基线水位抬升同步（`appliedCalibrations` 增量比对，不覆写面板手动调整）。
+  - **主角真名边界对齐**：`buildIntimateWorldbookText()` 注入世界书内存槽时优先匹配 `主角信息表.姓名` 对应对象的合意边界。
+- 联动：已同步 `docs/色色灵感数据库模板V5.2*.json`（移除 V5.1*.json）、`core/intimate-engine/{types,store,event-parser,era-dev,runtime}.ts`、`core/{constants,db-standard-template,shujuku-adapter,db-schema-map,table-manager,data-manager}.ts`、`panels/{config-panel,config-panel-tables}.ts`、`scripts/build.mjs`、测试（`shujuku-adapter`、`intimate-engine`、`map-optimizations`、`smart-theme`、`ui-and-chronicle-fixes`）、版本号 4 处、`README.md`、`CHANGELOG.md`、`source-overrides.sha256.json` 及 `dist/`。
+- 兼容：破坏性模板变更（不兼容旧版主表 `monitor_events` 列读取）；请在新对话直接导入 V5.2 模板，或在已有对话通过「设置 → 表格 → 数据库模板修复」切换至 V5.2。
+
 ## 0.5.0 — 2026-12-31
 - 重构：大幅收敛状态栏对角色世界书的写入——**仅保留「世界演化」（唯一后台自动世界书投影）与「大调查手动写入世界书」**，其余全部迁入 SillyTavern 原生 `setExtensionPrompt` 内存槽或交由 `AlbusKen/shujuku` 数据库插件 V5.1 表格负责。
 - 变更细节：

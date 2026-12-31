@@ -499,6 +499,7 @@ function renderItems(
     <span class="wardrobe-toolbar-spacer"></span>
     <div class="wardrobe-actions-row">
     <button type="button" class="wardrobe-btn" data-wardrobe-action="add-item">＋ 手动添加</button>
+    <button type="button" class="wardrobe-btn" data-wardrobe-action="extract-from-db" title="零 API 直接从在场角色表 6 部位列拆解服饰单品">从表格提取</button>
     <button type="button" class="wardrobe-btn" data-wardrobe-action="design-items">AI 设计穿搭</button>
     <button type="button" class="wardrobe-btn primary" data-wardrobe-action="generate-unimaged"${unimaged.length ? '' : ' disabled'}>无图单品生图${unimaged.length ? `（${unimaged.length}）` : ''}</button>
     <button type="button" class="wardrobe-btn" data-wardrobe-action="toggle-select-all"${visible.length ? '' : ' disabled'}>${allSelected ? '取消全选' : '全选'}</button>

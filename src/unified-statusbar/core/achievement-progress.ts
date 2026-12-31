@@ -14,7 +14,7 @@ import {
 import { getAchievements } from './achievement-catalog';
 import {
   SNAPSHOT_GETTERS, toNum, rowCount, distinctCount, existsValue,
-  ageRangeCount, crossTableNumeric, collectPresentValues,
+  ageRangeCount, crossTableNumeric, collectPresentValues, readVirtualNsfwRows,
 } from './achievement-engine';
 import { getTodayDateKey, dateInRange, monthDayOfDateKey, seasonOfMonthDay, weekdayOfDateKey, currentSeasonWindowId } from './calendar-core';
 import { getRealClockParts, matchHourRange } from './real-clock';
@@ -33,6 +33,14 @@ export interface PeekResult { text: string; complete: boolean; }
 /** 某表某列任一数据行数值的最大值（numeric-any-row peek 用，纯读）。 */
 function maxRowNumeric(table: string, col: string): number {
   const sheet = getSheetByName(table);
+  if (table === 'NSFW信息表' && (!sheet || !sheet.content || sheet.content.length <= 1) && (col === '性爱次数' || col === '调教值')) {
+    let max = 0;
+    for (const vr of readVirtualNsfwRows()) {
+      const v = col === '性爱次数' ? vr.sexCount : vr.trainScore;
+      if (v > max) max = v;
+    }
+    return max;
+  }
   if (!sheet || !sheet.content) return 0;
   const headers = sheet.content[0];
   const idx = headers.indexOf(col);

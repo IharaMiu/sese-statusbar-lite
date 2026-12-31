@@ -1,7 +1,15 @@
 import { getTavernHelper } from './env';
 import { STANDARD_RECURSION } from './constants';
 // ===== 日历核心数据模型 =====
-import { getCellByHeader, getSheetByName } from './data-manager';
+import {
+  deleteContentRowSqlFirst,
+  findRowByColumn,
+  getCellByHeader,
+  getSheetByName,
+  insertContentRowSqlFirst,
+  invalidateCache,
+  updateCell,
+} from './data-manager';
 import { getConfig } from './config-store';
 import { deleteStoryFeature, getCurrentStoryChatKey, hasStoryFeature, readStoryFeature, writeStoryFeature } from './story-floor-store';
 import { dsCachePos, registerManagedWbEntry } from './wb-position';
@@ -74,6 +82,7 @@ interface CalendarStoryData {
   schema: 1;
   past: CalendarWBData;
   future: CalendarWBData;
+  weatherByDate?: Record<string, string>;
 }
 
 /** 日历格子数据 */
@@ -1013,10 +1022,77 @@ function getWeekdayShift(): number {
 // 日历数据检索
 // ═══════════════════════════════════════════════════════════════
 
-/** 获取今日天气 */
+const WEATHER_SYNONYMS: ReadonlyArray<[RegExp, WeatherCategory]> = [
+  [/雷暴|雷雨|打雷/, '雷暴'],
+  [/暴雨|大雨|倾盆/, '大雨'],
+  [/小雨|阵雨|毛毛雨|微雨|雨/, '小雨'],
+  [/暴雪|大雪/, '大雪'],
+  [/小雪|微雪|飘雪|雪/, '小雪'],
+  [/大风|狂风|台风|风暴|飓风|风/, '大风'],
+  [/大雾|浓雾|薄雾|雾霾|雾/, '雾'],
+  [/多云|晴间多云|薄云/, '多云'],
+  [/阴天|阴沉|阴/, '阴'],
+  [/晴朗|晴天|艳阳|晴/, '晴'],
+];
+
+/** 从 `全局数据表.当前天气` 实时解析 WeatherEntry（零额外 API）。 */
+export function readGlobalTableWeatherEntry(todayKey?: string | null): WeatherEntry | null {
+  const key = todayKey || getTodayDateKey();
+  if (!key) return null;
+  const raw = String(getCellByHeader('全局数据表', 1, '当前天气') || '').trim();
+  if (!raw || raw === '无' || raw === '未知') return null;
+  const sepIdx = raw.search(/[:：]/);
+  const head = (sepIdx >= 0 ? raw.slice(0, sepIdx) : raw).trim();
+  const body = (sepIdx >= 0 ? raw.slice(sepIdx + 1) : '').trim();
+  let category: WeatherCategory = '晴';
+  for (const [re, cat] of WEATHER_SYNONYMS) {
+    if (re.test(head) || re.test(raw)) {
+      category = cat;
+      break;
+    }
+  }
+  return {
+    dateKey: key,
+    category,
+    description: body || head || raw,
+  };
+}
+
+let _lastArchivedWeatherToken = '';
+
+/** 将 `全局数据表.当前天气` 静默归档到当前聊天 `weatherByDate`（保留最近 120 天）并同步内存槽。 */
+export async function syncWeatherFromGlobalSheet(): Promise<boolean> {
+  const todayKey = getTodayDateKey();
+  const entry = readGlobalTableWeatherEntry(todayKey);
+  if (!todayKey || !entry) return false;
+  const line = `${entry.category}: ${entry.description}`;
+  const token = `${getCurrentStoryChatKey()}|${todayKey}|${line}`;
+  if (token === _lastArchivedWeatherToken) return false;
+  _lastArchivedWeatherToken = token;
+  _cachedTodayWeather = entry;
+  try {
+    const raw = readStoryFeature<CalendarStoryData | null>(CALENDAR_STORY_KEY, null);
+    if (raw && typeof raw === 'object') {
+      const map: Record<string, string> = { ...(raw.weatherByDate || {}) };
+      if (map[todayKey] === line) return false;
+      map[todayKey] = line;
+      const keys = Object.keys(map).sort();
+      if (keys.length > 120) {
+        for (const k of keys.slice(0, keys.length - 120)) delete map[k];
+      }
+      await writeStoryFeature(CALENDAR_STORY_KEY, { ...raw, weatherByDate: map });
+    }
+  } catch { /* best-effort */ }
+  _calendarExtPromptSyncer?.();
+  return true;
+}
+
+/** 获取今日天气（优先 `全局数据表.当前天气`，无则回退日历存储 `future.weather`）。 */
 export async function getTodayWeather(): Promise<WeatherEntry | null> {
   const todayKey = getTodayDateKey();
   if (!todayKey) return null;
+  const live = readGlobalTableWeatherEntry(todayKey);
+  if (live) return live;
 
   const { future } = await loadCalendarData();
   const weatherEntry = parseWeatherText(future.weather);
@@ -1078,18 +1154,28 @@ export async function buildEventMap(_year: number, _month: number): Promise<Map<
   return map;
 }
 
-/** 构建天气描述映射（dateKey → 天气描述文本） */
+/** 构建天气描述映射（dateKey → 天气描述文本：合并历史归档、旧 future.weather 与实时 `全局数据表.当前天气`） */
 export async function buildWeatherMap(): Promise<Map<string, string>> {
   const map = new Map<string, string>();
+  const raw = readStoryFeature<CalendarStoryData | null>(CALENDAR_STORY_KEY, null);
+  if (raw?.weatherByDate && typeof raw.weatherByDate === 'object') {
+    for (const [k, v] of Object.entries(raw.weatherByDate)) {
+      if (k && typeof v === 'string' && v.trim()) map.set(k, v);
+    }
+  }
   const { future } = await loadCalendarData();
   const weatherEntry = parseWeatherText(future.weather);
   if (weatherEntry && weatherEntry.dateKey) {
     map.set(weatherEntry.dateKey, weatherEntry.category + ': ' + weatherEntry.description);
   }
+  const live = readGlobalTableWeatherEntry();
+  if (live && live.dateKey) {
+    map.set(live.dateKey, `${live.category}: ${live.description}`);
+  }
   return map;
 }
 
-/** 提取备忘录中的约定事件（按标题+日期去重） */
+/** 提取备忘录中的约定事件（按标题+日期去重，保留 `HH:MM` 与真实 `row_id`） */
 function extractMemoEvents(): CalendarEvent[] {
   try {
     const sheet = getSheetByName('备忘录');
@@ -1110,13 +1196,16 @@ function extractMemoEvents(): CalendarEvent[] {
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
 
+      const rowId = String(getCellByHeader('备忘录', rowIndex, 'row_id') || rowIndex).trim();
+      const tm = appointedTime.match(/(\d{1,2}:\d{2})/);
       events.push({
-        id: `memo_${rowIndex}`,
+        id: `memo_${rowId}`,
         date: dateKey,
         type: 'memo',
         title: title,
         description: getCellByHeader('备忘录', rowIndex, '详细内容') || '',
         character: getCellByHeader('备忘录', rowIndex, '相关角色') || '',
+        ...(tm ? { startTime: tm[1] } : {}),
         status: getCellByHeader('备忘录', rowIndex, '当前状态') || '',
         result: getCellByHeader('备忘录', rowIndex, '后续结果') || '',
       });
@@ -1127,6 +1216,48 @@ function extractMemoEvents(): CalendarEvent[] {
     console.warn('[日历] 提取备忘录事件失败:', e);
     return [];
   }
+}
+
+/** 在日历弹窗中直接新增/更新数据库 `备忘录`（约定承诺类）。 */
+export async function upsertMemoCalendarEvent(ev: CalendarEvent): Promise<boolean> {
+  const appointed = ev.startTime ? `${ev.date} ${ev.startTime}` : ev.date;
+  const isExisting = ev.id.startsWith('memo_') && ev.id.slice(5).trim() !== '';
+  if (isExisting) {
+    const rowId = ev.id.slice(5).trim();
+    const rowIdx = findRowByColumn('备忘录', 'row_id', rowId);
+    if (rowIdx >= 1) {
+      await updateCell('备忘录', rowIdx, '备忘标题', ev.title);
+      await updateCell('备忘录', rowIdx, '相关角色', ev.character || '主角');
+      await updateCell('备忘录', rowIdx, '详细内容', ev.description || ev.title);
+      await updateCell('备忘录', rowIdx, '约定时间', appointed);
+      invalidateCache();
+      return true;
+    }
+  }
+  const ok = await insertContentRowSqlFirst('备忘录', {
+    '备忘标题': ev.title,
+    '类型': '约定承诺类',
+    '相关角色': ev.character || '主角',
+    '详细内容': ev.description || ev.title,
+    '当前状态': ev.status || '未归档',
+    '记录时间': readStoryClockRaw() || ev.date,
+    '约定时间': appointed,
+    '重要程度': '重要',
+    '后续结果': ev.result || '',
+  });
+  if (ok) invalidateCache();
+  return ok;
+}
+
+/** 在日历弹窗中直接删除数据库 `备忘录` 中的约定行。 */
+export async function deleteMemoCalendarEvent(id: string): Promise<boolean> {
+  if (!id.startsWith('memo_')) return false;
+  const rowId = id.slice(5).trim();
+  const rowIdx = findRowByColumn('备忘录', 'row_id', rowId);
+  if (rowIdx < 1) return false;
+  const ok = await deleteContentRowSqlFirst('备忘录', rowIdx);
+  if (ok) invalidateCache();
+  return ok;
 }
 
 // ═══════════════════════════════════════════════════════════════

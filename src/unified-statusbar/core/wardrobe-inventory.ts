@@ -137,6 +137,8 @@ export function createWardrobeItemInventoryExport(deps: WardrobeItemInventoryExp
       '物品名称': name,
       '类型': category,
       '数量': '1',
+      '情感分量': '贴身穿搭',
+      '品质': '普通',
       '描述': String(draft?.description ?? '').trim(),
     });
     if (!inserted) return { ok: false, error: '物品表写入失败，请稍后重试' };
@@ -164,4 +166,80 @@ export async function exportWardrobeItemToInventory(
   item: Pick<WardrobeItem, 'name' | 'category' | 'description'>,
 ): Promise<WardrobeItemInventoryExportResult> {
   return runtimeInventoryExport(item);
+}
+
+// ===== 零 API：直接从 `在场角色表` 6 部位分项列拆解待收录服饰单品 =====
+
+export interface ExtractedWardrobeCandidate {
+  name: string;
+  category: WardrobeItem['category'];
+  description: string;
+}
+
+const SKIP_CLOTHING_RE = /^(?:无|未穿|未着|未佩戴|未变化|裸|空|暂无|无饰品|无袜|无鞋|—|-|none)$/i;
+
+function splitClothingParts(raw: string): string[] {
+  return String(raw || '')
+    .split(/[、，,;；\/]+/)
+    .map(s => s.trim())
+    .filter(s => s.length >= 2 && !SKIP_CLOTHING_RE.test(s));
+}
+
+function guessUnderwearCategory(text: string): WardrobeItem['category'] {
+  if (/胸罩|文胸|抹胸|内衣(?!裤)|bra/i.test(text)) return '文胸';
+  return '内裤';
+}
+
+function shortenClothingName(raw: string): string {
+  const cleaned = raw.replace(/[（(][^）)]*[）)]/g, '').trim();
+  return (cleaned || raw).slice(0, 24);
+}
+
+/**
+ * 零 API 从 `在场角色表` 拆解服饰候选单品，自动跳过已有同名同类别的衣柜单品。
+ * 供衣柜工具栏「从表格提取」直接弹出审核框使用。
+ */
+export function extractWardrobeCandidatesFromSheets(
+  existingItems: ReadonlyArray<Pick<WardrobeItem, 'name' | 'category'>> = [],
+  targetActorName?: string,
+): ExtractedWardrobeCandidate[] {
+  const sheet = getSheetByName('在场角色表');
+  if (!sheet || !Array.isArray(sheet.content) || sheet.content.length <= 1) return [];
+  const existingKeys = new Set(
+    existingItems.map(it => `${normalizeWardrobeName(it.name)}|${it.category}`),
+  );
+  const seenKeys = new Set<string>();
+  const out: ExtractedWardrobeCandidate[] = [];
+  const target = String(targetActorName || '').trim();
+
+  const cols: ReadonlyArray<{ col: string; category: WardrobeItem['category'] | 'underwear' }> = [
+    { col: '上装', category: '上装' },
+    { col: '下装', category: '下装' },
+    { col: '内衣/内裤', category: 'underwear' },
+    { col: '袜子', category: '袜类' },
+    { col: '鞋子', category: '鞋靴' },
+    { col: '饰品', category: '配饰' },
+  ];
+
+  for (let row = 1; row < sheet.content.length; row++) {
+    const charName = String(getCellByHeader('在场角色表', row, '姓名') || '').trim();
+    if (!charName) continue;
+    if (target && charName !== target) continue;
+    for (const def of cols) {
+      const cell = String(getCellByHeader('在场角色表', row, def.col) || '').trim();
+      for (const part of splitClothingParts(cell)) {
+        const category = def.category === 'underwear' ? guessUnderwearCategory(part) : def.category;
+        const name = shortenClothingName(part);
+        const key = `${normalizeWardrobeName(name)}|${category}`;
+        if (!name || existingKeys.has(key) || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        out.push({
+          name,
+          category,
+          description: part.length > name.length ? part : `${charName}在场穿着的${part}`,
+        });
+      }
+    }
+  }
+  return out;
 }

@@ -13,6 +13,8 @@ import type {
   LoveStage,
   LustStage,
   ManualCharacterEditDraft,
+  ParsedBaselineProfile,
+  ParsedZoneOrgasms,
   PartnerRecord,
   ZoneKey,
 } from './types';
@@ -192,6 +194,11 @@ export function applyIntimacyActions(
   const mult = speed.expMult * bondBonus;
   const hasNewTurnAction = actions.some(a => !a.ongoing);
   if (hasNewTurnAction) dev.counts.sexTurns += 1;
+  // 优先向本轮实际受刺激部位分配笼统绝顶，杜绝全堆在历史首位的唇口 M
+  const roundStimZones = new Set<ZoneKey>();
+  for (const act of actions) {
+    for (const zKey of (ACTION_TO_ZONE[act.action] || [])) roundStimZones.add(zKey);
+  }
 
   for (const act of actions) {
     const count = Math.max(1, Math.min(20, Math.floor(act.count || 1)));
@@ -201,11 +208,15 @@ export function applyIntimacyActions(
 
     if (act.action === '绝顶' || act.action === '子宫高潮' || act.action === '潮喷') {
       dev.counts.orgasms += count;
-      const activeZones = ZONE_KEYS.filter(zKey => dev.zones[zKey].count > 0);
-      if (activeZones.length > 0) {
-        const each = Math.floor(count / activeZones.length);
-        const rem = count % activeZones.length;
-        activeZones.forEach((zKey, idx) => {
+      const targetZones = act.action === '子宫高潮'
+        ? (['V'] as ZoneKey[])
+        : roundStimZones.size > 0
+          ? ZONE_KEYS.filter(zKey => roundStimZones.has(zKey))
+          : ZONE_KEYS.filter(zKey => dev.zones[zKey].count > 0);
+      if (targetZones.length > 0) {
+        const each = Math.floor(count / targetZones.length);
+        const rem = count % targetZones.length;
+        targetZones.forEach((zKey, idx) => {
           dev.zones[zKey].orgasms += each + (idx < rem ? 1 : 0);
         });
       }
@@ -245,6 +256,153 @@ export function applyIntimacyActions(
   }
 
   recomputeDevLevels(dev, speedMode);
+}
+
+/** 精确按部位结算本轮绝顶次数（修复笼统高潮全堆在唇口 M 导致 V/C/B/A 无法升上 Lv.3+ 的缺陷）。 */
+export function applyZoneOrgasms(
+  dev: EraDevState,
+  orgasms: ParsedZoneOrgasms,
+  stimulatedZonesThisRound: ZoneKey[],
+  speedMode: DevSpeedMode = 'standard',
+  phys?: FemalePhysState,
+): void {
+  const speed = DEV_SPEED_MODES[speedMode] || DEV_SPEED_MODES.standard;
+  const bondBonus = phys && phys.markStyle === 'bond' ? 1 + phys.markLevel * 0.12 : 1.0;
+  const mult = speed.expMult * bondBonus;
+  let addedTotal = 0;
+
+  for (const zKey of ZONE_KEYS) {
+    const n = orgasms[zKey] || 0;
+    if (n <= 0) continue;
+    dev.zones[zKey].orgasms += n;
+    dev.zones[zKey].exp = Number((dev.zones[zKey].exp + 1.6 * n * mult).toFixed(2));
+    addedTotal += n;
+  }
+
+  if (orgasms.womb && orgasms.womb > 0) {
+    const n = orgasms.womb;
+    dev.wombDev.orgasms += n;
+    dev.wombDev.exp = Number((dev.wombDev.exp + 2.5 * n * mult).toFixed(2));
+    if (!orgasms.V) {
+      dev.zones.V.orgasms += n;
+      dev.zones.V.exp = Number((dev.zones.V.exp + 1.2 * n * mult).toFixed(2));
+    }
+    addedTotal += n;
+  }
+
+  if (orgasms.squirt && orgasms.squirt > 0) {
+    const n = orgasms.squirt;
+    dev.zones.C.exp = Number((dev.zones.C.exp + 1.1 * n * mult).toFixed(2));
+    dev.zones.V.exp = Number((dev.zones.V.exp + 1.1 * n * mult).toFixed(2));
+    if (!orgasms.C && !orgasms.V && !orgasms.womb) {
+      dev.zones.C.orgasms += n;
+      dev.zones.V.orgasms += n;
+      addedTotal += n;
+    }
+  }
+
+  if (orgasms.generic && orgasms.generic > 0) {
+    const n = orgasms.generic;
+    const pool = stimulatedZonesThisRound.length > 0
+      ? stimulatedZonesThisRound
+      : ZONE_KEYS.filter(k => dev.zones[k].count > 0);
+    if (pool.length > 0) {
+      const each = Math.floor(n / pool.length);
+      const rem = n % pool.length;
+      pool.forEach((zKey, idx) => {
+        dev.zones[zKey].orgasms += each + (idx < rem ? 1 : 0);
+      });
+    }
+    addedTotal += n;
+  }
+
+  if (addedTotal > 0) {
+    dev.counts.orgasms += addedTotal;
+  }
+  recomputeDevLevels(dev, speedMode);
+}
+
+/** 根据独立 `私密监测表` 的常驻开发基线列进行水位抬升与历史铭牌同步（绝不因门槛校验掉级）。 */
+export function applyBaselineProfileToBundle(
+  bundle: IntimateCharacterBundle,
+  baseline: ParsedBaselineProfile,
+  day: number,
+  speedMode: DevSpeedMode = 'standard',
+): void {
+  const dev = bundle.dev;
+  const speed = DEV_SPEED_MODES[speedMode] || DEV_SPEED_MODES.standard;
+
+  for (const zKey of ZONE_KEYS) {
+    const targetLvl = baseline.zones[zKey];
+    if (targetLvl === undefined) continue;
+    const lvl = Math.max(dev.zones[zKey].level, Math.max(0, Math.min(5, Math.floor(targetLvl))));
+    if (lvl <= 0) continue;
+    const minExp = Math.max(1, Math.ceil(EXP_THRESHOLDS[lvl] * speed.reqMult));
+    const minOrg = Math.max(0, Math.ceil(ORGASM_GATES[lvl] * speed.reqMult));
+    dev.zones[zKey].exp = Math.max(dev.zones[zKey].exp, minExp);
+    dev.zones[zKey].orgasms = Math.max(dev.zones[zKey].orgasms, minOrg);
+    dev.zones[zKey].level = lvl;
+  }
+
+  if (baseline.virgin === false && dev.zones.V.level === 0) {
+    const minExp = Math.max(1, Math.ceil(EXP_THRESHOLDS[1] * speed.reqMult));
+    dev.zones.V.exp = Math.max(dev.zones.V.exp, minExp);
+    dev.zones.V.level = 1;
+  }
+
+  if (baseline.wombLevel !== undefined && baseline.wombLevel > dev.wombDev.level) {
+    const wLvl = Math.max(0, Math.min(3, Math.floor(baseline.wombLevel)));
+    if (wLvl > 0) {
+      const wMin = Math.max(1, Math.ceil(WOMB_DEV_THRESHOLDS[wLvl] * speed.reqMult));
+      dev.wombDev.exp = Math.max(dev.wombDev.exp, wMin);
+      dev.wombDev.level = wLvl;
+    }
+  }
+
+  if (baseline.semenAddictLevel !== undefined && baseline.semenAddictLevel > dev.semenAddictLevel) {
+    const aLvl = Math.max(0, Math.min(5, Math.floor(baseline.semenAddictLevel)));
+    if (aLvl > 0) {
+      const aMin = Math.max(1, Math.ceil(SEMEN_ADDICT_THRESHOLDS[aLvl] * speed.reqMult));
+      dev.semenAddictExp = Math.max(dev.semenAddictExp, aMin);
+      dev.semenAddictLevel = aLvl;
+    }
+  }
+
+  if (baseline.loveLevel !== undefined) {
+    dev.loveLevel = Math.max(dev.loveLevel, Math.max(0, Math.min(3, baseline.loveLevel)));
+  }
+  const targetLust = baseline.lustLevel !== undefined
+    ? Math.max(dev.lustLevel, Math.max(0, Math.min(3, baseline.lustLevel)))
+    : dev.lustLevel;
+
+  for (const ft of baseline.firstTimes) {
+    const existing = dev.firstTimes.find(f => f.slot === ft.slot);
+    if (!existing) {
+      dev.firstTimes.push({ ...ft, day });
+    } else if (existing.partner === '未知' && ft.partner && ft.partner !== '未知') {
+      existing.partner = ft.partner;
+      if (ft.note) existing.note = ft.note;
+    }
+  }
+
+  for (const cg of baseline.consents) {
+    const p = ensurePartner(dev, cg.partner);
+    if (cg.key === 'all') {
+      for (const k of CONSENT_KEYS) p.consents[k] = true;
+    } else {
+      p.consents[cg.key] = true;
+    }
+  }
+
+  if (baseline.imprintPartner && !dev.imprintCurrentPartner) {
+    dev.imprintCurrentPartner = baseline.imprintPartner;
+    dev.imprintCoverPct = Math.max(dev.imprintCoverPct, 85);
+  }
+
+  const totalZoneOrgasms = ZONE_KEYS.reduce((s, k) => s + dev.zones[k].orgasms, 0);
+  dev.counts.orgasms = Math.max(dev.counts.orgasms, totalZoneOrgasms);
+  recomputeDevLevels(dev, speedMode);
+  dev.lustLevel = Math.max(dev.lustLevel, targetLust);
 }
 
 /** 记录初体验铭牌（同一槽位仅记录首次） */

@@ -63,12 +63,12 @@ export function renderTablesTab(): string {
   // 分组模式切换（分组版 / 非分组版）
   const groupMode = getConfig().tableGroupMode;
   html += '<div class="tbl-mode-row">';
-  html += '<span class="tbl-mode-label">表格分组模式' + (helpTipButton('表格分组模式：\\n非分组版：全部 15 张表统一默认同组（分组 -1），单次请求同时更新，跨表规则完全可见。\\n分组版：角色与日记关系 6 表（主角信息表/恋爱对象表/重要角色表/在场角色表/人物关系表/恋爱日记表）归分组 2，其余 9 张世界与剧情表归分组 1，可按不同节奏更新。\\n已关闭的表（更新频率为0）不参与切换。\\n切换只改分组，不改更新频率。') ) + '</span>';
+  html += '<span class="tbl-mode-label">表格分组模式' + (helpTipButton('表格分组模式：\\n非分组版：全部 16 张表统一默认同组（分组 -1），单次请求同时更新，跨表规则完全可见。\\n分组版：角色与私密关系 7 表（主角信息表/恋爱对象表/重要角色表/在场角色表/私密监测表/人物关系表/恋爱日记表）归分组 2，其余 9 张世界与剧情表归分组 1，可按不同节奏更新。\\n已关闭的表（更新频率为0）不参与切换。\\n切换只改分组，不改更新频率。') ) + '</span>';
   html += '<div class="tbl-mode-seg">';
   html += '<button class="tbl-mode-btn' + (groupMode === 'grouped' ? ' active' : '') + '" data-mode="grouped">分组版</button>';
   html += '<button class="tbl-mode-btn' + (groupMode === 'flat' ? ' active' : '') + '" data-mode="flat">非分组版</button>';
   html += '</div>';
-  html += `<span class="tbl-mode-desc">当前模板版本号：${DB_TEMPLATE_VERSION}，非分组版：全部 15 张表统一默认同组（-1）；分组版：角色与日记关系 6 表归分组 2、世界与剧情 9 表归分组 1。已关闭的表不参与。</span>`;
+  html += `<span class="tbl-mode-desc">当前模板版本号：${DB_TEMPLATE_VERSION}，非分组版：全部 16 张表统一默认同组（-1）；分组版：角色与私密关系 7 表归分组 2、世界与剧情 9 表归分组 1。已关闭的表不参与。</span>`;
   html += '</div>';
 
   // 模板导入（纯导入全局预设，不做修复、不碰当前对话数据）——与下方修复区块严格区分

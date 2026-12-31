@@ -20,8 +20,8 @@ const tavernStyle = await loadTs('src/unified-statusbar/styles/tavern.ts');
 test('STYLE_LABELS 包含酒馆原生（tavern）主题且位于首位', () => {
   assert.equal(constants.STYLE_LABELS.tavern, '酒馆原生');
   assert.equal(Object.keys(constants.STYLE_LABELS)[0], 'tavern');
-  assert.equal(constants.DB_TEMPLATE_FILE, '色色灵感数据库模板V5.1.json');
-  assert.equal(constants.DB_TEMPLATE_VERSION, 'V5.1');
+  assert.equal(constants.DB_TEMPLATE_FILE, '色色灵感数据库模板V5.3.json');
+  assert.equal(constants.DB_TEMPLATE_VERSION, 'V5.3');
 });
 
 test('tavernCSS 完整桥接 SillyTavern SmartTheme 变量并支持选项栏 CoC7 徽标样式', () => {

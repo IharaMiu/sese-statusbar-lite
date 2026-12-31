@@ -972,11 +972,12 @@ export async function batchInsertRows(
 // 签名未变时 render() 跳过全量重建，数据真变化时签名必变。
 // 注意：配置字段签名由 index.ts 侧补充（避免此处依赖 config-store）。
 
-/** 渲染签名依赖的数据表清单（与 buildHTML 读取范围一致，兼容 V5.1 / V4.3 / V3.3.4） */
+/** 渲染签名依赖的数据表清单（与 buildHTML 读取范围一致，兼容 V5.2 / V5.1 / V4.3 / V3.3.4） */
 const RENDER_SIGNATURE_TABLES = [
   '全局数据表',
   '主角信息表',
   '在场角色表',
+  '私密监测表',
   '恋爱对象表',
   '重要角色表',
   '人物关系表',

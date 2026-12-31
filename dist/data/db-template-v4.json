@@ -15,19 +15,19 @@
         "order": 1001
       }
     },
-    "templateName": "色色灵感数据库模板V5.1",
-    "templateVersion": "5.1.2"
+    "templateName": "色色灵感数据库模板V5.3",
+    "templateVersion": "5.3.0"
   },
   "sheet_global_data": {
     "uid": "sheet_global_data",
     "name": "全局数据表",
     "sourceData": {
-      "note": "记录当前主角所在地点及时间相关参数。此表有且仅有一行。\n\n【列定义】\n- 列1: 全局状态 story_state\n- 列2: 当前详细地点 current_location\n- 列3: 当前次要地区 current_minor_region\n- 列4: 当前主要地区 current_major_region\n- 列5: 上轮场景时间 prev_scene_time（初始化时为NULL）\n- 列6: 经过的时间 elapsed_time\n- 列7: 当前时间 cur_time\n\n【强制约束】\n全局状态为固定字符串`全局状态`，标题性质。\n\n地点层级从小到大：详细地点 < 次要地区 < 主要地区。\n每个字段只写本级名称，不拼上级前缀。\n√ 当前详细地点填 “御苑”\n× 当前详细地点填 “东京-新宿区-御苑”\n\n时间格式：\nprev_scene_time / cur_time: YYYY-MM-DD HH:MM\nelapsed_time: {数值}{单位}，多单位用空格连。\n单位集合：[纪元,千年,百年,年,月,周,天,小时,分]\n示例：\"3小时20分\" | \"2天\" | \"3年6月\"\n\n时间计算公式：cur_time = prev_scene_time + elapsed_time\n- 初始化时prev_scene_time为NULL，cur_time直接填写初始时间，无需计算\n- 每轮推进时，将上一轮的cur_time赋值给prev_scene_time，然后填写本次的elapsed_time，最后计算得到新的cur_time\n- 列8: 天数 day_count（故事推进的整数天数，从1开始递增）\n- 列9: 是否色色 is_lewd（当前或下一轮是否进入亲密/色情内容，取值：是 / 否）\n- 列10: 聚焦镜头 focus_shot（建议特写部位，如 腿部 / 足部 / 性器 / 臀部 / 胸部 / 口部 / 腰腹 / 颈肩 / 全身）\n- 列11: 镜头计数 shot_counter（整数，每轮按需递增或轮换）\n- 当前时间 cur_time 统一使用 YYYY-MM-DD HH:MM 格式，便于日历与生理周期精确推进。\n【详细地点命名规则（正向示例）】\n- 统一精确到可独立成图的房间、功能区、独立店铺或场所，层级之间使用半角“-”连接。\n- 正确示例：望月家-主卧、望月家-主卧-卫生间、合生汇-B1层商业区、合生汇-B1层商业区-牛New寿喜烧、复旦大学附属中学-校门口。\n- 商场或建筑内的独立店铺与有实体门/隔墙的附属小间继续以“-”接为子级。\n- 地点名称保持纯净短名，微站位、动作或临时状态写入正文或状态列。\n- 地点名称可直接用于地图节点索引与去重，同一地点全程沿用一致写法。",
-      "initNode": "故事初始化时，插入唯一条目（row_id=1），记录开局初始时间、三级地点、天数与镜头状态，直接根据正文设定填写。\nSQL示例: INSERT INTO global_state (row_id, story_state, current_location, current_minor_region, current_major_region, prev_scene_time, elapsed_time, cur_time, day_count, is_lewd, focus_shot, shot_counter) VALUES (1, '全局状态', '望月家-主卧', '杨浦区', '上海市', NULL, '开局', '2026-05-01 09:00', 1, '否', '全身', 0);",
+      "note": "记录当前主角所在地点及时间相关参数。此表有且仅有一行。\n\n【列定义】\n- 列1: 全局状态 story_state\n- 列2: 当前详细地点 current_location\n- 列3: 当前次要地区 current_minor_region\n- 列4: 当前主要地区 current_major_region\n- 列5: 上轮场景时间 prev_scene_time（初始化时为NULL）\n- 列6: 经过的时间 elapsed_time\n- 列7: 当前时间 cur_time\n\n【强制约束】\n全局状态为固定字符串`全局状态`，标题性质。\n\n地点层级从小到大：详细地点 < 次要地区 < 主要地区。\n每个字段只写本级名称，不拼上级前缀。\n√ 当前详细地点填 “御苑”\n× 当前详细地点填 “东京-新宿区-御苑”\n\n时间格式：\nprev_scene_time / cur_time: YYYY-MM-DD HH:MM\nelapsed_time: {数值}{单位}，多单位用空格连。\n单位集合：[纪元,千年,百年,年,月,周,天,小时,分]\n示例：\"3小时20分\" | \"2天\" | \"3年6月\"\n\n时间计算公式：cur_time = prev_scene_time + elapsed_time\n- 初始化时prev_scene_time为NULL，cur_time直接填写初始时间，无需计算\n- 每轮推进时，将上一轮的cur_time赋值给prev_scene_time，然后填写本次的elapsed_time，最后计算得到新的cur_time\n- 列8: 天数 day_count（故事推进的整数天数，从1开始递增）\n- 列9: 是否色色 is_lewd（当前或下一轮是否进入亲密/色情内容，取值：是 / 否）\n- 列10: 聚焦镜头 focus_shot（建议特写部位，如 腿部 / 足部 / 性器 / 臀部 / 胸部 / 口部 / 腰腹 / 颈肩 / 全身）\n- 列11: 镜头计数 shot_counter（整数，每轮按需递增或轮换）\n- 当前时间 cur_time 统一使用 YYYY-MM-DD HH:MM 格式，便于日历与生理周期精确推进。\n【详细地点命名规则（正向示例）】\n- 统一精确到可独立成图的房间、功能区、独立店铺或场所，层级之间使用半角“-”连接。\n- 正确示例：望月家-主卧、望月家-主卧-卫生间、合生汇-B1层商业区、合生汇-B1层商业区-牛New寿喜烧、复旦大学附属中学-校门口。\n- 商场或建筑内的独立店铺与有实体门/隔墙的附属小间继续以“-”接为子级。\n- 地点名称保持纯净短名，微站位、动作或临时状态写入正文或状态列。\n- 地点名称可直接用于地图节点索引与去重，同一地点全程沿用一致写法。\n- weather（当前天气）：提取当前场景真实天气与气候体感（格式「天气大类：简短感官描写」，大类取 晴/多云/阴/小雨/大雨/雷暴/小雪/大雪/雾/大风，总长 2~24 字，如 '晴：午后暖阳微风'、'暴雨：闷雷滚过窗棂'；纯室内未知室外天气时沿用上轮天气）。",
+      "initNode": "故事初始化时，插入唯一条目（row_id=1），记录开局初始时间、三级地点、天数与镜头状态，直接根据正文设定填写。\nSQL示例: INSERT INTO global_state (row_id, story_state, current_location, current_minor_region, current_major_region, prev_scene_time, elapsed_time, cur_time, day_count, is_lewd, focus_shot, shot_counter, weather) VALUES (1, '全局状态', '望月家-主卧', '杨浦区', '上海市', NULL, '开局', '2026-05-01 09:00', 1, '否', '全身', 0, '晴：微风和煦');",
       "deleteNode": "禁止。",
-      "updateNode": "每轮推进时更新 prev_scene_time、elapsed_time、cur_time、day_count；地点变动同步更新三级地点，进入亲密/色情阶段将 is_lewd 设为 '是'。\nSQL示例(同日推进): UPDATE global_state SET prev_scene_time = '2026-05-01 09:00', elapsed_time = '30分钟', cur_time = '2026-05-01 09:30', current_location = '合生汇-B1层商业区-牛New寿喜烧', current_minor_region = '杨浦区', current_major_region = '上海市', is_lewd = '否', focus_shot = '腰腹', shot_counter = shot_counter + 1 WHERE row_id = 1;",
+      "updateNode": "每轮推进时更新 prev_scene_time、elapsed_time、cur_time、day_count；地点变动同步更新三级地点，进入亲密/色情阶段将 is_lewd 设为 '是'。\nSQL示例(同日推进): UPDATE global_state SET prev_scene_time = '2026-05-01 09:00', elapsed_time = '30分钟', cur_time = '2026-05-01 09:30', current_location = '合生汇-B1层商业区-牛New寿喜烧', current_minor_region = '杨浦区', current_major_region = '上海市', is_lewd = '否', focus_shot = '腰腹', shot_counter = shot_counter + 1, weather = '晴：午后暖阳微风' WHERE row_id = 1;",
       "insertNode": "禁止。",
-      "ddl": "CREATE TABLE global_state ( -- 全局数据表\n  row_id INTEGER PRIMARY KEY CHECK(row_id = 1), -- 行号\n  story_state TEXT NOT NULL, -- 全局状态\n  current_location TEXT NOT NULL CHECK(instr(current_location, '(') = 0 AND instr(current_location, ')') = 0 AND instr(current_location, '（') = 0 AND instr(current_location, '）') = 0), -- 当前详细地点\n  current_minor_region TEXT NOT NULL, -- 当前次要地区\n  current_major_region TEXT NOT NULL, -- 当前主要地区\n  prev_scene_time TEXT, -- 上轮场景时间\n  elapsed_time TEXT NOT NULL, -- 经过的时间\n  cur_time TEXT NOT NULL, -- 当前时间\n  day_count INTEGER NOT NULL DEFAULT 1, -- 天数\n  is_lewd TEXT NOT NULL DEFAULT '否' CHECK(is_lewd IN ('是', '否')), -- 是否色色\n  focus_shot TEXT, -- 聚焦镜头\n  shot_counter INTEGER NOT NULL DEFAULT 0 -- 镜头计数\n);"
+      "ddl": "CREATE TABLE global_state ( -- 全局数据表\n  row_id INTEGER PRIMARY KEY CHECK(row_id = 1), -- 行号\n  story_state TEXT NOT NULL, -- 全局状态\n  current_location TEXT NOT NULL CHECK(instr(current_location, '(') = 0 AND instr(current_location, ')') = 0 AND instr(current_location, '（') = 0 AND instr(current_location, '）') = 0), -- 当前详细地点\n  current_minor_region TEXT NOT NULL, -- 当前次要地区\n  current_major_region TEXT NOT NULL, -- 当前主要地区\n  prev_scene_time TEXT, -- 上轮场景时间\n  elapsed_time TEXT NOT NULL, -- 经过的时间\n  cur_time TEXT NOT NULL, -- 当前时间\n  day_count INTEGER NOT NULL DEFAULT 1, -- 天数\n  is_lewd TEXT NOT NULL DEFAULT '否' CHECK(is_lewd IN ('是', '否')), -- 是否色色\n  focus_shot TEXT, -- 聚焦镜头\n  shot_counter INTEGER NOT NULL DEFAULT 0, -- 镜头计数\n  weather TEXT NOT NULL DEFAULT '晴' -- 当前天气\n);"
     },
     "content": [
       [
@@ -42,7 +42,8 @@
         "天数",
         "是否色色",
         "聚焦镜头",
-        "镜头计数"
+        "镜头计数",
+        "当前天气"
       ]
     ],
     "updateConfig": {
@@ -253,12 +254,12 @@
     "uid": "sheet_protagonist",
     "name": "主角信息表",
     "sourceData": {
-      "note": "记录主角的核心身份与状态信息。此表有且仅有一行（row_id=1）。\n【列定义】\n- name: 姓名\n- gender: 性别\n- birthday: 生日（YYYY-MM-DD 格式，前端据此自动推算年龄并与日历联动）\n- appearance: 外貌特征（含整体印象与日常穿衣风格）\n- identity_text: 身份\n- current_condition: 近况\n- location_name: 所在地点（层级用半角'-'连接，保持纯净短名）\n- current_outfit: 当前穿搭\n- base_attributes: 基础属性\n- special_attributes: 特有属性\n- belongings: 随身财物\n- virginity_status: 初夜记录（未知留空）\n- monitor_events: 本轮监测事件（路线B生理/开发引擎消费，日常留空；事件格式：内射=对象:毫升数；亲密=动作；宫腔排出=毫升数）\n【详细地点命名规则（正向示例）】\n- 正确示例：望月家-主卧、望月家-主卧-卫生间、合生汇-B1层商业区-牛New寿喜烧、复旦大学附属中学-校门口。",
-      "initNode": "故事初始化时，插入主角唯一条目（row_id=1）。\nSQL示例: INSERT INTO protagonist_info (row_id, name, gender, birthday, appearance, identity_text, current_condition, location_name, current_outfit, base_attributes, special_attributes, belongings, virginity_status, monitor_events) VALUES (1, '主角', '男', '2005-06-15', '身形挺拔，神情沉稳', '大学在读生', '一切如常', '望月家-主卧', '居家T恤与短裤', '力量=55,敏捷=60,体质=60,智力=70,魅力=65', NULL, '手机，钱包', NULL, '');",
+      "note": "记录主角的核心身份与状态信息。此表有且仅有一行（row_id=1）。\n【列定义】\n- name: 姓名\n- gender: 性别\n- birthday: 生日（YYYY-MM-DD 格式，前端据此自动推算年龄并与日历联动）\n- appearance: 外貌特征（含整体印象与日常穿衣风格）\n- identity_text: 身份\n- current_condition: 近况\n- location_name: 所在地点（层级用半角'-'连接，保持纯净短名）\n- current_outfit: 当前穿搭\n- base_attributes: 基础属性\n- special_attributes: 特有属性\n- belongings: 随身财物\n- virginity_status: 初夜记录（未知留空）\n（若主角为女性或具备受孕体质，其生理周期、孕程、淫纹与私密开发统一在「私密监测表」建档追踪）\n【详细地点命名规则（正向示例）】\n- 正确示例：望月家-主卧、望月家-主卧-卫生间、合生汇-B1层商业区-牛New寿喜烧、复旦大学附属中学-校门口。",
+      "initNode": "故事初始化时，插入主角唯一条目（row_id=1）。\nSQL示例: INSERT INTO protagonist_info (row_id, name, gender, birthday, appearance, identity_text, current_condition, location_name, current_outfit, base_attributes, special_attributes, belongings, virginity_status) VALUES (1, '主角', '男', '2005-06-15', '身形挺拔，神情沉稳', '大学在读生', '一切如常', '望月家-主卧', '居家T恤与短裤', '力量=55,敏捷=60,体质=60,智力=70,魅力=65', NULL, '手机，钱包', NULL);",
       "deleteNode": "禁止。",
-      "updateNode": "字段变化时更新对应列：外貌、身份、近况、所在地点、当前穿搭、基础属性、特有属性、随身财物、初夜记录、本轮监测事件。所在地点变化时同步补录世界地图点表。\nSQL示例: UPDATE protagonist_info SET current_condition = '精神恢复', location_name = '合生汇-B1层商业区-牛New寿喜烧', current_outfit = '白色短袖衬衫与休闲长裤', monitor_events = '' WHERE row_id = 1;",
+      "updateNode": "字段变化时更新对应列：外貌、身份、近况、所在地点、当前穿搭、基础属性、特有属性、随身财物、初夜记录。所在地点变化时同步补录世界地图点表。\nSQL示例: UPDATE protagonist_info SET current_condition = '精神恢复', location_name = '合生汇-B1层商业区-牛New寿喜烧', current_outfit = '白色短袖衬衫与休闲长裤' WHERE row_id = 1;",
       "insertNode": "禁止。",
-      "ddl": "CREATE TABLE protagonist_info ( -- 主角信息\n  row_id INTEGER PRIMARY KEY CHECK(row_id = 1), -- 行号\n  name TEXT NOT NULL, -- 姓名\n  gender TEXT NOT NULL, -- 性别\n  birthday TEXT, -- 生日\n  appearance TEXT NOT NULL, -- 外貌特征\n  identity_text TEXT NOT NULL, -- 身份\n  current_condition TEXT NOT NULL DEFAULT '一切如常', -- 近况\n  location_name TEXT NOT NULL CHECK(instr(location_name, '(') = 0 AND instr(location_name, ')') = 0 AND instr(location_name, '（') = 0 AND instr(location_name, '）') = 0), -- 所在地点\n  current_outfit TEXT, -- 当前穿搭\n  base_attributes TEXT NOT NULL, -- 基础属性\n  special_attributes TEXT, -- 特有属性\n  belongings TEXT, -- 随身财物\n  virginity_status TEXT, -- 初夜记录\n  monitor_events TEXT -- 本轮监测事件\n);"
+      "ddl": "CREATE TABLE protagonist_info ( -- 主角信息\n  row_id INTEGER PRIMARY KEY CHECK(row_id = 1), -- 行号\n  name TEXT NOT NULL, -- 姓名\n  gender TEXT NOT NULL, -- 性别\n  birthday TEXT, -- 生日\n  appearance TEXT NOT NULL, -- 外貌特征\n  identity_text TEXT NOT NULL, -- 身份\n  current_condition TEXT NOT NULL DEFAULT '一切如常', -- 近况\n  location_name TEXT NOT NULL CHECK(instr(location_name, '(') = 0 AND instr(location_name, ')') = 0 AND instr(location_name, '（') = 0 AND instr(location_name, '）') = 0), -- 所在地点\n  current_outfit TEXT, -- 当前穿搭\n  base_attributes TEXT NOT NULL, -- 基础属性\n  special_attributes TEXT, -- 特有属性\n  belongings TEXT, -- 随身财物\n  virginity_status TEXT -- 初夜记录\n);"
     },
     "content": [
       [
@@ -274,8 +275,7 @@
         "基础属性",
         "特有属性",
         "随身财物",
-        "初夜记录",
-        "本轮监测事件"
+        "初夜记录"
       ]
     ],
     "updateConfig": {
@@ -580,12 +580,12 @@
     "uid": "sheet_chars",
     "name": "在场角色表",
     "sourceData": {
-      "note": "【务必避免写入主角】本表仅记录当前在场的 NPC / 攻略角色，避免写入主角本人（主角状态仅记于「主角信息」表）。\n【合并即时生理 + 路线B事件总线】仅保留当前在场角色（离场立即 DELETE）。\n【角色动态常驻每轮必更】「当前状态」「内心想法」「下一步打算」「情绪」每回合结束时必须随最新剧情实时刷新，务必避免留空。\n【装束 7 项更新】「当前穿搭」仅用 ≤15 字简述整体风格，具体分层细节写在下方 6 个分项列（上装/下装/内衣/内裤/袜子/鞋子/饰品），避免逐项重复展开。初始化及新角色入场时必须填齐全部 7 项（未穿戴填“无”或具体赤裸/放置状态，务必避免留空）；每回合核对穿脱或凌乱变化并更新对应分项。\n【生理状态 5 项更新】「胸部」「下体」「口穴」「菊穴」「其他部位」在初始化及新角色入场时必须填齐（无变化填“未变化”，“其他部位”无异常填“正常”）；后续回合若 global_state.is_lewd = '否'（或本轮正文无亲密/色情互动）且无明显体表/生理变化，允许在 UPDATE 中省略这 5 列以保持上轮值；仅在 is_lewd = '是' 或正文出现明确变化时更新。\n【路线B · 本轮监测事件（monitor_events）纯事件驱动规则】\n日常无亲密/生理/淫纹/用药事件时，本列严格留空 ''（务必避免复读旧轮事件，前端有楼层+指纹双保险去重）。\n仅在本轮发生以下事件时，用分号 `;` 拼接 `键=值` 填入：\n- 内射=是×次数（可选附 大量/浓厚/少量/戴套；非主角内射或女性主角必须附 来源:真名×次数，如 内射=是×2 来源:林某×2）\n- 亲密=接吻/口交/手淫/乳交/足交/胸抚/阴蒂/阴道/阴道续/后庭/后庭续/子宫口/子宫高潮/绝顶/精饮/肛射/体表射精/口部清洁/自慰/潮喷（可附 ×次数；延续同一场插入用 阴道续/后庭续；口部清洁仅指亲密舔净，普通洗澡/清洗勿填；非主角对象附 对象=真名）\n- 宫腔排出=少量/大量/排空（可选附 排出顺序=先排出，用于先排出残留再承接本轮内射）\n- 情景=合意/强迫/公开/道具/拘束/支配/主动挑逗/扩张\n- 合意=接吻/亲密/无套/危险日内射/精饮/后庭/公开/全开（非主角对象写 对象:项）\n- 初体验=初吻/初口/初夜/初后庭：对象·15字情景\n- 淫纹=开花/堕落/圣翼/隶属/无 等级=0~5（单次最多升1级）\n- 用药=排卵诱发剂/双排卵/着床稳定/紧急避孕药；防护=生效/解除；子宫=下沉；孕情知情=未知/起疑/已知；结局=分娩/分娩暂离/妊娠中止\n- 防线=高/低（可附 易羞/感官抗拒）；先天体质=易湿/不易湿/怕痛/容易高潮/气味弱点/洁癖/天生名器/母乳/潮喷；体质=易孕/普通/难孕/未初潮/不孕\n- 关系=思慕/恋慕/相思相爱/反发/消反发；精液加成=浓厚（仅男方服药/蓄积时填）\n示例：`内射=是×1; 亲密=接吻×2,胸抚,阴道×1,绝顶; 情景=合意; 合意=无套`\n若正文明确写出了具体射入/灌入体积（如 50ml / 120ml），请直接写出 `内射=是 120ml 来源:角色名`（支持小数与浓厚）；未写具体数值时才使用 `少量/常量/大量`。",
-      "initNode": "【严禁写入主角】本表仅记录当前在场的 NPC / 攻略角色，禁止写入主角本人（主角状态仅记于「主角信息」表）。\n游戏初始化时为当前在场的角色分别插入一个条目，必须完整填齐角色动态（当前状态/内心想法/下一步打算/情绪）、装束 7 项常驻词条（未穿戴填“无”或具体状态）与生理状态 5 项常驻词条（无异常/无变化填“未变化”，“其他部位”填“正常”）。\nSQL示例: INSERT INTO present_characters (name, status_text, inner_thought, next_plan, current_outfit, outfit_top, outfit_bottom, outfit_underwear, outfit_socks, outfit_shoes, outfit_accessory, emotion, chest_state, genital_state, mouth_state, anal_state, other_body_state, monitor_events) VALUES ('叶澜', '站在温室门前核对巡检册', '担心霜斑扩散', '引导{{user}}查看温控阀', '深绿园艺工装', '深绿工装外套、白衬衫', '深灰修身长裤', '米白棉质胸罩、米白棉质内裤', '灰色棉袜', '防滑低帮皮鞋', '银叶胸针', '冷静', '未变化', '未变化', '未变化', '未变化', '正常', '');",
+      "note": "【务必避免写入主角】本表仅记录当前在场的 NPC / 攻略角色，避免写入主角本人（主角状态仅记于「主角信息」表）。\n【合并即时生理 + 路线B事件总线】仅保留当前在场角色（离场立即 DELETE）。\n【角色动态常驻每轮必更】「当前状态」「内心想法」「下一步打算」「情绪」每回合结束时必须随最新剧情实时刷新，务必避免留空。\n【装束 7 项更新】「当前穿搭」仅用 ≤15 字简述整体风格，具体分层细节写在下方 6 个分项列（上装/下装/内衣/内裤/袜子/鞋子/饰品），避免逐项重复展开。初始化及新角色入场时必须填齐全部 7 项（未穿戴填“无”或具体赤裸/放置状态，务必避免留空）；每回合核对穿脱或凌乱变化并更新对应分项。\n【生理状态 5 项更新】「胸部」「下体」「口穴」「菊穴」「其他部位」在初始化及新角色入场时必须填齐（无变化填“未变化”，“其他部位”无异常填“正常”）；后续回合若 global_state.is_lewd = '否'（或本轮正文无亲密/色情互动）且无明显体表/生理变化，允许在 UPDATE 中省略这 5 列以保持上轮值；仅在 is_lewd = '是' 或正文出现明确变化时更新。\n【私密与生理事件分工】本表仅记录外观体表可见的五部位即时描写；凡涉及亲密动作计数、高潮部位、体液射入/排出、淫纹、用药及生理期/孕情事实变化，一律同步更新至「私密监测表 (intimate_monitor)」。",
+      "initNode": "【严禁写入主角】本表仅记录当前在场的 NPC / 攻略角色，禁止写入主角本人（主角状态仅记于「主角信息」表）。\n游戏初始化时为当前在场的角色分别插入一个条目，必须完整填齐角色动态（当前状态/内心想法/下一步打算/情绪）、装束 7 项常驻词条（未穿戴填“无”或具体状态）与生理状态 5 项常驻词条（无异常/无变化填“未变化”，“其他部位”填“正常”）。\nSQL示例: INSERT INTO present_characters (name, status_text, inner_thought, next_plan, current_outfit, outfit_top, outfit_bottom, outfit_underwear, outfit_socks, outfit_shoes, outfit_accessory, emotion, chest_state, genital_state, mouth_state, anal_state, other_body_state) VALUES ('叶澜', '站在温室门前核对巡检册', '担心霜斑扩散', '引导{{user}}查看温控阀', '深绿园艺工装', '深绿工装外套、白衬衫', '深灰修身长裤', '米白棉质胸罩、米白棉质内裤', '灰色棉袜', '防滑低帮皮鞋', '银叶胸针', '冷静', '未变化', '未变化', '未变化', '未变化', '正常');",
       "deleteNode": "当前情景中若该角色不在场时删除条目。",
-      "updateNode": "【严禁写入主角】本表仅记录当前在场的 NPC / 攻略角色，禁止写入主角本人（主角状态仅记于「主角信息」表）。\n该角色在当前情景中持续存在时，每回合必须核对并更新角色动态（当前状态/内心想法/下一步打算/情绪）、装束 7 项常驻词条；生理状态 5 项在 is_lewd = '否'（或本轮正文无亲密/色情互动）且无明显体表/生理变化时允许在 UPDATE 中省略（保持上轮值），仅在亲密回合或出现明确变化时更新；日常无亲密/生理监测事件时必须将 monitor_events 置空 ''，防止旧轮事件滞留。\nSQL示例: UPDATE present_characters SET status_text = '俯身查看门缝露水', inner_thought = '不对劲，温度读数反常', next_plan = '记录读数并询问{{user}}', current_outfit = '深绿园艺工装', outfit_top = '深绿工装外套、白衬衫', outfit_bottom = '深灰修身长裤', outfit_underwear = '米白棉质胸罩、米白棉质内裤', outfit_socks = '灰色棉袜', outfit_shoes = '防滑低帮皮鞋', outfit_accessory = '银叶胸针', emotion = '警惕', monitor_events = '' WHERE name = '叶澜';",
-      "insertNode": "当前场景有新重要角色或恋爱对象出现时新增条目，必须完整填齐角色动态、装束 7 项常驻词条与生理状态 5 项常驻词条（无变化部位填“未变化”，“其他部位”填“正常”，未穿戴填“无”，日常 monitor_events 填 ''）。\nSQL示例: INSERT INTO present_characters (name, status_text, inner_thought, next_plan, current_outfit, outfit_top, outfit_bottom, outfit_underwear, outfit_socks, outfit_shoes, outfit_accessory, emotion, chest_state, genital_state, mouth_state, anal_state, other_body_state, monitor_events) VALUES ('周栖', '推门进入北侧侧门', '怕错过异常现象', '取出温控笔测温', '浅灰休闲工装', '浅灰针织衫', '卡其工装裤', '无', '白色短袜', '帆布鞋', '温控笔', '专注', '未变化', '未变化', '未变化', '未变化', '正常', '');",
-      "ddl": "CREATE TABLE present_characters ( -- 在场角色表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  name TEXT NOT NULL UNIQUE, -- 姓名\n  status_text TEXT, -- 当前状态\n  inner_thought TEXT, -- 内心想法\n  next_plan TEXT, -- 下一步打算\n  current_outfit TEXT, -- 当前穿搭\n  outfit_top TEXT, -- 上装\n  outfit_bottom TEXT, -- 下装\n  outfit_underwear TEXT, -- 内衣/内裤\n  outfit_socks TEXT, -- 袜子\n  outfit_shoes TEXT, -- 鞋子\n  outfit_accessory TEXT, -- 饰品\n  emotion TEXT, -- 情绪\n  chest_state TEXT, -- 胸部\n  genital_state TEXT, -- 下体\n  mouth_state TEXT, -- 口穴\n  anal_state TEXT, -- 菊穴\n  other_body_state TEXT, -- 其他部位\n  monitor_events TEXT -- 本轮监测事件\n);\n",
+      "updateNode": "【严禁写入主角】本表仅记录当前在场的 NPC / 攻略角色，禁止写入主角本人（主角状态仅记于「主角信息」表）。\n该角色在当前情景中持续存在时，每回合必须核对并更新角色动态（当前状态/内心想法/下一步打算/情绪）、装束 7 项常驻词条；生理状态 5 项在 is_lewd = '否'（或本轮正文无亲密/色情互动）且无明显体表/生理变化时允许在 UPDATE 中省略（保持上轮值），仅在亲密回合或出现明确变化时更新。\nSQL示例: UPDATE present_characters SET status_text = '俯身查看门缝露水', inner_thought = '不对劲，温度读数反常', next_plan = '记录读数并询问{{user}}', current_outfit = '深绿园艺工装', outfit_top = '深绿工装外套、白衬衫', outfit_bottom = '深灰修身长裤', outfit_underwear = '米白棉质胸罩、米白棉质内裤', outfit_socks = '灰色棉袜', outfit_shoes = '防滑低帮皮鞋', outfit_accessory = '银叶胸针', emotion = '警惕' WHERE name = '叶澜';",
+      "insertNode": "当前场景有新重要角色或恋爱对象出现时新增条目，必须完整填齐角色动态、装束 7 项常驻词条与生理状态 5 项常驻词条（无变化部位填“未变化”，“其他部位”填“正常”，未穿戴填“无”）。\nSQL示例: INSERT INTO present_characters (name, status_text, inner_thought, next_plan, current_outfit, outfit_top, outfit_bottom, outfit_underwear, outfit_socks, outfit_shoes, outfit_accessory, emotion, chest_state, genital_state, mouth_state, anal_state, other_body_state) VALUES ('周栖', '推门进入北侧侧门', '怕错过异常现象', '取出温控笔测温', '浅灰休闲工装', '浅灰针织衫', '卡其工装裤', '无', '白色短袜', '帆布鞋', '温控笔', '专注', '未变化', '未变化', '未变化', '未变化', '正常');",
+      "ddl": "CREATE TABLE present_characters ( -- 在场角色表\n  row_id INTEGER PRIMARY KEY, -- 行号\n  name TEXT NOT NULL UNIQUE, -- 姓名\n  status_text TEXT, -- 当前状态\n  inner_thought TEXT, -- 内心想法\n  next_plan TEXT, -- 下一步打算\n  current_outfit TEXT, -- 当前穿搭\n  outfit_top TEXT, -- 上装\n  outfit_bottom TEXT, -- 下装\n  outfit_underwear TEXT, -- 内衣/内裤\n  outfit_socks TEXT, -- 袜子\n  outfit_shoes TEXT, -- 鞋子\n  outfit_accessory TEXT, -- 饰品\n  emotion TEXT, -- 情绪\n  chest_state TEXT, -- 胸部\n  genital_state TEXT, -- 下体\n  mouth_state TEXT, -- 口穴\n  anal_state TEXT, -- 菊穴\n  other_body_state TEXT -- 其他部位\n);\n",
       "tableAliases": [
         "在场角色表",
         "即时生理反应表",
@@ -614,8 +614,7 @@
         "下体",
         "口穴",
         "菊穴",
-        "其他部位",
-        "本轮监测事件"
+        "其他部位"
       ]
     ],
     "updateConfig": {
@@ -663,6 +662,101 @@
       "sqlInjectionTemplate": ""
     },
     "orderNo": 7,
+    "domain": "chat",
+    "type": "dynamic",
+    "enable": true,
+    "required": false
+  },
+  "sheet_intimate_monitor": {
+    "uid": "sheet_intimate_monitor",
+    "name": "私密监测表",
+    "sourceData": {
+      "note": "独立记录所有准入的女性或具备受孕体质角色的生理基线、正文事实反向校准与每轮量化亲密事件（方案1+2混合架构：常驻基线校准区 + 本轮量化事件区，不直接注入世界书）。\n【准入边界】仅收录明确为女性或具备受孕体质（双性/扶她/Omega/特殊可孕体质）的恋爱对象、重要角色及符合条件的主角；姓名必须与角色表/主角信息表完全一致，禁止写「主角」「{{user}}」等代称；纯男性角色严禁入表。\n【常驻基线与正文校准区（fertility_trait ~ baseline_profile）】\n- fertility_trait（受孕体质）：枚举 普通 / 易孕 / 难孕 / 未初潮 / 不孕。\n- phys_state_sync（生理与孕程校准）：正文未指明具体周期/孕情时保持「自动推演」。一旦开局设定或本轮正文明确写出或揭露生理期、怀孕或结局事实，必须立即更新此列校准：\n  • 生理期：经期 / 经期:D2 / 卵泡期 / 卵泡期:D9 / 排卵期 / 排卵期:D14 / 黄体期 / 黄体期:D21（也支持直接写 D1~D28）\n  • 怀孕：怀孕:周数:父亲真名:未知|起疑|已知（双胞胎加 :双胎，如 怀孕:8周:伊原:已知 或 怀孕:12周:林某:起疑:双胎）\n  • 仅孕情知情变化：知情:未知 / 知情:起疑 / 知情:已知\n  • 分娩/流产结案：产后:分娩:父亲真名 / 产后:分娩暂离:父亲真名 / 产后:妊娠中止:父亲真名（可附 :天数）\n- tattoo_state（淫纹状态）：无 或 开花:1~5 / 堕落:1~5 / 圣翼:1~5 / 隶属:1~5。\n- phys_modifiers（子宫与用药状态）：无 或用分号组合 紧急避孕药（仅真实吞服时填，未服或打算服严禁填）/ 排卵诱发剂 / 双排卵 / 着床稳定 / 防护:生效 / 防护:解除 / 子宫:闭合 / 子宫:微张 / 子宫:下沉。\n- innate_defense（防线与先天特质）：如 防线:中;易羞;易湿/容易高潮/怕痛/潮喷/母乳/洁癖/天生名器/气味弱点。\n- baseline_profile（开发基线与历史铭牌）：开局或首次登场时结合人设精准填写。处女清纯角色从 M0/B0/C0/V0/A0/宫0/精0 起步；人妻/熟女/魅魔/老恋人按人设直接给出初始等级与感情阶段：处女或非处;M0~5/B0~5/C0~5/V0~5/A0~5/宫0~3/精0~5;爱:初识|思慕|恋慕|相思相爱/欲:矜持|初尝贪欢|爱欲|淫乱;初吻/初口/初夜/初后庭:对象真名·简述;合意:对象真名:接吻/亲密/无套/危险日/精饮/后庭/公开/全开;印记:前任名。\n【本轮量化事件区（event_seq ~ round_milestones）】\n- 日常零开销铁律：若本轮正文该角色未发生任何亲密接触、自慰、体液射入/排出、服药或生理事实校准，严禁执行无意义的 UPDATE（0 SQL 输出，保持原行不变，前端按 event_seq 幂等跳过）。仅校准列有变化但无亲密动作时，只 UPDATE 对应校准列且不要递增 event_seq。\n- 亲密回合精确量化铁律：一旦本轮该角色发生亲密动作/自慰/内射/排液，必须执行 event_seq = event_seq + 1 并更新 event_time，逐项覆盖本轮全部动作列（本轮未触及的部位必须显式写 0，未发生的文本列写空字符串，严禁沿用上一轮旧数值）：\n  • round_partners（本轮互动对象）：对象真名（自慰填 自身；一男多女3P/4P在各女角色行各自填男方真名；一女多男3P/4P用 / 分隔列出全部对象真名，如 伊原/林某）。\n  • stim_m（唇口次数）：接吻/口交/深喉/舔净；stim_b（胸部次数）：抚胸/吮乳/乳交；stim_c（阴蒂次数）：阴蒂/蹭核/自慰；stim_v（阴道次数）：阴道插入抽插；stim_a（后庭次数）：后庭插入；stim_womb（宫口次数）：深顶宫口/灌宫。全部填非负整数。\n  • zone_orgasms（本轮绝顶明细）：按部位列出本轮高潮次数，格式 M:次数/B:次数/C:次数/V:次数/A:次数/宫:次数/潮喷:次数（如 C:1/V:2/宫:1，未高潮留空）。\n  • creampie_log（本轮内射明细）：阴道内射按来源用分号分隔，格式 来源真名:次数:体积或档位[:浓厚][:戴套]（正文写明毫升数直写如 伊原:1:120ml:浓厚；未写具体数值填 少量/常量/大量；一女多男同轮多人内射如 伊原:1:常量;林某:2:大量:浓厚；无内射留空）。\n  • fluid_and_drain（其他体液与宫腔排出）：精饮:次数;肛射:次数;体表:次数;排出:少量|大量|排空（若先排出旧精液再承受本轮交合写 先排出:少量|大量|排空；无留空）。\n  • round_milestones（本轮突破与情景）：按需分号拼接 延续:阴道续|后庭续;情景:合意|强迫|公开|道具|拘束|主动挑逗;V印记:对象真名;合意:对象真名:接吻/亲密/无套/危险日/精饮/后庭/公开/全开;初吻|初口|初夜|初后庭:对象真名·15字情景;关系:思慕|恋慕|相思相爱|反发|消反发。",
+      "initNode": "故事初始化时，为所有已登场的准入女性或可孕角色（及开启追踪的女性/可孕主角）各插入一行，结合角色卡人设与世界书精准填写受孕体质、校准状态、防线特质与初始开发基线。\nSQL示例: INSERT INTO intimate_monitor (name, fertility_trait, phys_state_sync, tattoo_state, phys_modifiers, innate_defense, baseline_profile, event_seq, event_time, round_partners, stim_m, stim_b, stim_c, stim_v, stim_a, stim_womb, zone_orgasms, creampie_log, fluid_and_drain, round_milestones) VALUES ('陆时时', '普通', '自动推演', '无', '无', '防线:低;易羞;易湿', '非处;M1/B1/C1/V1/A0/宫0/精0;爱:恋慕/欲:初尝贪欢;初夜:伊原·夏夜初尝;合意:伊原:接吻/亲密', 0, '', '', 0, 0, 0, 0, 0, 0, '', '', '', '');",
+      "deleteNode": "禁止常规删除（离场角色必须保留档案行以持续推演周期、精液池衰减与孕程）。",
+      "updateNode": "日常无亲密事件且无校准变化时严禁执行 UPDATE（保持 event_seq 不变，0 SQL 输出）。\n仅当正文明确揭示/变更了生理期、孕情、淫纹、用药或防线时，只 UPDATE 对应校准列，不要递增 event_seq。\n当本轮发生亲密动作/自慰/内射/排液时，必须执行 event_seq = event_seq + 1 并覆盖全部量化事件列（未触及部位写 0，未发生文本列写空字符串）。字符串内键值一律用冒号 :，分隔一律用斜杠 / 或分号 ;。\nSQL示例(亲密回合): UPDATE intimate_monitor SET event_seq = event_seq + 1, event_time = '2026-05-01 22:30', round_partners = '伊原/林某', stim_m = 2, stim_b = 3, stim_c = 1, stim_v = 4, stim_a = 0, stim_womb = 1, zone_orgasms = 'C:1/V:2/宫:1', creampie_log = '伊原:1:常量;林某:2:120ml:浓厚', fluid_and_drain = '精饮:1;排出:少量', round_milestones = '情景:合意;V印记:林某;合意:伊原:无套' WHERE name = '陆时时';\nSQL示例(仅事实校准): UPDATE intimate_monitor SET phys_state_sync = '怀孕:8周:伊原:已知', phys_modifiers = '无' WHERE name = '陆时时';",
+      "insertNode": "有新的女性或可孕角色首次登场/建档时新增唯一一行（纯男性角色严禁入表），按其人设精准填写初始基线。\nSQL示例: INSERT INTO intimate_monitor (name, fertility_trait, phys_state_sync, tattoo_state, phys_modifiers, innate_defense, baseline_profile, event_seq, event_time, round_partners, stim_m, stim_b, stim_c, stim_v, stim_a, stim_womb, zone_orgasms, creampie_log, fluid_and_drain, round_milestones) VALUES ('叶澜', '易孕', '排卵期:D14', '无', '无', '防线:高;感官抗拒', '处女;M0/B0/C0/V0/A0/宫0/精0;爱:初识/欲:矜持', 0, '', '', 0, 0, 0, 0, 0, 0, '', '', '', '');",
+      "ddl": "CREATE TABLE intimate_monitor ( -- 私密监测表\n  row_id INTEGER PRIMARY KEY, -- row_id\n  name TEXT NOT NULL UNIQUE, -- 姓名\n  fertility_trait TEXT NOT NULL DEFAULT '普通' CHECK(fertility_trait IN ('普通', '易孕', '难孕', '未初潮', '不孕')), -- 受孕体质\n  phys_state_sync TEXT NOT NULL DEFAULT '自动推演', -- 生理与孕程校准\n  tattoo_state TEXT NOT NULL DEFAULT '无', -- 淫纹状态\n  phys_modifiers TEXT NOT NULL DEFAULT '无', -- 子宫与用药状态\n  innate_defense TEXT NOT NULL DEFAULT '防线:中', -- 防线与先天特质\n  baseline_profile TEXT NOT NULL DEFAULT '处女;M0/B0/C0/V0/A0/宫0/精0;爱:初识/欲:矜持', -- 开发基线与历史铭牌\n  event_seq INTEGER NOT NULL DEFAULT 0 CHECK(event_seq >= 0), -- 事件序号\n  event_time TEXT NOT NULL DEFAULT '', -- 最近事件时间\n  round_partners TEXT NOT NULL DEFAULT '', -- 本轮互动对象\n  stim_m INTEGER NOT NULL DEFAULT 0 CHECK(stim_m >= 0), -- 唇口次数\n  stim_b INTEGER NOT NULL DEFAULT 0 CHECK(stim_b >= 0), -- 胸部次数\n  stim_c INTEGER NOT NULL DEFAULT 0 CHECK(stim_c >= 0), -- 阴蒂次数\n  stim_v INTEGER NOT NULL DEFAULT 0 CHECK(stim_v >= 0), -- 阴道次数\n  stim_a INTEGER NOT NULL DEFAULT 0 CHECK(stim_a >= 0), -- 后庭次数\n  stim_womb INTEGER NOT NULL DEFAULT 0 CHECK(stim_womb >= 0), -- 宫口次数\n  zone_orgasms TEXT NOT NULL DEFAULT '', -- 本轮绝顶明细\n  creampie_log TEXT NOT NULL DEFAULT '', -- 本轮内射明细\n  fluid_and_drain TEXT NOT NULL DEFAULT '', -- 其他体液与宫腔排出\n  round_milestones TEXT NOT NULL DEFAULT '' -- 本轮突破与情景\n);",
+      "tableAliases": [
+        "私密监测表",
+        "生理与私密监测表",
+        "私密开发监测表",
+        "intimate_monitor",
+        "sheet_intimate_monitor",
+        "simijiancebiao"
+      ]
+    },
+    "content": [
+      [
+        "row_id",
+        "姓名",
+        "受孕体质",
+        "生理与孕程校准",
+        "淫纹状态",
+        "子宫与用药状态",
+        "防线与先天特质",
+        "开发基线与历史铭牌",
+        "事件序号",
+        "最近事件时间",
+        "本轮互动对象",
+        "唇口次数",
+        "胸部次数",
+        "阴蒂次数",
+        "阴道次数",
+        "后庭次数",
+        "宫口次数",
+        "本轮绝顶明细",
+        "本轮内射明细",
+        "其他体液与宫腔排出",
+        "本轮突破与情景"
+      ]
+    ],
+    "updateConfig": {
+      "uiSentinel": -1,
+      "contextDepth": -1,
+      "updateFrequency": -1,
+      "batchSize": -1,
+      "skipFloors": -1,
+      "sendLatestRows": -1,
+      "groupId": -1
+    },
+    "exportConfig": {
+      "enabled": false,
+      "injectIntoWorldbook": false,
+      "splitByRow": false,
+      "entryName": "私密监测表",
+      "entryType": "constant",
+      "keywords": "",
+      "preventRecursion": true,
+      "injectionTemplate": "",
+      "extraIndexEnabled": false,
+      "extraIndexEntryName": "私密监测表-索引",
+      "extraIndexColumns": [],
+      "extraIndexColumnModes": {},
+      "extraIndexInjectionTemplate": "",
+      "entryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10000
+      },
+      "extraIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 10010
+      },
+      "fixedEntryPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99990
+      },
+      "fixedIndexPlacement": {
+        "position": "at_depth_as_system",
+        "depth": 2,
+        "order": 99991
+      },
+      "sqlInjectionTemplate": ""
+    },
+    "orderNo": 8,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -741,7 +835,7 @@
       },
       "sqlInjectionTemplate": ""
     },
-    "orderNo": 8,
+    "orderNo": 9,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -813,7 +907,7 @@
       },
       "sqlInjectionTemplate": ""
     },
-    "orderNo": 9,
+    "orderNo": 10,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -892,7 +986,7 @@
         "order": 99991
       }
     },
-    "orderNo": 10,
+    "orderNo": 11,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -971,7 +1065,7 @@
       },
       "sqlInjectionTemplate": ""
     },
-    "orderNo": 11,
+    "orderNo": 12,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -1048,7 +1142,7 @@
       },
       "sqlInjectionTemplate": ""
     },
-    "orderNo": 12,
+    "orderNo": 13,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -1127,7 +1221,7 @@
       },
       "sqlInjectionTemplate": ""
     },
-    "orderNo": 13,
+    "orderNo": 14,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,
@@ -1137,7 +1231,7 @@
     "uid": "sheet_check_suggestions",
     "name": "检定建议表",
     "sourceData": {
-      "note": "记录每轮剧情后提供给玩家的5条行动建议及对应检定命令。此表固定保留5行，row_id 必须为1~5；每轮必须覆盖写入全部5行，不得少于或多于5行。\n\n- 列0: 展示文本 - 前端展示给用户看的自然语言行动选项，不暴露骰子命令、检定术语和后台结构，长度12–60字。\n- 列1: 骰子命令 - 前端解析执行的极简DSL命令，不展示给用户，必须严格符合下方 DSL 命令格式。\n\n<检定规则>\n【检定规则】\n使用恋爱日常检定：掷 1d100，结果小于等于属性值则推进顺利。检定不用于强迫角色产生感情，只判断本次行动对日常相处、关系状态、情绪张力、误会、距离感或剧情推进造成的影响。\n\n普通检定与对抗检定都必须使用角色表中已有的基础属性 base_attributes 或特殊属性 special_attributes，避免临时编造属性。\n\n【基础属性规则】\n基础属性 base_attributes 是所有角色应已具备的通用属性，用于保证任何角色都能参与普通检定、对抗检定和成长检定。基础属性固定为以下6项，必须全部出现，不得缺项、改名或新增基础属性：\n- 健康：身体状态、疾病、恢复、受伤、疲劳、熬夜、酒量等身体承受力。\n- 力量：搬运、扶起、拉住、护住、撑住、推开障碍等身体力量相关行动。\n- 敏捷：动作反应、身体协调、及时接住、避开、追上、抢先一步等即时行动。\n- 理智：在争执、误会、吃醋、诱惑、压力、修罗场中保持冷静判断。理智不是SAN，只表示日常关系场景里的判断和抗压。\n- 观察：发现客观可见的细节、异常、环境变化、物品痕迹和对方外在状态。观察负责“注意到什么”，不直接等于理解对方情绪。\n- 魅力：外貌、气质、声音、姿态、打扮、存在感和吸引他人注意的能力。魅力不强迫角色产生感情，只影响注意力、第一印象、暧昧机会和社交气氛。\n\nbase_attributes 格式固定为：\n健康=数值；力量=数值；敏捷=数值；理智=数值；观察=数值；魅力=数值\n\n【数值范围】\n所有基础属性与特殊属性均为10-90。\n- 普通人常见范围：40-65。\n- 明显短板：10-35。\n- 明显优势：66-80。\n- 顶尖能力：81-90，仅限设定强支撑的角色。\n- 不得超过90，不得低于10。\n- 成长后属性最高不得超过90；若成长结果会超过90，按90记录。\n\n【特殊属性规则】\nspecial_attributes 用于体现角色差异，不是所有角色都必须拥有。为了避免资料过长，special_attributes 默认可以为NULL；在查询结果中若显示为空字符串，视同 NULL。\n\n仅当角色具备明确职业、技能、兴趣、身份优势、恋爱风格、剧情功能、长期互动价值，或其是恋爱对象/重要角色时，角色表中才应具有特殊属性。\n\n生成数量建议：\n- 普通龙套：NULL或1项。\n- 功能性龙套：1-2项。\n- 重要配角：2-3项。\n- 恋爱对象/长期重要角色：3-5项。\n- 除非剧情强烈需要，建议避免超过5项。\n\nspecial_attributes 格式为：\n属性名=数值；属性名=数值\n\n没有特殊属性时填写NULL。\n\n特殊属性可从以下方向中选择，但必须贴合角色设定和当前剧情，不得为了凑数生成：\n- 日常生活类：照顾、家务、厨艺、收纳、理财、维修、驾驶、宠物照料、医疗常识。\n- 计划执行类：规划、应变、调查、学习、工作、谈判、危机处理、时间管理。\n- 社交恋爱类：沟通、察言观色、话术、礼仪、调情、克制、撒娇、安抚、拒绝、伪装平静。\n- 才艺兴趣类：音乐、摄影、绘画、舞蹈、写作、手作、运动、游戏、烘焙、园艺。\n- 身份剧情类：商业、人脉、法律、医学、表演、侦查、格斗、神秘学、贵族礼仪、黑客。\n\n恋爱对象或长期重要角色允许生成更贴合个人设定的专属特殊属性，例如：雨天照顾、旧伤护理、舞台控场、冷场补救、秘密隐瞒、占有欲克制、多线周旋、纪念日规划、手作礼物、夜宵投喂。专属属性必须短、明确、可用于检定，不能写成一句设定描述。\n\n【检定时机】\n适合检定：行动有不确定性，且结果会影响日常相处、关系推进、误会、气氛、距离感、外部介入或剧情转折。\n\n不适合检定：只是普通同行、吃饭、换场、等待、寒暄，且没有实际关系变化或失败代价。\n\n明显自然成立时写“必成”；明显越界、违背当前关系状态或对方已明确拒绝时写“必败”；不需要随机性时写“无”。\n\n【属性选择原则】\n1. 普通检定与对抗检定必须使用角色表中已有的基础属性或特殊属性，避免临时编造属性。\n2. 有精准特殊属性时，优先使用特殊属性；没有精准特殊属性时，使用最接近的基础属性。\n3. 一个行动只选择最关键、最有不确定性的一个属性，建议避免同时堆多个属性。\n4. 身体状态、疲劳、生病、受伤优先用健康；搬运、护住、拉住、撑住优先用力量；追上、接住、避开、抢先一步优先用敏捷。\n5. 争执、吃醋、诱惑、修罗场、压力判断优先用理智；发现外部细节和异常优先用观察；第一印象、吸引力、被关注和暧昧机会优先用魅力。\n6. 日常照料、做饭、家务、约会安排、财务、突发事件、社交周旋、调情、拒绝、安抚等，如果角色有对应特殊属性，优先使用对应特殊属性；没有时退回最接近的基础属性。\n7. 信任、亲密、边界、暧昧程度、占有欲、公开程度、稳定度、共同回忆等是关系状态，不作为常规检定属性。它们只用于调整难度、奖惩骰和结果解释。\n\n【对抗检定原则】\n对抗检定表示双方意图、情绪或节奏发生拉扯，不表示强行压倒对方。\n\n常见对抗结构：\n- 察觉 vs 掩饰：对抗 <user> 观察 vs 角色 克制 / 伪装平静 / 理智\n- 沟通 vs 回避：对抗 <user> 沟通 vs 角色 理智 / 克制 / 拒绝\n- 照顾 vs 逞强：对抗 <user> 照顾 vs 角色 理智 / 健康 / 克制\n- 主动靠近 vs 保持距离：对抗 <user> 魅力 / 调情 / 沟通 vs 角色 理智 / 克制\n- 稳住场面 vs 外部介入：对抗 <user> 应变 / 话术 / 社交 vs 旁人 话术 / 魅力 / 观察\n\n【难度与奖惩】\n完成目标难度较高时，可写 难度=困难 或 难度=极难；正常难度建议避免写该参数。\n\n当角色明显处于优势或劣势地位时，可以指定奖惩骰。格式为 奖惩=奖励1 或 奖惩=惩罚1；没有明确奖惩时建议避免写该参数。\n\n信任高、气氛轻松、准备充分、共同回忆正向触发时，可给奖励1或降低难度；误会未解、气氛紧张、公开程度敏感、越过已知边界时，可给惩罚1或提高难度；严重越界时应写必败。\n\n【展示文本约束】\n1. 数量：必须恰好 5 条，每条非空。\n2. 视角：默认由玩家角色发起行动，写“玩家角色对角色做什么”。不写主角内心独白，不写角色视角的心理活动。\n3. 写法：使用限知第三人称或省略主语的外部动作句，只描写外部可见的行动。避免使用第一人称、第二人称，避免称呼用户姓名。\n   √ 小心翼翼试探她的反应\n   √ 假装没注意到他的目光，继续往前走\n   √ 在她开口之前，把一直没送出手的信放在桌上\n   × 你看着他，心里想他是不是也喜欢我\n   × 艾莉丝内心一阵甜蜜，却装作若无其事\n\n4. 内容方向：\n5 条选项必须紧贴最新剧情中的恋爱互动、误会、靠近、退缩、吃醋、邀约、告白、和解、等待回应等关系节点。\n每条都要让读者看出会推动关系进展、制造误会、拉近距离或引发转折。\n\n5. 五条选项方向必须区分：\n- 第 1 条：主动推进 —— 主动做出一个贴合当前剧情的行动，使关系或事件继续向前。\n- 第 2 条：正面回应 —— 对当前的冲突、暗示、请求、沉默或变化给出明确反应。\n- 第 3 条：亲密试探 —— 贴合当前场景与关系状态，通过肢体贴近、触碰、挑逗、暗示或私密邀约制造情欲张力，自然引导气氛向亲密或性行为过渡（若已处于亲密/色色状态，则承接当前节奏继续深入前戏或挑逗）。\n- 第 4 条：推进性行为 —— 贴合当前情境与环境条件，采取更直接主动的亲密或性行为动作（如顺势压近、宽衣、深吻、实质接触或升级体位/玩法），明确推动性行为发生或升温；若明显违背关系边界或对方抗拒，则按规则给高难度/惩罚骰或 `必败`。\n- 第 5 条：快进剧情 —— 跳出当前即时互动，推进到下一个关键时间点、场景或事件节点；不得写成纯功能按钮，不得直接替玩家决定最终结果。\n\n6. 检定类型：\n检定类型应根据剧情自然决定，可包含普通检定、对抗检定、必成、必败、无。展示文本中不得出现检定类型、属性名、难度、奖惩或骰子命令。不得为了凑齐检定类型而制造不合剧情的越界行动。\n\n【DSL 命令】\n普通检定：\n检定 <角色> <属性> [难度=困难|极难] [奖惩=奖励1|惩罚1]\n\n对抗检定：\n对抗 <发起者> <属性> vs <对手> <属性> [难度=困难|极难] [奖惩=奖励1|惩罚1]\n\n固定成功：\n必成\n\n固定失败：\n必败\n\n无需检定：\n无\n\nDSL 约束：\n1. 普通检定和对抗检定的角色名必须来自角色属性来源查询结果，不得临时编造角色。\n2. 普通检定和对抗检定的属性名必须来自该角色已有的 base_attributes 或 special_attributes，不得临时编造属性。\n3. 对抗检定的对手必须使用已有实名，不得使用“她”“他”“对方”“某人”等泛称。该限制仅针对 dice_command；display_text 中可根据剧情使用“他”“她”等自然指代。\n4. <user> 可作为玩家角色名使用。\n5. 正常难度建议避免写“难度=普通”；只有困难或极难时才写难度参数。\n6. 没有明确奖惩时建议避免写奖惩参数。\n7. dice_command 字段只能写 DSL 命令本体，不得写解释、括号说明或多余文本。\n\n【格式示例】\n以下示例用于说明展示文本与骰子命令的对应关系。生成时必须根据当前剧情、角色与属性重新编写，不得直接复用。示例中的“角色名”仅为占位，实际生成时必须替换为查询结果中的已有实名。\n\n1. 展示文本：把伞往她那边偏了一点，装作没注意到肩头已经被雨打湿。\n   骰子命令：检定 <user> 照顾\n\n2. 展示文本：在他移开视线之前，把刚才没说完的话轻声补上。\n   骰子命令：检定 <user> 沟通 难度=困难\n\n3. 展示文本：假装没有听出她话里的试探，低头整理袖口避开那道目光。\n   骰子命令：对抗 <user> 理智 vs 角色名 察言观色\n\n4. 展示文本：几个人同时看过来时，先用一句轻松的玩笑把快要凝住的场面带过去。\n   骰子命令：检定 <user> 话术 奖惩=惩罚1\n\n5. 展示文本：换上精心挑选的衣服走进聚会，没有主动开口，只让短暂对视停留得久一点。\n   骰子命令：检定 <user> 魅力\n\n6. 展示文本：没有继续追问，只陪他走到街口，等这阵沉默自己落下去。\n   骰子命令：无\n\n7. 展示文本：在所有人看过来之前，先一步承认那封信确实是自己写的。\n   骰子命令：必成\n\n8. 展示文本：在她已经明确退后之后，仍然强行抓住她的手腕追问答案。\n   骰子命令：必败\n</检定规则>\n\n【角色属性来源】\n每次生成行动建议前必须获取以下查询的最新数据，并只允许使用查询结果中已有的角色名、基础属性和特殊属性。若某个角色没有对应特殊属性，则不得为其临时编造该特殊属性，应退回使用最接近的基础属性。\n\n{[sql \"SELECT 姓名, 普通属性, 特殊属性, 角色状态, 所在地点 FROM (SELECT 0 AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '主角' AS 角色状态, location_name AS 所在地点 FROM protagonist_info UNION ALL SELECT CASE WHEN presence_status='在场' THEN 1 ELSE 2 END AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '恋爱对象:' || presence_status AS 角色状态, location_name AS 所在地点 FROM romance_targets UNION ALL SELECT CASE WHEN presence_status='在场' THEN 3 ELSE 4 END AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '重要角色:' || presence_status AS 角色状态, location_name AS 所在地点 FROM important_non_romance) ORDER BY sort_order, 姓名\"]}\n\n【生成要求】\n1. 每轮必须生成并覆盖写入恰好5条行动建议。\n2. row_id 必须固定为1、2、3、4、5。\n3. display_text 与 dice_command 都必须是非空字符串。\n4. display_text 只给玩家看，不得暴露 dice_command。\n5. dice_command 只给前端解析，不得写自然语言解释。\n6. 五条选项必须紧贴最新剧情，优先围绕当前恋爱互动、情感波动、关系阻碍、约定、误会、试探、邀约、告白、吃醋、和解等内容。\n7. 若当前剧情无明显恋爱节点，则围绕当前场景中最可能推动关系或剧情变化的行动生成。\n8. 不得生成 row_id=1~5 之外的记录。\n9. 不得少写、漏写、复用旧选项或生成空选项。",
+      "note": "记录每轮剧情后提供给玩家的5条行动建议及对应检定命令。此表固定保留5行，row_id 必须为1~5；每轮必须覆盖写入全部5行，不得少于或多于5行。\n\n- 列0: 展示文本 - 前端展示给用户看的自然语言行动选项，不暴露骰子命令、检定术语和后台结构，长度12–60字。\n- 列1: 骰子命令 - 前端解析执行的极简DSL命令，不展示给用户，必须严格符合下方 DSL 命令格式。\n\n<检定规则>\n【检定规则】\n使用恋爱日常检定：掷 1d100，结果小于等于属性值则推进顺利。检定不用于强迫角色产生感情，只判断本次行动对日常相处、关系状态、情绪张力、误会、距离感或剧情推进造成的影响。\n\n普通检定与对抗检定都必须使用角色表中已有的基础属性 base_attributes 或特殊属性 special_attributes，避免临时编造属性。\n\n【基础属性规则】\n基础属性 base_attributes 是所有角色应已具备的通用属性，用于保证任何角色都能参与普通检定、对抗检定和成长检定。基础属性固定为以下6项，必须全部出现，不得缺项、改名或新增基础属性：\n- 健康：身体状态、疾病、恢复、受伤、疲劳、熬夜、酒量等身体承受力。\n- 力量：搬运、扶起、拉住、护住、撑住、推开障碍等身体力量相关行动。\n- 敏捷：动作反应、身体协调、及时接住、避开、追上、抢先一步等即时行动。\n- 理智：在争执、误会、吃醋、诱惑、压力、修罗场中保持冷静判断。理智不是SAN，只表示日常关系场景里的判断和抗压。\n- 观察：发现客观可见的细节、异常、环境变化、物品痕迹和对方外在状态。观察负责“注意到什么”，不直接等于理解对方情绪。\n- 魅力：外貌、气质、声音、姿态、打扮、存在感和吸引他人注意的能力。魅力不强迫角色产生感情，只影响注意力、第一印象、暧昧机会和社交气氛。\n\nbase_attributes 格式固定为：\n健康=数值；力量=数值；敏捷=数值；理智=数值；观察=数值；魅力=数值\n\n【数值范围】\n所有基础属性与特殊属性均为10-90。\n- 普通人常见范围：40-65。\n- 明显短板：10-35。\n- 明显优势：66-80。\n- 顶尖能力：81-90，仅限设定强支撑的角色。\n- 不得超过90，不得低于10。\n- 成长后属性最高不得超过90；若成长结果会超过90，按90记录。\n\n【特殊属性规则】\nspecial_attributes 用于体现角色差异，不是所有角色都必须拥有。为了避免资料过长，special_attributes 默认可以为NULL；在查询结果中若显示为空字符串，视同 NULL。\n\n仅当角色具备明确职业、技能、兴趣、身份优势、恋爱风格、剧情功能、长期互动价值，或其是恋爱对象/重要角色时，角色表中才应具有特殊属性。\n\n生成数量建议：\n- 普通龙套：NULL或1项。\n- 功能性龙套：1-2项。\n- 重要配角：2-3项。\n- 恋爱对象/长期重要角色：3-5项。\n- 除非剧情强烈需要，建议避免超过5项。\n\nspecial_attributes 格式为：\n属性名=数值；属性名=数值\n\n没有特殊属性时填写NULL。\n\n特殊属性可从以下方向中选择，但必须贴合角色设定和当前剧情，不得为了凑数生成：\n- 日常生活类：照顾、家务、厨艺、收纳、理财、维修、驾驶、宠物照料、医疗常识。\n- 计划执行类：规划、应变、调查、学习、工作、谈判、危机处理、时间管理。\n- 社交恋爱类：沟通、察言观色、话术、礼仪、调情、克制、撒娇、安抚、拒绝、伪装平静。\n- 才艺兴趣类：音乐、摄影、绘画、舞蹈、写作、手作、运动、游戏、烘焙、园艺。\n- 身份剧情类：商业、人脉、法律、医学、表演、侦查、格斗、神秘学、贵族礼仪、黑客。\n\n恋爱对象或长期重要角色允许生成更贴合个人设定的专属特殊属性，例如：雨天照顾、旧伤护理、舞台控场、冷场补救、秘密隐瞒、占有欲克制、多线周旋、纪念日规划、手作礼物、夜宵投喂。专属属性必须短、明确、可用于检定，不能写成一句设定描述。\n\n【检定时机】\n适合检定：行动有不确定性，且结果会影响日常相处、关系推进、误会、气氛、距离感、外部介入或剧情转折。\n\n不适合检定：只是普通同行、吃饭、换场、等待、寒暄，且没有实际关系变化或失败代价。\n\n明显自然成立时写“必成”；明显越界、违背当前关系状态或对方已明确拒绝时写“必败”；不需要随机性时写“无”。\n\n【属性选择原则】\n1. 普通检定与对抗检定必须使用角色表中已有的基础属性或特殊属性，避免临时编造属性。\n2. 有精准特殊属性时，优先使用特殊属性；没有精准特殊属性时，使用最接近的基础属性。\n3. 一个行动只选择最关键、最有不确定性的一个属性，建议避免同时堆多个属性。\n4. 身体状态、疲劳、生病、受伤优先用健康；搬运、护住、拉住、撑住优先用力量；追上、接住、避开、抢先一步优先用敏捷。\n5. 争执、吃醋、诱惑、修罗场、压力判断优先用理智；发现外部细节和异常优先用观察；第一印象、吸引力、被关注和暧昧机会优先用魅力。\n6. 日常照料、做饭、家务、约会安排、财务、突发事件、社交周旋、调情、拒绝、安抚等，如果角色有对应特殊属性，优先使用对应特殊属性；没有时退回最接近的基础属性。\n7. 信任、亲密、边界、暧昧程度、占有欲、公开程度、稳定度、共同回忆等是关系状态，不作为常规检定属性。它们只用于调整难度、奖惩骰和结果解释。\n\n【对抗检定原则】\n对抗检定表示双方意图、情绪或节奏发生拉扯，不表示强行压倒对方。\n\n常见对抗结构：\n- 察觉 vs 掩饰：对抗 <user> 观察 vs 角色 克制 / 伪装平静 / 理智\n- 沟通 vs 回避：对抗 <user> 沟通 vs 角色 理智 / 克制 / 拒绝\n- 照顾 vs 逞强：对抗 <user> 照顾 vs 角色 理智 / 健康 / 克制\n- 主动靠近 vs 保持距离：对抗 <user> 魅力 / 调情 / 沟通 vs 角色 理智 / 克制\n- 稳住场面 vs 外部介入：对抗 <user> 应变 / 话术 / 社交 vs 旁人 话术 / 魅力 / 观察\n\n【难度与奖惩】\n完成目标难度较高时，可写 难度=困难 或 难度=极难；正常难度建议避免写该参数。\n\n当角色明显处于优势或劣势地位时，可以指定奖惩骰。格式为 奖惩=奖励1 或 奖惩=惩罚1；没有明确奖惩时建议避免写该参数。\n\n信任高、气氛轻松、准备充分、共同回忆正向触发时，可给奖励1或降低难度；误会未解、气氛紧张、公开程度敏感、越过已知边界时，可给惩罚1或提高难度；严重越界时应写必败。\n\n【展示文本约束】\n1. 数量：必须恰好 5 条，每条非空。\n2. 视角：默认由玩家角色发起行动，写“玩家角色对角色做什么”。不写主角内心独白，不写角色视角的心理活动。\n3. 写法：使用限知第三人称或省略主语的外部动作句，只描写外部可见的行动。避免使用第一人称、第二人称，避免称呼用户姓名。\n   √ 小心翼翼试探她的反应\n   √ 假装没注意到他的目光，继续往前走\n   √ 在她开口之前，把一直没送出手的信放在桌上\n   × 你看着他，心里想他是不是也喜欢我\n   × 艾莉丝内心一阵甜蜜，却装作若无其事\n\n4. 内容方向：\n5 条选项必须紧贴最新剧情中的恋爱互动、误会、靠近、退缩、吃醋、邀约、告白、和解、等待回应等关系节点。\n每条都要让读者看出会推动关系进展、制造误会、拉近距离或引发转折。\n\n5. 五条选项方向必须区分：\n- 第 1 条：主动推进 —— 主动做出一个贴合当前剧情的行动，使关系或事件继续向前。\n- 第 2 条：正面回应 —— 对当前的冲突、暗示、请求、沉默或变化给出明确反应。\n- 第 3 条：亲密试探 —— 贴合当前场景与关系状态，通过肢体贴近、触碰、挑逗、暗示或私密邀约制造情欲张力，自然引导气氛向亲密或性行为过渡（若已处于亲密/色色状态，则承接当前节奏继续深入前戏或挑逗）。\n- 第 4 条：推进性行为 —— 贴合当前情境与环境条件，采取更直接主动的亲密或性行为动作（如顺势压近、宽衣、深吻、实质接触或升级体位/玩法），明确推动性行为发生或升温；若明显违背关系边界或对方抗拒，则按规则给高难度/惩罚骰或 `必败`。\n- 第 5 条：快进剧情 —— 跳出当前即时互动，推进到下一个关键时间点、场景或事件节点；不得写成纯功能按钮，不得直接替玩家决定最终结果。\n\n6. 检定类型：\n检定类型应根据剧情自然决定，可包含普通检定、对抗检定、必成、必败、无。展示文本中不得出现检定类型、属性名、难度、奖惩或骰子命令。不得为了凑齐检定类型而制造不合剧情的越界行动。\n\n【DSL 命令】\n普通检定：\n检定 <角色> <属性> [难度=困难|极难] [奖惩=奖励1|惩罚1]\n\n对抗检定：\n对抗 <发起者> <属性> vs <对手> <属性> [难度=困难|极难] [奖惩=奖励1|惩罚1]\n\n固定成功：\n必成\n\n固定失败：\n必败\n\n无需检定：\n无\n\nDSL 约束：\n1. 普通检定和对抗检定的角色名必须来自角色属性来源查询结果，不得临时编造角色。\n2. 普通检定和对抗检定的属性名必须来自该角色已有的 base_attributes 或 special_attributes，不得临时编造属性。\n3. 对抗检定的对手必须使用已有实名，不得使用“她”“他”“对方”“某人”等泛称。该限制仅针对 dice_command；display_text 中可根据剧情使用“他”“她”等自然指代。\n4. <user> 可作为玩家角色名使用。\n5. 正常难度建议避免写“难度=普通”；只有困难或极难时才写难度参数。\n6. 没有明确奖惩时建议避免写奖惩参数。\n7. dice_command 字段只能写 DSL 命令本体，不得写解释、括号说明或多余文本。\n\n【格式示例】\n以下示例用于说明展示文本与骰子命令的对应关系。生成时必须根据当前剧情、角色与属性重新编写，不得直接复用。示例中的“角色名”仅为占位，实际生成时必须替换为查询结果中的已有实名。\n\n1. 展示文本：把伞往她那边偏了一点，装作没注意到肩头已经被雨打湿。\n   骰子命令：检定 <user> 照顾\n\n2. 展示文本：在他移开视线之前，把刚才没说完的话轻声补上。\n   骰子命令：检定 <user> 沟通 难度=困难\n\n3. 展示文本：假装没有听出她话里的试探，低头整理袖口避开那道目光。\n   骰子命令：对抗 <user> 理智 vs 角色名 察言观色\n\n4. 展示文本：几个人同时看过来时，先用一句轻松的玩笑把快要凝住的场面带过去。\n   骰子命令：检定 <user> 话术 奖惩=惩罚1\n\n5. 展示文本：换上精心挑选的衣服走进聚会，没有主动开口，只让短暂对视停留得久一点。\n   骰子命令：检定 <user> 魅力\n\n6. 展示文本：没有继续追问，只陪他走到街口，等这阵沉默自己落下去。\n   骰子命令：无\n\n7. 展示文本：在所有人看过来之前，先一步承认那封信确实是自己写的。\n   骰子命令：必成\n\n8. 展示文本：在她已经明确退后之后，仍然强行抓住她的手腕追问答案。\n   骰子命令：必败\n</检定规则>\n\n【角色属性来源】\n每次生成行动建议前必须获取以下查询的最新数据，并只允许使用查询结果中已有的角色名、基础属性和特殊属性。若某个角色没有对应特殊属性，则不得为其临时编造该特殊属性，应退回使用最接近的基础属性。\n\n{[sql \"SELECT 姓名, 普通属性, 特殊属性, 角色状态, 所在地点 FROM (SELECT 0 AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '主角' AS 角色状态, location_name AS 所在地点 FROM protagonist_info UNION ALL SELECT CASE WHEN presence_status='在场' THEN 1 ELSE 2 END AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '恋爱对象:' || presence_status AS 角色状态, location_name AS 所在地点 FROM romance_targets UNION ALL SELECT CASE WHEN presence_status='在场' THEN 3 ELSE 4 END AS sort_order, name AS 姓名, base_attributes AS 普通属性, COALESCE(special_attributes, '') AS 特殊属性, '重要角色:' || presence_status AS 角色状态, location_name AS 所在地点 FROM important_non_romance) ORDER BY sort_order, 姓名\"]}\n\n【生成要求】\n1. 每轮必须生成并覆盖写入恰好5条行动建议。\n2. row_id 必须固定为1、2、3、4、5。\n3. display_text 与 dice_command 都必须是非空字符串。\n4. display_text 只给玩家看，不得暴露 dice_command。\n5. dice_command 只给前端解析，不得写自然语言解释。\n6. 五条选项必须紧贴最新剧情，优先围绕当前恋爱互动、情感波动、关系阻碍、约定、误会、试探、邀约、告白、吃醋、和解等内容。\n7. 若当前剧情无明显恋爱节点，则围绕当前场景中最可能推动关系或剧情变化的行动生成。\n8. 不得生成 row_id=1~5 之外的记录。\n9. 不得少写、漏写、复用旧选项或生成空选项。\n\n【主角才艺技能清单（可直接作为主角检定属性使用）】\n{[sql \"SELECT skill_name AS 技能名称, skill_category AS 分类, proficiency AS 熟练度 FROM protagonist_skills ORDER BY row_id\"]}\n\n【在场女性防线与合意参考（用于第3条亲密试探、第4条推进性行为的检定难度判定）】\n{[sql \"SELECT name AS 姓名, innate_defense AS 防线特质, baseline_profile AS 开发与合意基线, round_milestones AS 近期突破 FROM intimate_monitor WHERE name IN (SELECT name FROM present_characters) ORDER BY row_id\"]}\n\n【跨表联动检定说明】\n- 主角进行才艺/专业行动时，允许在 dice_command 中直接使用才艺技能表中的技能名称（如 `检定 <user> 摄影`）。\n- 第 3 条（亲密试探）、第 4 条（推进性行为）须结合私密监测表的防线高低与已解锁合意项，合理设定普通/困难/极难/惩罚骰或必成/必败。",
       "initNode": "首次生成行动建议时，根据初始剧情生成5条行动建议，并使用 INSERT OR REPLACE 一次性写入 row_id=1~5。其中第 1 条主动推进、第 2 条正面回应、第 3 条亲密试探（肢体贴近/挑逗/私密暗示）、第 4 条推进性行为（更直接主动的亲密或性行为动作，违背边界时给高难度/惩罚骰或必败）、第 5 条快进剧情。display_text 与 dice_command 都必须是非空字符串，禁止照搬示例。\n\nSQL示例: INSERT OR REPLACE INTO check_suggestions (row_id, display_text, dice_command) VALUES\n(1, '把伞往她那边偏了一点，装作没注意到肩头已经被雨打湿', '检定 <user> 照顾'),\n(2, '在他移开视线之前，轻声补上刚才没说完的话', '检定 <user> 沟通 难度=困难'),\n(3, '借着替她理顺鬓角碎发的动作，指尖顺势轻擦过发烫的耳垂与颈侧', '检定 <user> 魅力'),\n(4, '反手扣住门锁拉近彼此距离，低头吻上她的唇并顺势抚向腰际', '对抗 <user> 魅力 vs 她 理智'),\n(5, '没有继续追问，只陪他走到街口，等这阵沉默自己落下去', '无');",
       "insertNode": "禁止新增 row_id=1~5 之外的记录。除初始化和每轮覆盖写入固定5行外，不得插入第6行或其他 row_id。",
       "updateNode": "每轮交互后必须根据最新剧情重新生成5条行动建议，并用 INSERT OR REPLACE 覆盖写入 row_id=1~5。五条选项必须按固定方向区分：第 1 条主动推进、第 2 条正面回应、第 3 条亲密试探（贴合当前情境通过肢体贴近/触碰/挑逗/私密邀约引导向亲密或性行为过渡）、第 4 条推进性行为（顺势压近/宽衣/深吻/实质接触或升级体位/玩法，明确推动性行为发生或升温；若明显越界或对方抗拒则给高难度/惩罚骰或必败）、第 5 条快进剧情。展示文本必须遵循外部动作句规则，不写内心独白，不使用第一人称或第二人称；骰子命令必须严格从角色属性清单取角色名和属性名，对抗检定对手必须使用已有实名。明显能成功的行动用'必成'，明显失败用'必败'，无需检定用'无'。\n\nSQL示例: INSERT OR REPLACE INTO check_suggestions (row_id, display_text, dice_command) VALUES\n(1, '<展示文本1>', '<骰子命令1>'),\n(2, '<展示文本2>', '<骰子命令2>'),\n(3, '<展示文本3>', '<骰子命令3>'),\n(4, '<展示文本4>', '<骰子命令4>'),\n(5, '<展示文本5>', '<骰子命令5>');",
@@ -1196,7 +1290,7 @@
       "sqlInjectionTemplate": "",
       "injectIntoWorldbook": false
     },
-    "orderNo": 14,
+    "orderNo": 15,
     "domain": "chat",
     "type": "dynamic",
     "enable": true,

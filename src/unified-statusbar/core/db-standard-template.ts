@@ -31,7 +31,7 @@ export function ensureStandardTemplate(): Promise<void> {
   if (!_loading) {
     const loadRaw: Promise<Record<string, unknown>> = isExternalAssetBuild()
       ? fetchDistJson<Record<string, unknown>>('data/db-template-v4.json')
-      : import('../docs/色色灵感数据库模板V5.1.json').then(mod => (mod as { default: Record<string, unknown> }).default);
+      : import('../docs/色色灵感数据库模板V5.3.json').then(mod => (mod as { default: Record<string, unknown> }).default);
     _loading = loadRaw
       .then(tpl => {
         const sheets = Object.fromEntries(

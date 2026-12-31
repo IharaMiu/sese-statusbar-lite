@@ -37,7 +37,8 @@ import { isRefillMode } from './core/refill-mode';
 import { type StyleType, setFollowBottomActive } from './core/constants';
 import { cleanupRetiredRegexScriptsOnce } from './core/legacy-regex-cleanup';
 import { computeFastSheetsDigest, registerSingleShujukuUpdateCallback } from './core/shujuku-adapter';
-import { formatOptionWithDice, parseAttributeMap } from './core/coc7-dice';
+import { formatOptionWithDice, parseAttributeMap, parseSkillRowsToAttributeMap } from './core/coc7-dice';
+import { syncWeatherFromGlobalSheet } from './core/calendar-core';
 import { getToastr } from './core/env';
 import { isTtManagedChatSurface, effectivePositionMode } from './core/tt-chat-surface';
 import { createPersistentSettingsBtn, positionSettingsBtn, updateFloatingBtnVisibility, createFixedToggleBtn, updateFixedToggleBtn, refreshCollapseMenuItems, showFixedToggleOnboarding, initFloatingChrome, resetFixedToggleBtnSignature, syncFixedToggleAi } from './chrome/floating-chrome';
@@ -1134,10 +1135,50 @@ function handleOptionItemClick(el: HTMLElement): void {
   const rawDisplayText = el.getAttribute('data-option-text') || '';
   const diceCmd = el.getAttribute('data-dice-cmd') || '';
   const config = getConfig();
+  const protagName = (getCellByHeader('主角信息', 1, '姓名') || '主角').trim() || '主角';
   const baseAttrText = getCellByHeader('主角信息', 1, '基础属性') || '';
   const specialAttrText = getCellByHeader('主角信息', 1, '特有属性') || '';
-  const attrs = { ...parseAttributeMap(baseAttrText), ...parseAttributeMap(specialAttrText) };
-  const formatted = formatOptionWithDice(rawDisplayText, diceCmd, config.optionsBarDiceMode, attrs);
+  const skillRows: Array<{ name: string; proficiency: string }> = [];
+  const skillSheet = getSheetByName('才艺技能表');
+  if (skillSheet?.content && skillSheet.content.length > 1) {
+    for (let i = 1; i < skillSheet.content.length; i++) {
+      const sName = String(getCellByHeader('才艺技能表', i, '名称') || '').trim();
+      const sProf = String(getCellByHeader('才艺技能表', i, '熟练度') || '').trim();
+      if (sName) skillRows.push({ name: sName, proficiency: sProf });
+    }
+  }
+  const attrs = {
+    ...parseSkillRowsToAttributeMap(skillRows),
+    ...parseAttributeMap(baseAttrText),
+    ...parseAttributeMap(specialAttrText),
+  };
+  const actorAttrsByName: Record<string, Record<string, number>> = {
+    [protagName]: attrs,
+    '<user>': attrs,
+    '{{user}}': attrs,
+    '主角': attrs,
+  };
+  let firstNpcAttrs: Record<string, number> | null = null;
+  for (const tbl of ['恋爱对象表', '重要角色表'] as const) {
+    const sh = getSheetByName(tbl);
+    if (!sh?.content || sh.content.length <= 1) continue;
+    for (let i = 1; i < sh.content.length; i++) {
+      const n = String(getCellByHeader(tbl, i, '姓名') || '').trim();
+      if (!n) continue;
+      const map = {
+        ...parseAttributeMap(getCellByHeader(tbl, i, '基础属性') || ''),
+        ...parseAttributeMap(getCellByHeader(tbl, i, '特有属性') || ''),
+      };
+      if (!actorAttrsByName[n]) actorAttrsByName[n] = map;
+      if (!firstNpcAttrs && Object.keys(map).length > 0) firstNpcAttrs = map;
+    }
+  }
+  if (firstNpcAttrs) {
+    actorAttrsByName['她'] = firstNpcAttrs;
+    actorAttrsByName['他'] = firstNpcAttrs;
+    actorAttrsByName['对方'] = firstNpcAttrs;
+  }
+  const formatted = formatOptionWithDice(rawDisplayText, diceCmd, config.optionsBarDiceMode, attrs, Math.random, actorAttrsByName);
   const displayText = formatted.text;
   if (formatted.rollResult) {
     getToastr()?.info(formatted.rollResult.summaryText, 'CoC7 检定');
@@ -3286,6 +3327,7 @@ async function registerUpdateListener(): Promise<void> {
           perfEnd('tick-achieve');
           perfStart('tick-timeanchor');
           handleTableUpdate(latestTableData);
+          void syncWeatherFromGlobalSheet();
           perfEnd('tick-timeanchor');
           // 生理 · 孕程 · 淫纹 · era 开发引擎（路线 B：搭 shujuku 填表顺风车，幂等去重）
           if (_hasSnapshot && getConfig().intimateMonitorMode !== 'off') {

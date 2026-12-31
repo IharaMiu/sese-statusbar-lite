@@ -154,6 +154,8 @@ export interface StoryImageCharacterProfile {
   /** 衣着块（引擎预格式化整段）：NPC=在场角色表七项（当前穿搭+上装/下装/内衣/袜子/鞋子/饰品）；
    *  主角=衣柜穿搭基线【当前穿搭（衣柜）】。无衣着数据时为空（整段省略）。 */
   outfit?: string;
+  /** 可见体表状态与私密特征（淫纹/显怀/满溢微隆/非默认部位描写）。 */
+  surfaceAndIntimate?: string;
 }
 
 /** 立绘同源格式的单角色资料块（【角色姓名】/【性别】/【年龄】/【外貌特征】/【身体数据】/衣着块）。
@@ -174,6 +176,7 @@ function formatProfileBlock(p: StoryImageCharacterProfile): string {
   // 衣着块由引擎预格式化（NPC=在场角色表七项：当前穿搭+上装/下装/内衣/袜子/鞋子/饰品；
   // 主角=衣柜穿搭基线【当前穿搭（衣柜）】），整段原样注入（同人角色同样保留衣着）。
   if (p.outfit) parts.push(p.outfit);
+  if (p.surfaceAndIntimate) parts.push(`【体表与私密特征】\n${p.surfaceAndIntimate}`);
   return parts.join('\n');
 }
 
@@ -216,6 +219,8 @@ export interface BuildStoryImageInstructionArgs {
   characterSection?: string;
   /** 本轮资料块含【同人】角色（引擎按 profiles 计算）；true 时在结构契约之后注入写死同人规则段。 */
   hasFanworkCharacter?: boolean;
+  /** 当前场景环境与镜头基线（来自 `全局数据表` 与 `世界地图点`）。 */
+  sceneSection?: string;
 }
 
 /** 组装 user_input：任务说明 + 结构要求（内置/自定义）+（含同人角色时）写死同人规则段 + 要求提示词（默认/自定义）+ 角色资料块 + 张数上限 + 正文全文。 */
@@ -234,6 +239,7 @@ export function buildStoryImageInstruction(args: BuildStoryImageInstructionArgs)
   // 同人规则段写死在代码里、紧跟结构契约（用户自定义要求提示词无法覆盖/丢弃它）
   if (args.hasFanworkCharacter) sections.push(STORY_IMAGE_FANWORK_RULE);
   sections.push(`## 要求提示词（生图提示词写法规则，必须逐条遵循）\n${requirement}`);
+  if (args.sceneSection && args.sceneSection.trim()) sections.push(args.sceneSection.trim());
   if (args.characterSection && args.characterSection.trim()) sections.push(args.characterSection.trim());
   sections.push(
     `## 张数上限\n本轮最多输出 ${cap} 个 <UBS_image> 块（在要求提示词张数与该上限之间取较小值）。`,

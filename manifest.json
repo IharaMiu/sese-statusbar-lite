@@ -3,7 +3,7 @@
   "loading_order": 200,
   "js": "index.js",
   "author": "Original author / MistHarbor / IharaMiu (sese-statusbar-lite)",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "homePage": "https://github.com/IharaMiu/sese-statusbar-lite",
   "auto_update": true,
   "minimum_client_version": "1.13.0"

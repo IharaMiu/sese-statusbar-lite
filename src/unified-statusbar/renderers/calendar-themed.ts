@@ -196,10 +196,7 @@ export function buildDetailCardHTML(
     }
     for (const ev of events) {
       html += '<div class="cal-detail-event">';
-      const isMemo = ev.type === 'memo';
-      const actionsHtml = isMemo
-        ? ''
-        : `<span class="cal-ev-actions">` +
+      const actionsHtml = `<span class="cal-ev-actions">` +
           `<button class="cal-ev-edit" data-cal-edit="${ev.id}" type="button" title="编辑">${ubIcon('pencil')}</button>` +
           `<button class="cal-ev-del" data-cal-del="${ev.id}" type="button" title="删除">${ubIcon('trash')}</button>` +
           `</span>`;
@@ -251,10 +248,10 @@ function eventTypeLabel(type: string): string {
 /** 字段在哪些类型下显示（world/major/character）；不在此列表的类型该字段隐藏 */
 const FIELD_SHOW_TYPES: Record<string, readonly CalendarEventType[]> = {
   'major-time': ['major'],
-  'char-time': ['character'],
+  'char-time': ['character', 'memo'],
   'location': ['world', 'major', 'character'],
   'participants': ['world', 'major'],
-  'character-field': ['world', 'character'],
+  'character-field': ['world', 'character', 'memo'],
 };
 
 
@@ -275,7 +272,7 @@ export function buildEventEditModalHTML(
   const dateLabel = formatMonthDay(dateKey);
   const titleText = isEdit ? `编辑事件 · ${dateLabel}` : `新增事件 · ${dateLabel}`;
 
-  const typeBtns = (['world', 'major', 'character'] as const).map(t =>
+  const typeBtns = (['memo', 'character', 'major', 'world'] as const).map(t =>
     `<button class="cal-edit-type-btn${t === type ? ' active' : ''}" data-edit-type="${t}" type="button">${eventTypeLabel(t)}</button>`,
   ).join('');
 

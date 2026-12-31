@@ -15,6 +15,7 @@ import { bindPanZoom, panZoomBy, resetPanZoom, type PanZoomState } from './pan-z
 import { bindLongPressDelegated, swallowGhostClickIfPointerActive, type LongPressHandle } from './long-press';
 import { setButtonBusy } from '../core/busy-state';
 import { getConfig } from '../core/config-store';
+import { syncWorldMapPointsToMapTree } from '../core/map-db-sync';
 import { MAP_BASE_CSS, buildMapThemeVarsCss } from '../styles/map-base';
 import {
   refreshMap,
@@ -935,6 +936,8 @@ async function renderMapLibrary(): Promise<void> {
   if (previewEl) { previewEl.style.display = 'none'; previewEl.innerHTML = ''; }
   const restoreScroll = (): void => { listEl.scrollTop = savedScroll; };
   try {
+    // 打开地图库前零 API 同步 `世界地图点` 与 `地图元素表` 进地图树（不覆盖已生成 SVG 节点）
+    try { await syncWorldMapPointsToMapTree(); } catch { /* best-effort */ }
     // 一次读树索引：listMapLibraryNodes 内部也 readTreeIndex，此处直接派生避免 2 次深拷贝。
     const index = await readTreeIndex();
     const nodes = listAllNodesForUI(index);

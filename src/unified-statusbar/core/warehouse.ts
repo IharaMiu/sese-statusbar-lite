@@ -23,7 +23,14 @@ export interface WarehouseItem {
   uid: number;
   /** 所属仓库分组 id；旧数据缺失时迁移到第一个分组。 */
   groupId: number;
-  data: { 物品名称: string; 类型: string; 数量: string; 描述: string };
+  data: {
+    物品名称: string;
+    类型: string;
+    数量: string;
+    描述: string;
+    情感分量?: string;
+    品质?: string;
+  };
   sourceCard?: string;
 }
 
@@ -176,6 +183,8 @@ function normalizeItems(raw: any[], groups: readonly WarehouseGroup[]): Warehous
         类型: String(it.data?.类型 ?? ''),
         数量: String(it.data?.数量 ?? '1'),
         描述: String(it.data?.描述 ?? ''),
+        ...(typeof it.data?.情感分量 === 'string' && it.data.情感分量.trim() ? { 情感分量: it.data.情感分量.trim() } : {}),
+        ...(typeof it.data?.品质 === 'string' && it.data.品质.trim() ? { 品质: it.data.品质.trim() } : {}),
       },
       ...(typeof it.sourceCard === 'string' && it.sourceCard.trim() ? { sourceCard: it.sourceCard.trim().slice(0, 80) } : {}),
     };
@@ -356,7 +365,14 @@ export async function moveWarehouseItems(uids: number[], targetGroupId: number):
 
 // ===== 入库 =====
 
-export type WarehouseBatchRow = { 物品名称: string; 类型: string; 数量: string; 描述: string };
+export type WarehouseBatchRow = {
+  物品名称: string;
+  类型: string;
+  数量: string;
+  描述: string;
+  情感分量?: string;
+  品质?: string;
+};
 
 function nextWarehouseUid(items: readonly WarehouseItem[]): number {
   return items.reduce((max, item) => Math.max(max, item.uid), 0) + 1;
@@ -419,6 +435,14 @@ export async function addToWarehouseChecked(
       类型: getCellByHeader('物品表', rowIndex, '类型') || '',
       数量: getCellByHeader('物品表', rowIndex, '数量') || '1',
       描述: getCellByHeader('物品表', rowIndex, '描述') || '',
+      ...((() => {
+        const ew = (getCellByHeader('物品表', rowIndex, '情感分量') || '').trim();
+        return ew ? { 情感分量: ew } : {};
+      })()),
+      ...((() => {
+        const q = (getCellByHeader('物品表', rowIndex, '品质') || '').trim();
+        return q ? { 品质: q } : {};
+      })()),
     },
     ...sourceCardField(),
   });
@@ -472,6 +496,8 @@ export async function addItemsToWarehouseChecked(
       类型: String(row.类型 ?? ''),
       数量: String(row.数量 ?? '1'),
       描述: String(row.描述 ?? ''),
+      ...(typeof row.情感分量 === 'string' && row.情感分量.trim() ? { 情感分量: row.情感分量.trim() } : {}),
+      ...(typeof row.品质 === 'string' && row.品质.trim() ? { 品质: row.品质.trim() } : {}),
     },
     ...sourceCardField(),
   }));
@@ -495,8 +521,12 @@ export async function removeFromWarehouse(uid: number): Promise<boolean> {
   const item = items.find(it => it.uid === uid);
   if (!item) return false;
   const inserted = await insertContentRowSqlFirst('物品表', {
-    '物品名称': item.data.物品名称, '类型': item.data.类型,
-    '数量': item.data.数量 || '1', '描述': item.data.描述,
+    '物品名称': item.data.物品名称,
+    '类型': item.data.类型,
+    '数量': item.data.数量 || '1',
+    '情感分量': item.data.情感分量 || '日常',
+    '品质': item.data.品质 || '普通',
+    '描述': item.data.描述,
   });
   if (!inserted) return false;
   if (!await saveItems(items.filter(it => it.uid !== uid))) {
@@ -540,6 +570,8 @@ export async function batchRemoveFromWarehouse(uids: number[]): Promise<boolean>
     '物品名称': it.data.物品名称,
     '类型': it.data.类型,
     '数量': it.data.数量 || '1',
+    '情感分量': it.data.情感分量 || '日常',
+    '品质': it.data.品质 || '普通',
     '描述': it.data.描述,
   }));
   const inserted = await batchInsertRows('物品表', rows);

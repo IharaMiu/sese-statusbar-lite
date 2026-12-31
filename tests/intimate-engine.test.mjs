@@ -315,3 +315,94 @@ test('applyManualCharacterEdits 可编辑生理模式、精液池、五部位等
   assert.equal(phys.markLevel, 0);
   assert.equal(phys.deposits.length, 0);
 });
+
+test('V5.2 私密监测表结构化解析：基线建档、正文事实反向校准、3P多来源与分部位绝顶', () => {
+  // 1. 开局基线（人妻/非处/前任印记/多等级）
+  const base = parser.parseBaselineProfile(
+    '非处;M2/B3/C2/V3/A1/宫1/精2;爱:恋慕/欲:爱欲;初夜:前夫·旧年新婚;合意:伊原:接吻/亲密/无套;印记:前夫',
+    '伊原',
+  );
+  assert.equal(base.virgin, false);
+  assert.equal(base.zones.M, 2);
+  assert.equal(base.zones.V, 3);
+  assert.equal(base.wombLevel, 1);
+  assert.equal(base.semenAddictLevel, 2);
+  assert.equal(base.loveLevel, 2);
+  assert.equal(base.lustLevel, 2);
+  assert.equal(base.imprintPartner, '前夫');
+  assert.equal(base.consents.length, 3);
+  assert.equal(base.consents[0].partner, '伊原');
+
+  const phys = gestation.createFemalePhysState('苏清', 10, { cycleAnchorOffset: 5 });
+  const dev = era.createEraDevState('苏清');
+  const bundle = { phys, dev };
+  era.applyBaselineProfileToBundle(bundle, base, 10, 'standard');
+  assert.equal(dev.zones.V.level, 3, 'V 等级应直接抬升至 Lv.3 且补齐达标门槛');
+  assert.ok(dev.zones.V.orgasms >= 2, 'V 绝顶数应满足 Lv.3 门槛不回弹');
+  assert.equal(dev.imprintCurrentPartner, '前夫');
+  assert.equal(dev.partners['伊原'].consents.raw, true);
+
+  // 2. 正文事实反向校准
+  const calCycle = parser.parsePhysStateSync('经期:D3');
+  assert.deepEqual(calCycle, { kind: 'cycle', cycleDay: 3 });
+  const st = {
+    schema: 1,
+    currentDay: 10,
+    rngSeed: 1,
+    characters: { 苏清: bundle },
+    males: {},
+    processedEvents: {},
+    appliedCalibrations: {},
+    recentLogs: [],
+  };
+  runtime.applyPhysCalibrationToBundle(st, bundle, calCycle);
+  assert.equal(gestation.getCycleInfo(phys, 10).cycleDay, 3);
+  assert.equal(gestation.getCycleInfo(phys, 10).phase, '经期');
+
+  const calPreg = parser.parsePhysStateSync('怀孕:12周:伊原:已知:双胎');
+  assert.deepEqual(calPreg, { kind: 'pregnant', week: 12, father: '伊原', awareness: 'confirmed', twins: true });
+  runtime.applyPhysCalibrationToBundle(st, bundle, calPreg);
+  assert.equal(gestation.getPregnancyStageInfo(phys, 10).week, 12);
+  assert.equal(phys.pregnancy.twins, true);
+  assert.equal(phys.pregnancy.awareness, 'confirmed');
+
+  // 3. 一女多男 3P 量化事件行解析
+  const round = parser.parseIntimateMonitorRow({
+    name: '苏清',
+    eventSeq: 3,
+    eventTime: '2026-05-01 23:00',
+    roundPartners: '伊原/林某',
+    stimM: 2,
+    stimB: 3,
+    stimC: 1,
+    stimV: 4,
+    stimA: 0,
+    stimWomb: 1,
+    zoneOrgasms: 'C:1/V:2/宫:1/潮喷:1',
+    creampieLog: '伊原:1:常量;林某:2:120ml:浓厚',
+    fluidAndDrain: '精饮:1;排出:少量',
+    roundMilestones: '情景:合意;V印记:林某;合意:林某:无套',
+  }, '伊原');
+  assert.equal(round.eventSeq, 3);
+  assert.deepEqual(round.partners, ['伊原', '林某']);
+  assert.equal(round.creampies.length, 2);
+  assert.equal(round.creampies[1].source, '林某');
+  assert.equal(round.creampies[1].explicitMl, 120);
+  assert.equal(round.creampies[1].thick, true);
+  assert.equal(round.drinks, 1);
+  assert.equal(round.imprintPartner, '林某');
+  assert.equal(round.wombDrain?.label, '少量');
+  assert.equal(round.hasRoundActivity, true);
+
+  // 4. 分部位绝顶精准分配（不再全堆在唇口 M）
+  const d2 = era.createEraDevState('叶澜');
+  d2.zones.M.count = 1;
+  d2.zones.V.count = 5;
+  d2.zones.V.exp = 30;
+  era.applyZoneOrgasms(d2, { C: 1, V: 2, womb: 1 }, ['C', 'V'], 'standard');
+  assert.equal(d2.zones.M.orgasms, 0, '未指定唇口高潮时 M 绝顶不应增加');
+  assert.equal(d2.zones.C.orgasms, 1);
+  assert.equal(d2.zones.V.orgasms, 2);
+  assert.equal(d2.wombDev.orgasms, 1);
+  assert.ok(d2.zones.V.level >= 3, 'V 达标后应顺利升至 Lv.3+');
+});

@@ -163,16 +163,101 @@ export interface IntimateCharacterBundle {
   dev: EraDevState;
 }
 
+export interface AppliedCalibrationSnapshot {
+  trait: string;
+  physSync: string;
+  tattoo: string;
+  modifiers: string;
+  innate: string;
+  baseline: string;
+}
+
 export interface IntimateStoreState {
   schema: 1;
   currentDay: number;
   rngSeed: number;
   characters: Record<string, IntimateCharacterBundle>;
   males: Record<string, MalePhysState>;
-  /** 楼层+单元格指纹去重：key = charName，val = `${floorKey}:${hash}` */
+  /** 幂等去重：key = charName，val = `${eventSeq}|${eventTime}|${hash}` */
   processedEvents: Record<string, string>;
+  /** 常驻校准列增量快照：仅当某校准列与上次应用值不同时才覆写引擎状态 */
+  appliedCalibrations: Record<string, AppliedCalibrationSnapshot>;
   /** 仅用于展示最近一次引擎动态日志（最多 30 条） */
   recentLogs: Array<{ day: number; char: string; text: string }>;
+}
+
+export interface IntimateMonitorRowInput {
+  name: string;
+  fertilityTrait?: string;
+  physStateSync?: string;
+  tattooState?: string;
+  physModifiers?: string;
+  innateDefense?: string;
+  baselineProfile?: string;
+  eventSeq?: string | number;
+  eventTime?: string;
+  roundPartners?: string;
+  stimM?: string | number;
+  stimB?: string | number;
+  stimC?: string | number;
+  stimV?: string | number;
+  stimA?: string | number;
+  stimWomb?: string | number;
+  zoneOrgasms?: string;
+  creampieLog?: string;
+  fluidAndDrain?: string;
+  roundMilestones?: string;
+}
+
+export type ParsedPhysCalibration =
+  | { kind: 'cycle'; cycleDay: number }
+  | { kind: 'pregnant'; week: number; father: string; awareness: AwarenessLevel; twins: boolean }
+  | { kind: 'awareness'; awareness: AwarenessLevel }
+  | { kind: 'postpartum'; outcome: PregnancyOutcome; father: string; days?: number };
+
+export interface ParsedZoneOrgasms {
+  M?: number;
+  B?: number;
+  C?: number;
+  V?: number;
+  A?: number;
+  womb?: number;
+  squirt?: number;
+  generic?: number;
+}
+
+export interface ParsedBaselineProfile {
+  virgin?: boolean;
+  zones: Partial<Record<ZoneKey, number>>;
+  wombLevel?: number;
+  semenAddictLevel?: number;
+  loveLevel?: number;
+  lustLevel?: number;
+  firstTimes: Array<{ slot: FirstTimeEntry['slot']; partner: string; note: string }>;
+  consents: Array<{ partner: string; key: ConsentKey | 'all' }>;
+  imprintPartner?: string;
+}
+
+export interface ParsedMonitorRoundEvent {
+  eventSeq: number;
+  eventTime: string;
+  partners: string[];
+  stim: Record<ZoneKey, number> & { womb: number };
+  zoneOrgasms: ParsedZoneOrgasms;
+  creampies: ParsedCreampieSpec[];
+  drinks: number;
+  analEjac: number;
+  surfaceEjac: number;
+  wombDrain?: { rate: number; label: '少量' | '大量' | '排空' | '全部'; before: boolean };
+  ongoingV: boolean;
+  ongoingA: boolean;
+  imprintPartner?: string;
+  scenes: string[];
+  consents: Array<{ partner: string; key: ConsentKey | 'all' }>;
+  firstTimes: Array<{ slot: FirstTimeEntry['slot']; partner: string; note: string }>;
+  relationShift?: '思慕' | '恋慕' | '相思相爱' | '反发' | '消反发';
+  hasRoundActivity: boolean;
+  roundFingerprint: string;
 }
 
 export interface ParsedCreampieSpec {

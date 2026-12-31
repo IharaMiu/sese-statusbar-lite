@@ -272,6 +272,122 @@ export function buildMergeSql(finalRows: ChronicleRow[], cutRowId: number): stri
 }
 
 /**
+ * 构建 `恋爱日记表.关联AM码` 重写映射（供合并提交与一键修复编号后级联更新引用，防止日记与纪要错位）。
+ */
+export function buildAmRemapForSession(allRows: ChronicleRow[], session: MergeSession): Map<string, string> {
+  const remap = new Map<string, string>();
+  const prefix = allRows.filter(r => r.row_id < session.startRow);
+  const suffix = allRows.filter(r => r.row_id > session.endRow);
+  const lastPrefixAm = prefix.length > 0 ? amNum(prefix[prefix.length - 1].code_index) : 0;
+  let nextAm = lastPrefixAm + 1;
+
+  for (const seg of session.segments) {
+    if (seg.status === 'success' && seg.merged) {
+      const targetCode = 'AM' + String(nextAm++).padStart(4, '0');
+      for (const orig of seg.origEntries) {
+        if (orig.code_index && orig.code_index !== targetCode) {
+          remap.set(orig.code_index.toUpperCase(), targetCode);
+        }
+      }
+    } else {
+      for (const orig of seg.origEntries) {
+        const targetCode = 'AM' + String(nextAm++).padStart(4, '0');
+        if (orig.code_index && orig.code_index !== targetCode) {
+          remap.set(orig.code_index.toUpperCase(), targetCode);
+        }
+      }
+    }
+  }
+  for (const r of suffix) {
+    const targetCode = 'AM' + String(nextAm++).padStart(4, '0');
+    if (r.code_index && r.code_index !== targetCode) {
+      remap.set(r.code_index.toUpperCase(), targetCode);
+    }
+  }
+  return remap;
+}
+
+/**
+ * 纯函数：将单格 `关联AM码` 文本中的旧 AM 码按 remap 替换并去重。
+ */
+export function remapAmCodesInCell(raw: string, amRemap: ReadonlyMap<string, string>): string {
+  const text = String(raw ?? '').trim();
+  if (!text || amRemap.size === 0) return text;
+  const seen = new Set<string>();
+  const matches = text.match(/\bAM\d{4,}\b/gi);
+  if (!matches || matches.length === 0) return text;
+  let changed = false;
+  const mapped: string[] = [];
+  for (const m of matches) {
+    const upper = m.toUpperCase();
+    const next = amRemap.get(upper) || upper;
+    if (next !== upper) changed = true;
+    if (!seen.has(next)) {
+      seen.add(next);
+      mapped.push(next);
+    } else {
+      changed = true;
+    }
+  }
+  if (!changed) return text;
+  if (matches.length === 1 && text.toUpperCase() === matches[0].toUpperCase()) return mapped[0] || text;
+  return mapped.join(', ');
+}
+
+/**
+ * 读取当前 `恋爱日记表`，为所有受 AM 码重排影响的行生成参数安全 UPDATE 语句。
+ */
+export function buildDiaryAmCodeUpdateSql(
+  amRemap: ReadonlyMap<string, string>,
+  sheetsData?: Record<string, any> | null,
+): { stmts: string[]; sheetKey: string | null } {
+  if (amRemap.size === 0) return { stmts: [], sheetKey: null };
+  let all: any = sheetsData;
+  if (!all) {
+    try {
+      all = getAutoCardAPI()?.exportTableAsJson?.();
+    } catch {
+      return { stmts: [], sheetKey: null };
+    }
+  }
+  if (!all || typeof all !== 'object') return { stmts: [], sheetKey: null };
+  let diaryKey: string | null = null;
+  let diarySheet: any = null;
+  for (const k of Object.keys(all)) {
+    if (!k.startsWith('sheet_')) continue;
+    const s = all[k];
+    if (k === 'sheet_romance_diary' || s?.name === '恋爱日记表') {
+      diaryKey = k;
+      diarySheet = s;
+      break;
+    }
+  }
+  if (!diarySheet || !Array.isArray(diarySheet.content) || diarySheet.content.length <= 1) {
+    return { stmts: [], sheetKey: null };
+  }
+  const headers: string[] = diarySheet.content[0].map((h: any) => String(h ?? '').trim());
+  const rowIdIdx = headers.indexOf('row_id');
+  const amIdx = headers.indexOf('关联AM码');
+  if (rowIdIdx < 0 || amIdx < 0) return { stmts: [], sheetKey: null };
+
+  const table = sqlTableName('恋爱日记表');
+  const amCol = sqlColumnName('恋爱日记表', '关联AM码') || 'related_am_code';
+  const stmts: string[] = [];
+  for (let i = 1; i < diarySheet.content.length; i++) {
+    const row = diarySheet.content[i];
+    const rowId = Number(row?.[rowIdIdx]);
+    if (!Number.isInteger(rowId) || rowId <= 0) continue;
+    const prev = String(row?.[amIdx] ?? '').trim();
+    if (!prev) continue;
+    const next = remapAmCodesInCell(prev, amRemap);
+    if (next !== prev) {
+      stmts.push(`UPDATE ${table} SET ${amCol} = '${sqlEscape(next)}' WHERE row_id = ${rowId}`);
+    }
+  }
+  return { stmts, sheetKey: stmts.length > 0 ? diaryKey : null };
+}
+
+/**
  * 校验最终行满足 chronicle 硬约束。返回首个错误或 null。
  * - summary ≤ 80 字符
  * - chronicle_text ≤ 750 字符
@@ -709,9 +825,13 @@ export async function commitMerge(session: MergeSession): Promise<{ ok: boolean;
   const prefixCount = allRows.filter(r => r.row_id < session.startRow).length;
   const toInsert = finalRows.slice(prefixCount); // middle + suffix（已 renumber）
   const stmts = buildMergeSql(toInsert, cutRowId);
+  const diaryAmRemap = buildAmRemapForSession(allRows, session);
+  const diaryUpdate = buildDiaryAmCodeUpdateSql(diaryAmRemap);
+  const targetSheetKeys = diaryUpdate.sheetKey ? ['sheet_summary', diaryUpdate.sheetKey] : ['sheet_summary'];
+  if (diaryUpdate.stmts.length > 0) stmts.push(...diaryUpdate.stmts);
   // 一次执行（透传 targetSheetKeys 精确锁范围）
   try {
-    const r: any = await api.executeSqlBatch({ sql: stmts.join(';\n'), targetSheetKeys: ['sheet_summary'] });
+    const r: any = await api.executeSqlBatch({ sql: stmts.join(';\n'), targetSheetKeys });
     if (!r?.success) {
       return { ok: false, error: '写入失败：' + (r?.errors?.join(';') || 'executeSqlBatch 返回 success=false') + '（原表未变）' };
     }
@@ -836,8 +956,17 @@ export async function repairChronicleNumbering(): Promise<{ ok: boolean; error?:
   const renumbered = renumberFinalTable([], allRows, []);
   const minRowId = allRows[0].row_id; // 最小 row_id → DELETE 删全表
   const stmts = buildMergeSql(renumbered, minRowId);
+  const repairRemap = new Map<string, string>();
+  for (let i = 0; i < allRows.length; i++) {
+    const oldCode = String(allRows[i].code_index || '').toUpperCase();
+    const newCode = String(renumbered[i].code_index || '');
+    if (oldCode && newCode && oldCode !== newCode) repairRemap.set(oldCode, newCode);
+  }
+  const diaryUpdate = buildDiaryAmCodeUpdateSql(repairRemap);
+  const targetSheetKeys = diaryUpdate.sheetKey ? ['sheet_summary', diaryUpdate.sheetKey] : ['sheet_summary'];
+  if (diaryUpdate.stmts.length > 0) stmts.push(...diaryUpdate.stmts);
   try {
-    const r: any = await api.executeSqlBatch({ sql: stmts.join(';\n'), targetSheetKeys: ['sheet_summary'] });
+    const r: any = await api.executeSqlBatch({ sql: stmts.join(';\n'), targetSheetKeys });
     if (!r?.success) {
       return { ok: false, error: '写入失败：' + (r?.errors?.join(';') || 'executeSqlBatch 返回 success=false') + '（原表未变）' };
     }

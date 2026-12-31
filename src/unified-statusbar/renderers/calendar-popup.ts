@@ -14,6 +14,8 @@ import {
   isMonthInRange,
   upsertCalendarEvent,
   deleteCalendarEvent,
+  upsertMemoCalendarEvent,
+  deleteMemoCalendarEvent,
   generateNewEventId,
   refreshTodayWeather,
   projectCalendarToWorldbook,
@@ -283,7 +285,11 @@ function findEventInView(overlay: HTMLElement, id: string): CalendarEvent | unde
 /** 删除事件后刷新弹窗 */
 async function doDeleteEvent(overlay: HTMLElement, id: string): Promise<void> {
   const ov = overlay as any;
-  await deleteCalendarEvent(id);
+  if (id.startsWith('memo_')) {
+    await deleteMemoCalendarEvent(id);
+  } else {
+    await deleteCalendarEvent(id);
+  }
   await refreshTodayWeather();
   emitUbEvent(UB_EVENT.storyCacheChanged);
   await renderCalendar(overlay, ov._calYear, ov._calMonth, ov._calTodayKey, ov._calSelectedKey, ov._calStyle);
@@ -363,10 +369,10 @@ function syncDarkClassForModal(modal: HTMLElement, _style: StyleType): void {
 function applyFieldVisibility(modal: HTMLElement, type: CalendarEventType): void {
   const show: Record<string, readonly CalendarEventType[]> = {
     'major-time': ['major'],
-    'char-time': ['character'],
+    'char-time': ['character', 'memo'],
     'location': ['world', 'major', 'character'],
     'participants': ['world', 'major'],
-    'character-field': ['world', 'character'],
+    'character-field': ['world', 'character', 'memo'],
   };
   modal.querySelectorAll<HTMLElement>('[data-field]').forEach(row => {
     const field = row.dataset.field!;
@@ -403,7 +409,7 @@ async function doSaveFromModal(
     return;
   }
 
-  const id = event?.id || await generateNewEventId(type);
+  const id = event?.id || (type === 'memo' ? 'memo_' : await generateNewEventId(type));
   const ev: CalendarEvent = {
     id,
     date: normalizedDate,
@@ -414,7 +420,7 @@ async function doSaveFromModal(
   if (type === 'major') {
     if (start) ev.startTime = start;
     if (end) ev.endTime = end;
-  } else if (type === 'character') {
+  } else if (type === 'character' || type === 'memo') {
     if (time) ev.startTime = time;
   }
   if (location) ev.location = location;
@@ -422,7 +428,9 @@ async function doSaveFromModal(
   if (character) ev.character = character;
 
   const ov = overlay as any;
-  const ok = await upsertCalendarEvent(ev);
+  const ok = (type === 'memo' || id.startsWith('memo_'))
+    ? await upsertMemoCalendarEvent(ev)
+    : await upsertCalendarEvent(ev);
   if (!ok) {
     getToastr()?.error('保存失败，请稍后重试', '日历');
     return;

@@ -23,6 +23,7 @@ import { getWardrobeContentRev, getWardrobeSnapshot, isSafeStoredImagePath } fro
 import { resolveWardrobeItems, wardrobeService } from './core/wardrobe-service';
 import {
   buildActorOutfitItems,
+  buildActorPresentOutfitColumns,
   createWardrobePanelOpenCoordinator,
   createWardrobeProjectionCoordinator,
   createWardrobeProjectionOrchestrator,
@@ -37,7 +38,7 @@ import {
 } from './core/wardrobe-roster';
 import { PROTAGONIST_ACTOR_KEY } from './core/wardrobe-actors';
 import { appendNpcDressInstruction } from './core/wardrobe-input';
-import { exportWardrobeItemToInventory } from './core/wardrobe-inventory';
+import { exportWardrobeItemToInventory, extractWardrobeCandidatesFromSheets } from './core/wardrobe-inventory';
 import { getWardrobeRuntime } from './core/wardrobe-runtime';
 import type { PresentCharacterClothing, WardrobeExtractionCandidate } from './core/wardrobe-prompts';
 import { selectionItemIds, type WardrobeCategory, type WardrobeState } from './core/wardrobe-types';
@@ -166,7 +167,16 @@ async function syncActorOutfitToDatabase(actor: WardrobeRosterEntry): Promise<vo
       if (row >= 1) await updateCell(tableName, row, '穿着打扮', summary);
     }
     const presentRow = findRowByColumn('在场角色表', '姓名', targetName);
-    if (presentRow >= 1) await updateCell('在场角色表', presentRow, '当前穿搭', summary);
+    if (presentRow >= 1) {
+      const cols = buildActorPresentOutfitColumns(state, profile);
+      await updateCell('在场角色表', presentRow, '当前穿搭', cols.currentOutfit);
+      await updateCell('在场角色表', presentRow, '上装', cols.top);
+      await updateCell('在场角色表', presentRow, '下装', cols.bottom);
+      await updateCell('在场角色表', presentRow, '内衣/内裤', cols.underwear);
+      await updateCell('在场角色表', presentRow, '袜子', cols.socks);
+      await updateCell('在场角色表', presentRow, '鞋子', cols.shoes);
+      await updateCell('在场角色表', presentRow, '饰品', cols.accessory);
+    }
   } catch {
     /* best-effort：数据库回写失败不阻断衣柜操作 */
   }
@@ -507,6 +517,16 @@ export async function handleWardrobeActionEvent(event: Event): Promise<void> {
     } else {
       await reconcileWardrobeStateAndProjection('', originChatKey);
     }
+    return;
+  }
+
+  if (action === 'extract-from-db') {
+    const candidates = extractWardrobeCandidatesFromSheets(getWardrobeSnapshot().items);
+    if (candidates.length === 0) {
+      toastr?.info('当前在场角色表暂无未收录的新服饰单品', '衣柜');
+      return;
+    }
+    showWardrobeDesignReview(candidates);
     return;
   }
 
